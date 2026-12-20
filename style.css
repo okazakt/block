@@ -95,3 +95,11 @@ body[data-side="1"] #handoff{color:#aa3e17}
 body.passing #play{visibility:hidden}
 body.passing dialog::backdrop{background:#14244733}
 @media(max-height:660px){#logo{width:min(65vw,32vh)}.tag{margin:0 0 1.5vh}#modes button{padding:5px 2px 8px}}
+#filters{display:flex;flex:none;gap:6px;padding:12px 0 10px}
+#filters button{flex:1;margin:0;padding:6px 0 8px;font-size:14px;border-width:2px;border-radius:10px;box-shadow:0 2px var(--ink)}
+#filters button span{display:block;font-size:12px}
+#filters [aria-pressed=true]{background:#214584;color:white}
+#historyNote{flex:none;color:#425879}
+#entries summary span{float:right;font-size:12px;background:#dfedff;border-radius:8px;padding:2px 7px}
+#entries summary{overflow-wrap:anywhere;min-height:25px}
+#entries small{white-space:pre-line;color:#425879}

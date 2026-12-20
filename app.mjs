@@ -52,11 +52,55 @@ $('settings').onclick=()=>{
   $(key).checked=data[key];$(key).onchange=e=>{data[key]=e.target.checked;save()}
  }
 }
+const historyViews=[
+ ['all','すべて','ok','正解','last'],
+ ['expired','時間切れ','expired','時間切れ','lastExpired'],
+ ['ng','誤答','ng','誤答','lastWrong']
+]
 $('stats').onclick=()=>{
  modal.classList.add('history')
- modal.innerHTML='<div class="historyTop"><h2>学習履歴</h2><button id="backHome" autofocus>タイトルへ</button></div><div id="entries"></div>'
+ modal.innerHTML='<div class="historyTop"><h2>学習履歴</h2><button id="backHome" autofocus>タイトルへ</button></div><div id="filters" role="group" aria-label="履歴の絞り込み"></div><small id="historyNote"></small><div id="entries"></div>'
  $('backHome').onclick=()=>modal.close()
- $('entries').innerHTML=Object.values(data.history).sort((a,b)=>b.last-a.last).map(s=>'<details><summary>'+s.label+'　正解 '+s.ok+' 回</summary>'+s.answers+'<small>出現 '+s.n+' 回　誤答 '+s.ng+' 回　平均 '+(s.ok?(s.ms/s.ok/1000).toFixed(1)+'秒':'—')+'<br>最終出現 '+date(s.last)+'<br>最終正解 '+date(s.success)+'</small></details>').join('')||'プレイするとここに記録されます。'
+ const records=Object.values(data.history)
+ const list=$('entries')
+ for(const [key,label,metric,caption,stamp] of historyViews){
+  const items=records.filter(s=>key==='all'||s[metric]>0)
+  items.sort((a,b)=>(b[stamp]||0)-(a[stamp]||0)||b.last-a.last)
+  const button=document.createElement('button')
+  button.dataset.view=key
+  button.textContent=label
+  const count=document.createElement('span')
+  count.textContent=items.length+'語'
+  button.append(count)
+  $('filters').append(button)
+  button.onclick=()=>{
+   for(const btn of $('filters').children)btn.setAttribute('aria-pressed',String(btn===button))
+   $('historyNote').textContent=key==='expired'?'凍結後に消えた単語（v1.4.1以降）':key==='ng'?'間違えたときに選んだ単語':'最近出た単語から表示'
+   const fragment=document.createDocumentFragment()
+   for(const s of items){
+    const detail=document.createElement('details')
+    const summary=document.createElement('summary')
+    const badge=document.createElement('span')
+    badge.textContent=caption+' '+s[metric]+'回'
+    summary.append(s.label,badge)
+    const info=document.createElement('small')
+    info.textContent=[
+     '出現 '+s.n+'回　正解 '+s.ok+'回　平均 '+(s.ok?(s.ms/s.ok/1000).toFixed(1)+'秒':'—'),
+     '誤答 '+s.ng+'回　時間切れ '+(s.expired||0)+'回',
+     '最終出現 '+date(s.last),'最終正解 '+date(s.success),
+     !!s.lastExpired&&'最終時間切れ '+date(s.lastExpired),
+     !!s.lastWrong&&'最終誤答 '+date(s.lastWrong)
+    ].filter(Boolean).join('\n')
+    detail.append(summary,s.answers,info)
+    fragment.append(detail)
+   }
+   list.replaceChildren(items.length?fragment:key==='all'?'プレイするとここに記録されます。':label+'の記録はありません。')
+   list.scrollTop=0
+   if(data.historyView!==key){data.historyView=key;save()}
+  }
+ }
+ const buttons=[...$('filters').children]
+ ;(buttons.find(btn=>btn.dataset.view===data.historyView)||buttons[0]).click()
  modal.showModal()
 }
 const generation={fallback:0,held:0}
@@ -214,7 +258,12 @@ function tickPairs(){
   }
  }
  if(expired.size){
-  for(const t of expired)t.el.remove()
+  for(const t of expired){
+   t.s.expired=(t.s.expired||0)+1
+   t.s.lastExpired=Date.now()
+   t.el.remove()
+  }
+  save()
   blocks=blocks.filter(t=>!expired.has(t))
   step(blocks,0)
   if(!preview)reserve()
@@ -335,7 +384,7 @@ function select(b){
  }else{
   ng++
   for(const t of [a,b]){
-   t.s.ng++;t.el.classList.add('bad');setTimeout(()=>t.el.classList.remove('bad'),310)
+   t.s.ng++;t.s.lastWrong=Date.now();t.el.classList.add('bad');setTimeout(()=>t.el.classList.remove('bad'),310)
    errors.add(t.v.label+' → '+t.s.answers)
   }
   pending+=C.penaltyBlockCount
