@@ -49,3 +49,9 @@ for(let i=0;i<1000;i++){
 }
 assert(first>0&&first<1000)
 console.log({records:rows.length,levels:decks.map(d=>d[0].length),first,both,chosen,rate:chosen/both,actual:pairs/10000,switched,held})
+const {landing}=await import('./engine.mjs')
+const stack=[{x:0,w:130,h:46,y:604},{x:210,w:150,h:46,y:604}]
+assert.equal(landing(80,46,stack).x,130)
+assert.equal(landing(80,46,stack,0).x,0)
+assert.equal(landing(80,46,stack,360).x,280)
+assert.equal(landing(80,46,[{x:0,w:360,h:46,y:0}]),null)

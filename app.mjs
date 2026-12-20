@@ -1,4 +1,4 @@
-import {config as C,dictionary,initial,draw,step,match,W,H,floor,pick} from './engine.mjs'
+import {config as C,dictionary,initial,draw,step,match,W,H,floor,pick,landing} from './engine.mjs'
 const $=id=>document.getElementById(id)
 const modal=$('modal'),field=$('field')
 const data=JSON.parse(localStorage.getItem('drop1')||'{"history":{},"level":1,"restrict":true,"fall":true}')
@@ -16,7 +16,7 @@ function popup(title,body,buttons={'閉じる':()=>modal.close()}){
  modal.querySelector('button').className='yellow'
  modal.showModal();modal.scrollTop=0
 }
-$('help').onclick=()=>popup('遊び方','<span class="sample">apple</span> ＋ <span class="sample jp">りんご</span><ol><li>最初はペアがありません。英語から交互に4秒ごとに落ちてきます。</li><li>同じ意味の青と赤を順にタップ。どちらが先でもOK！ 正解で2個消えて100点。</li><li>同じ色で選び直し、もう一度タップか背景で解除できます。</li><li>間違えると1個追加。赤い点線まで積み上がると終了です。</li></ol>')
+$('help').onclick=()=>popup('遊び方','<span class="sample">apple</span> ＋ <span class="sample jp">りんご</span><ol><li>最初はペアがありません。英語から交互に4秒ごとに落ちてきます。</li><li>上の白い形は空きの大きい場所に自動で並びます。上の帯をタップかドラッグすると落下位置を変更できます。点線の枠は着地予想です。</li><li>同じ意味の青と赤を順にタップ。どちらが先でもOK！ 正解で2個消えて100点。</li><li>同じ色で選び直し、もう一度タップか背景で解除できます。</li><li>間違えると1個自動で追加され、予告の形が更新されます。赤い点線まで積み上がると終了です。</li></ol>')
 $('settings').onclick=()=>{
  popup('設定','<label>同音異義語の混在を防ぐ<input type="checkbox" id="restrict"></label><label>落下中も選択できる<input type="checkbox" id="fall"></label>')
  for(const key of ['restrict','fall']){
@@ -51,21 +51,10 @@ function make(v){
  el.onclick=e=>{e.stopPropagation();if(e.detail===0)select(b)}
  return b
 }
-function place(v,init=false){
- const b=make(v),positions=[]
- let best=-1
- for(let x=0;x<=W-b.w;x++){
-  b.x=x
-  if(init){
-   const y=floor(b,blocks)
-   if(y<best)continue
-   if(y>best){positions.length=0;best=y}
-  }else if(blocks.some(a=>a.y<b.h&&x<a.x+a.w&&a.x<x+b.w))continue
-  positions.push(x)
- }
- if(!positions.length)return false
- b.x=init?pick([positions[0],positions.at(-1)]):pick(positions)
- if(init){b.y=best;b.rest=true}
+function place(b,pos,init=false){
+ const v=b.v
+ b.x=pos.x
+ if(init){b.y=pos.y;b.rest=true}
  const partner=blocks.find(a=>match(a.v,v))
  if(partner)b.since=partner.since=elapsed
  const key=v.lang+v.label
@@ -74,16 +63,64 @@ function place(v,init=false){
  blocks.push(b);field.append(b.el)
  return true
 }
+const rail=document.createElement('div'), shape=document.createElement('div'), ghost=document.createElement('div')
+rail.id='rail';shape.id='shape';ghost.id='ghost'
+rail.append(shape)
+rail.tabIndex=0
+rail.setAttribute('role','slider')
+rail.setAttribute('aria-label','落下位置')
+rail.setAttribute('aria-valuemax',W)
+let preview,target,drag
+function aim(){
+ if(!preview)return
+ const {w,h}=preview
+ const pos=landing(w,h,blocks,target)
+ preview.pos=pos
+ ghost.hidden=!pos
+ const x=pos?.x??0
+ shape.style.cssText='width:'+(w-2)+'px;height:'+(h-2)+'px;left:'+(x+1)+'px'
+ ghost.style.cssText=shape.style.cssText+';top:'+((pos?.y??0)+1)+'px'
+ rail.setAttribute('aria-valuenow',Math.round(x+w/2))
+}
+function move(e){
+ const r=rail.getBoundingClientRect()
+ target=(e.clientX-r.left)*W/r.width
+ aim()
+}
+rail.onpointerdown=e=>{
+ e.stopPropagation()
+ if(!active||!preview||!e.isPrimary)return
+ drag=e.pointerId;rail.setPointerCapture(drag);move(e)
+}
+rail.onpointermove=e=>{if(active&&drag===e.pointerId)move(e)}
+rail.onlostpointercapture=()=>{drag=null}
+rail.onkeydown=e=>{
+ if(!active||!preview?.pos||!['ArrowLeft','ArrowRight'].includes(e.key))return
+ e.preventDefault()
+ target=preview.pos.x+preview.w/2+(e.key==='ArrowLeft'?-8:8)
+ aim()
+}
+function reserve(){
+ const {word,fallback}=draw(deck[next],blocks.map(a=>a.v))
+ if(!word){generation.held++;finish('単語が不足しました');return}
+ preview=make(word)
+ preview.fallback=fallback
+ aim()
+}
 function spawn(penalty){
- const {word,fallback}=draw(deck[next],blocks.map(a=>a.v),penalty)
- if(!word){
-  generation.held++
-  if(!blocks.some(a=>blocks.some(b=>match(a.v,b.v))))finish('単語が不足しました')
-  return false
- }
- if(!place(word)){finish();return false}
- if(fallback)generation.fallback++
- next=1-next;save();return true
+ let b=preview
+ if(penalty){
+  // Cancel the unpublished draw before inserting the extra block.
+  const {word,fallback}=draw(deck[next],blocks.map(a=>a.v),true)
+  if(!word)return false
+  b=make(word);b.fallback=fallback
+  b.pos=landing(b.w,b.h,blocks)
+ }else aim()
+ if(!b.pos){finish();return false}
+ place(b,b.pos)
+ if(b.fallback)generation.fallback++
+ if(!penalty){target=null;drag=null}
+ next=1-next;save();reserve();return true
 }
 function clear(){chosen?.el.classList.remove('chosen');chosen=null}
 field.onpointerdown=clear
@@ -104,7 +141,7 @@ function select(b){
   for(const t of [a,b]){
    t.el.remove();t.s.ok++;t.s.success=Date.now();t.s.ms+=elapsed-t.since
   }
-  step(blocks,0)
+  step(blocks,0);aim()
  }else{
   ng++
   for(const t of [a,b]){
@@ -116,7 +153,8 @@ function select(b){
  save()
 }
 function resize(){
- const scale=Math.min((innerWidth-24)/W,($('play').clientHeight-114)/H,1.32)
+ const scale=Math.min((innerWidth-24)/W,($('play').clientHeight-114)/(H+78),1.32)
+ $('frame').style.paddingTop=78*scale+'px'
  $('frame').style.width=W*scale+'px';$('frame').style.height=H*scale+'px'
  document.querySelector('header').style.width=W*scale+6+'px'
  field.style.transform='scale('+scale+')'
@@ -130,7 +168,11 @@ function render(){
 function loop(now){
  if(active){
   const dt=Math.max(0,Math.min(100,now-last));last=now;elapsed+=dt
-  if(step(blocks,dt/1000))finish()
+  rail.style.setProperty('--remaining',Math.max(0,(due-elapsed)/C.dropInterval)*100+'%')
+  const moving=blocks.some(b=>!b.rest)
+  const over=step(blocks,dt/1000)
+  if(moving&&(!preview.pos||blocks.every(b=>b.rest)||blocks.some(b=>!b.rest&&b.y<100)))aim()
+  if(over)finish()
   else if(pending){if(spawn(true))pending--}
   else if(elapsed>=due&&spawn(false))due+=C.dropInterval
   render()
@@ -143,10 +185,11 @@ function home(){
 function resume(){modal.close();last=performance.now();active=true}
 function start(){
  $('home').hidden=true;$('play').hidden=false;resize()
- field.replaceChildren();blocks=[];errors=new Set();clear()
+ field.replaceChildren(rail,ghost);target=drag=null;blocks=[];errors=new Set();clear()
  elapsed=next=ok=ng=locked=pending=0;due=C.dropInterval
  deck=dictionary(rows,data.level,data.restrict)
- for(const v of initial(deck))place(v,true)
+ for(const v of initial(deck)){const b=make(v);place(b,landing(b.w,b.h,blocks),true)}
+ reserve()
  save();render();resume()
 }
 function finish(title='ゲームオーバー'){

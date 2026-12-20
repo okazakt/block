@@ -76,3 +76,20 @@ export function step(blocks,seconds){
  }
  return stable&&blocks.some(b=>b.y<=line)
 }
+
+// Predict the final stack, including blocks still falling.
+export function landing(width,height,board,target=null){
+ const top=new Array(W).fill(H)
+ for(const a of [...board].sort((a,b)=>b.y-a.y)){
+  const y=Math.min(...top.slice(a.x,a.x+a.w))-a.h
+  top.fill(y,a.x,a.x+a.w)
+ }
+ let best=null
+ for(let x=0;x<=W-width;x++){
+  if(board.some(a=>a.y<height&&x<a.x+a.w&&a.x<x+width))continue
+  const y=Math.min(...top.slice(x,x+width))-height
+  const distance=target===null?-y:Math.abs(x+width/2-target)
+  if(!best||distance<best.distance)best={x,y,distance}
+ }
+ return best
+}
