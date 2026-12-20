@@ -1,0 +1,78 @@
+export const config={initialEnglishCount:8,initialJapaneseCount:8,pairGenerationRate:.5,dropInterval:4000,fallSpeed:150,penaltyBlockCount:1,correctScore:100,incorrectScore:0,restrictHomophones:true,allowFallingSelection:true}
+export const pick=a=>a[Math.floor(Math.random()*a.length)]
+export const match=(a,b)=>a.lang!==b.lang&&a.links.has(b)
+export function dictionary(rows,level=3,restrict=true){
+ const by=[new Map(),new Map()], groups=new Map(), meanings=new Map()
+ for(const r of rows){
+  const pair=[r.english,r.japanese].map((label,lang)=>{
+   const map=by[lang]
+   if(!map.has(label))map.set(label,{label,lang,links:new Set(),ban:new Set(),level:r.level})
+   const v=map.get(label)
+   v.level=Math.min(v.level,r.level)
+   if(!meanings.has(r.meaningId))meanings.set(r.meaningId,new Set())
+   meanings.get(r.meaningId).add(v)
+   return v
+  })
+  if(restrict&&r.homophoneGroup){
+   if(!groups.has(r.homophoneGroup))groups.set(r.homophoneGroup,[])
+   groups.get(r.homophoneGroup).push(pair)
+  }
+ }
+ for(const set of meanings.values())for(const a of set)for(const b of set)
+   (a.lang===b.lang?a.ban:a.links).add(b)
+ for(const group of groups.values())for(const p of group)for(const q of group)
+   if(p[0]!==q[0])for(const a of p)for(const b of q)if(!match(a,b))a.ban.add(b)
+ return by.map(map=>[...map.values()].filter(v=>v.level<=level))
+}
+export function candidates(pool,board){
+ const blocked=new Set(), single=new Set()
+ for(const a of board){
+  for(const b of a.ban)blocked.add(b)
+  const taken=board.some(b=>match(a,b))
+  for(const b of a.links){
+   if(taken||single.has(b))blocked.add(b)
+   else single.add(b)
+  }
+ }
+ const lists=[[],[]]
+ for(const v of pool)if(!blocked.has(v))lists[+single.has(v)].push(v)
+ return lists
+}
+export function initial(dict){
+ const out=[]
+ for(const lang of [0,1]){
+  const n=lang?config.initialJapaneseCount:config.initialEnglishCount
+  for(let i=0;i<n;i++){
+   const v=pick(candidates(dict[lang],out)[0])
+   if(!v)throw Error('教材不足')
+   out.push(v)
+  }
+ }
+ if(out.some(a=>out.some(b=>match(a,b))))throw Error('初期ペア')
+ for(let i=out.length-1;i;i--){
+  const j=Math.floor(Math.random()*(i+1))
+  ;[out[i],out[j]]=[out[j],out[i]]
+ }
+ return out
+}
+export function draw(pool,board,penalty=false){
+ const lists=candidates(pool,board), want=+(!penalty&&Math.random()<config.pairGenerationRate)
+ const type=lists[want].length?want:1-want
+ return {word:pick(lists[type]),type,both:!!(lists[0].length&&lists[1].length),fallback:type!==want}
+}
+export const W=360,H=650,line=52
+export function floor(b,blocks){
+ let y=H
+ for(const a of blocks)if(a!==b&&a.y>=b.y+b.h-.001&&a.x<b.x+b.w&&b.x<a.x+a.w)y=Math.min(y,a.y)
+ return y-b.h
+}
+export function step(blocks,seconds){
+ let stable=true
+ for(const b of blocks.sort((a,b)=>b.y-a.y)){
+  const end=floor(b,blocks)
+  b.y=Math.min(end,b.y+seconds*config.fallSpeed)
+  b.rest=b.y===end&&(end+b.h===H||blocks.some(a=>a.rest&&a.y===end+b.h&&a.x<b.x+b.w&&b.x<a.x+a.w))
+  if(!b.rest)stable=false
+ }
+ return stable&&blocks.some(b=>b.y<=line)
+}

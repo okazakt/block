@@ -1,0 +1,167 @@
+import {config as C,dictionary,initial,draw,step,match,W,H,floor,pick} from './engine.mjs'
+const $=id=>document.getElementById(id)
+const modal=$('modal'),field=$('field')
+const data=JSON.parse(localStorage.getItem('drop1')||'{"history":{},"level":1,"restrict":true,"fall":true}')
+const save=()=>localStorage.setItem('drop1',JSON.stringify(data))
+$('level').value=data.level
+$('level').onchange=e=>{data.level=+e.target.value;save()}
+const date=t=>t?new Date(t).toLocaleString('ja-JP'):'—'
+const clock=t=>[Math.floor(t/60000),Math.floor(t/1000)%60].map(v=>String(v).padStart(2,'0')).join(':')
+function popup(title,body,buttons={'閉じる':()=>modal.close()}){
+ modal.innerHTML='<h2>'+title+'</h2>'+body
+ for(const [label,fn] of Object.entries(buttons)){
+  const b=document.createElement('button')
+  b.textContent=label;b.onclick=fn;modal.append(b)
+ }
+ modal.querySelector('button').className='yellow'
+ modal.showModal();modal.scrollTop=0
+}
+$('help').onclick=()=>popup('遊び方','<span class="sample">apple</span> ＋ <span class="sample jp">りんご</span><ol><li>最初はペアがありません。英語から交互に4秒ごとに落ちてきます。</li><li>同じ意味の青と赤を順にタップ。どちらが先でもOK！ 正解で2個消えて100点。</li><li>同じ色で選び直し、もう一度タップか背景で解除できます。</li><li>間違えると1個追加。赤い点線まで積み上がると終了です。</li></ol>')
+$('settings').onclick=()=>{
+ popup('設定','<label>同音異義語の混在を防ぐ<input type="checkbox" id="restrict"></label><label>落下中も選択できる<input type="checkbox" id="fall"></label>')
+ for(const key of ['restrict','fall']){
+  $(key).checked=data[key];$(key).onchange=e=>{data[key]=e.target.checked;save()}
+ }
+}
+$('stats').onclick=()=>popup('学習履歴',Object.values(data.history).sort((a,b)=>b.last-a.last).map(s=>'<details><summary>'+s.label+'　正解 '+s.ok+' 回</summary>'+s.answers+'<small>出現 '+s.n+' 回　誤答 '+s.ng+' 回　平均 '+(s.ok?(s.ms/s.ok/1000).toFixed(1)+'秒':'—')+'<br>最終出現 '+date(s.last)+'<br>最終正解 '+date(s.success)+'</small></details>').join('')||'プレイするとここに記録されます。')
+const generation={fallback:0,held:0}
+let deck,blocks,elapsed,due,next,chosen,ok,ng,errors,active=false,last,locked,pending,rows
+const ctx=document.createElement('canvas').getContext('2d')
+ctx.font='bold 16px Arial,sans-serif'
+function make(v){
+ const el=document.createElement('div')
+ el.className='tile'+(v.lang?' jp':'')
+ let lines=['']
+ for(const c of v.label){
+  if(ctx.measureText(lines.at(-1)+c).width>91)lines.push('')
+  lines[lines.length-1]+=c
+ }
+ if(lines.length===2&&lines[1].length<3){
+  const cut=Math.ceil(v.label.length/2)
+  const parts=[v.label.slice(0,cut),v.label.slice(cut)]
+  if(parts.every(t=>ctx.measureText(t).width<=91))lines=parts
+ }
+ if(v.label==='understand')lines=['under','stand']
+ if(v.label==='supermarket')lines=['super','market']
+ if(v.label==='environment')lines=['environ','ment']
+ const w=Math.max(52,Math.ceil(Math.max(...lines.map(s=>ctx.measureText(s).width)))+20),h=46+20*(lines.length-1)
+ el.textContent=lines.join('\n');el.style.width=w-2+'px';el.style.height=h-2+'px'
+ const b={el,v,w,h,y:0,rest:false}
+ el.onpointerdown=e=>{if(e.isPrimary&&e.button===0){e.stopPropagation();select(b)}}
+ el.onclick=e=>{e.stopPropagation();if(e.detail===0)select(b)}
+ return b
+}
+function place(v,init=false){
+ const b=make(v),positions=[]
+ let best=-1
+ for(let x=0;x<=W-b.w;x++){
+  b.x=x
+  if(init){
+   const y=floor(b,blocks)
+   if(y<best)continue
+   if(y>best){positions.length=0;best=y}
+  }else if(blocks.some(a=>a.y<b.h&&x<a.x+a.w&&a.x<x+b.w))continue
+  positions.push(x)
+ }
+ if(!positions.length)return false
+ b.x=init?pick([positions[0],positions.at(-1)]):pick(positions)
+ if(init){b.y=best;b.rest=true}
+ const partner=blocks.find(a=>match(a.v,v))
+ if(partner)b.since=partner.since=elapsed
+ const key=v.lang+v.label
+ b.s=data.history[key]??={label:v.label,answers:[...v.links].map(a=>a.label).join(' / '),n:0,ok:0,ng:0,ms:0}
+ b.s.n++;b.s.last=Date.now()
+ blocks.push(b);field.append(b.el)
+ return true
+}
+function spawn(penalty){
+ const {word,fallback}=draw(deck[next],blocks.map(a=>a.v),penalty)
+ if(!word){
+  generation.held++
+  if(!blocks.some(a=>blocks.some(b=>match(a.v,b.v))))finish('単語が不足しました')
+  return false
+ }
+ if(!place(word)){finish();return false}
+ if(fallback)generation.fallback++
+ next=1-next;save();return true
+}
+function clear(){chosen?.el.classList.remove('chosen');chosen=null}
+field.onpointerdown=clear
+function select(b){
+ if(!active||elapsed<locked||!blocks.includes(b)||(!data.fall&&!b.rest))return
+ const a=chosen;clear()
+ if(a===b)return
+ if(!a||a.v.lang===b.v.lang){chosen=b;b.el.classList.add('chosen');return}
+ locked=elapsed+240
+ const good=match(a.v,b.v)
+ const msg=document.createElement('div')
+ msg.className='pop';msg.textContent=good?'+100':'×  1個追加'
+ msg.style.left=Math.min(b.x,235)+'px';msg.style.top=Math.max(50,b.y)+'px'
+ field.append(msg);setTimeout(()=>msg.remove(),660)
+ if(good){
+  ok++
+  blocks=blocks.filter(t=>t!==a&&t!==b)
+  for(const t of [a,b]){
+   t.el.remove();t.s.ok++;t.s.success=Date.now();t.s.ms+=elapsed-t.since
+  }
+  step(blocks,0)
+ }else{
+  ng++
+  for(const t of [a,b]){
+   t.s.ng++;t.el.classList.add('bad');setTimeout(()=>t.el.classList.remove('bad'),310)
+   errors.add(t.v.label+' → '+t.s.answers)
+  }
+  pending+=C.penaltyBlockCount
+ }
+ save()
+}
+function resize(){
+ const scale=Math.min((innerWidth-24)/W,($('play').clientHeight-114)/H,1.32)
+ $('frame').style.width=W*scale+'px';$('frame').style.height=H*scale+'px'
+ document.querySelector('header').style.width=W*scale+6+'px'
+ field.style.transform='scale('+scale+')'
+}
+window.onresize=resize
+const score=()=>ok*C.correctScore+ng*C.incorrectScore
+function render(){
+ for(const b of blocks)b.el.style.transform='translate('+(b.x+1)+'px,'+(b.y+1)+'px)'
+ $('score').textContent=score();$('count').textContent=ok;$('time').textContent=clock(elapsed)
+}
+function loop(now){
+ if(active){
+  const dt=Math.max(0,Math.min(100,now-last));last=now;elapsed+=dt
+  if(step(blocks,dt/1000))finish()
+  else if(pending){if(spawn(true))pending--}
+  else if(elapsed>=due&&spawn(false))due+=C.dropInterval
+  render()
+ }
+ requestAnimationFrame(loop)
+}
+function home(){
+ active=false;modal.close();$('play').hidden=true;$('home').hidden=false
+}
+function resume(){modal.close();last=performance.now();active=true}
+function start(){
+ $('home').hidden=true;$('play').hidden=false;resize()
+ field.replaceChildren();blocks=[];errors=new Set();clear()
+ elapsed=next=ok=ng=locked=pending=0;due=C.dropInterval
+ deck=dictionary(rows,data.level,data.restrict)
+ for(const v of initial(deck))place(v,true)
+ save();render();resume()
+}
+function finish(title='ゲームオーバー'){
+ active=false
+ popup(title,'<strong>'+score()+' 点　'+clock(elapsed)+'</strong><p>正解 '+ok+' 回　誤答 '+ng+' 回　正答率 '+(ok+ng?Math.round(100*ok/(ok+ng))+'%':'—')+'</p>'+(ng?'<details open><summary>間違えた単語と訳</summary>'+[...errors].join('<br>')+'</details>':''),{'再挑戦':start,'タイトルへ':home})
+}
+function pause(){
+ if(!active)return
+ active=false;popup('一時停止',clock(elapsed)+'　'+score()+' 点',{'つづける':resume,'タイトルへ':home})
+}
+$('pause').onclick=pause
+modal.oncancel=e=>{if(!$('play').hidden)e.preventDefault()}
+document.onvisibilitychange=()=>{if(document.hidden)pause()}
+$('start').disabled=true
+if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('./sw.js')
+fetch('words.json').then(r=>r.json()).then(d=>{
+ rows=d;$('start').disabled=false;$('start').onclick=start;requestAnimationFrame(loop)
+}).catch(()=>popup('教材を読み込めません','通信を確認し、再読み込みしてください。'))

@@ -1,0 +1,51 @@
+import {dictionary,initial,match,candidates,draw,step} from './engine.mjs'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+const rows=JSON.parse(fs.readFileSync('words.json'))
+const decks=[1,2,3].map(l=>dictionary(rows,l))
+for(const restrict of [true,false]){
+ const [e,j]=dictionary(rows,3,restrict), E=s=>e.find(v=>v.label===s), J=s=>j.find(v=>v.label===s)
+ assert(!match(E('meet'),J('肉')))
+ assert(match(E('meat'),J('肉')))
+ assert.equal(candidates(e,[E('meet')])[0].includes(E('meat')),!restrict)
+ assert.equal(candidates(j,[E('meet')])[0].includes(J('肉')),!restrict)
+ assert(!candidates(e,[E('big')]).flat().includes(E('large')))
+ assert(!candidates(e,[J('正しい'),J('権利')]).flat().includes(E('right')))
+ assert(!candidates(j,[E('right'),J('正しい')]).flat().includes(J('権利')))
+}
+let b={x:0,y:0,w:80,h:50},base={...b,y:50,h:600}
+assert(!step([b],.1))
+b.y=0
+assert(step([b,base],1))
+assert(!step([b],10)&&b.y===600)
+let both=0,chosen=0,pairs=0,switched=0,held=0,first=0
+function verify(board){
+ assert.equal(new Set(board).size,board.length)
+ for(const a of board){
+  assert(!board.some(b=>a!==b&&a.ban.has(b)))
+  assert(board.filter(b=>match(a,b)).length<=1)
+ }
+}
+for(let i=0;i<1000;i++){
+ const d=decks[i%3]
+ let board=initial(d)
+ verify(board)
+ for(const lang of [0,1])assert.equal(board.filter(a=>a.lang===lang).length,8)
+ assert(!board.some(a=>board.some(b=>match(a,b))))
+ for(let k=0;k<10;k++){
+  const {word,type,both:free,fallback}=draw(d[k%2],board)
+  if(!word)held++
+  assert.equal(word.lang,k%2)
+  if(free){both++;chosen+=type}
+  if(!k)first+=type
+  switched+=+fallback
+  pairs+=type
+  board.push(word)
+  verify(board)
+  const mate=board.find(a=>match(word,a))
+  assert.equal(+!!mate,type)
+  if(mate)board=board.filter(a=>a!==word&&a!==mate)
+ }
+}
+assert(first>0&&first<1000)
+console.log({records:rows.length,levels:decks.map(d=>d[0].length),first,both,chosen,rate:chosen/both,actual:pairs/10000,switched,held})
