@@ -99,7 +99,7 @@ function historyDetail({labels,stats}){
 }
 $('stats').onclick=()=>{
  modal.classList.add('history')
- modal.innerHTML='<div class="historyTop"><h2>学習履歴</h2><button id="backHome" autofocus>タイトルへ</button></div><div id="filters" role="group" aria-label="履歴の絞り込み"></div><small id="historyNote"></small><div class="columns"><span>英語</span><span>日本語</span></div><div id="entries"></div>'
+ modal.innerHTML='<div class="historyTop"><h2>学習履歴</h2><button id="backHome" autofocus>タイトルへ</button></div><div id="filters" role="group" aria-label="履歴の絞り込み"></div><small id="historyNote"></small><div class="columns"><span>英単語</span><span>和訳</span></div><div id="entries"></div>'
  $('backHome').onclick=()=>modal.close()
  const list=$('entries')
  for(const [key,label,stamp,note] of historyViews){
@@ -155,7 +155,7 @@ document.addEventListener('pointerdown',()=>{if(!screenLock&&needsScreen())syncS
 let durationLimit=Infinity,finalTitle=''
 const currentPace=()=>pace(data.difficulty,ok)
 const generation={fallback:0,held:0}
-let deck,blocks,elapsed,due,next,chosen,ok,ng,points,errors,active=false,last,locked,pending,rows
+let deck,blocks,elapsed,due,next,chosen,ok,ng,points,groups,active=false,last,locked,pending,rows
 const ctx=document.createElement('canvas').getContext('2d')
 ctx.font='bold 16px Arial,sans-serif'
 function make(v){
@@ -300,6 +300,7 @@ function tickPairs(){
     t.frozen=true
     t.el.classList.add('frozen')
    }
+   record(groups.missed,a,b)
    burst+=C.freezePenalty
    const msg=document.createElement('div')
    msg.className='pop freezeNotice'
@@ -377,9 +378,40 @@ function endReview(){
  $('pause').textContent='Ⅱ'
  $('pause').setAttribute('aria-label','一時停止')
 }
+const categories={missed:'消せなかった単語',wrong:'間違えた単語',slow:'時間がかかった単語',quick:'即答'}
+function record(group,a,b){
+ const words=b?(a.v.lang?[b,a]:[a,b]).map(t=>t.v.label):translation(a)
+ group.set(JSON.stringify(words),words)
+}
 function translation(tile){
  const {label,answers}=tile.s
- return (tile.v.lang?[answers,label]:[label,answers]).join(' → ')
+ return tile.v.lang?[answers,label]:[label,answers]
+}
+function wordRow(words){
+ const row=document.createElement('div')
+ row.className='wordRow'
+ for(const text of words){
+  const cell=document.createElement('span')
+  cell.textContent=text
+  row.append(cell)
+ }
+ return row
+}
+function showPair(words,note){
+ const status=document.createElement('small')
+ status.textContent=note
+ hint.replaceChildren(wordRow(words),status)
+}
+function recap(groups,board){
+ // Keep the final pairs even after they are removed in answer mode.
+ for(const a of board)if(a.mate)record(groups.missed,a,a.mate)
+ return Object.entries(categories).map(([key,label])=>{
+  const items=groups[key]
+  const heading=label+'　'+items.size+'件'
+  if(!items.size)return '<div class="emptyGroup">'+heading+'</div>'
+  const rows=[...items.values()].map(words=>wordRow(words).outerHTML).join('')
+  return '<details class="recap"><summary>'+heading+'</summary><div class="columns"><span>英単語</span><span>和訳</span></div>'+rows+'</details>'
+ }).join('')
 }
 function reveal(b){
  if(!blocks.includes(b))return
@@ -389,7 +421,7 @@ function reveal(b){
   for(const tile of pair)tile.el.remove()
   blocks=blocks.filter(t=>!pair.includes(t))
   clear()
-  hint.textContent=pair.map(t=>t.v.label).join(' ＝ ')+(blocks.some(paired)?'　✓':'　✓ 全ペア消去！')
+  showPair(pair.map(t=>t.v.label),blocks.some(paired)?'✓ 正解':'✓ 全ペア消去！')
   return
  }
  clear()
@@ -400,7 +432,7 @@ function reveal(b){
  if(answer){
   answer.el.classList.add('answer')
   hint.textContent='光っている答えをタップして消そう'
- }else hint.textContent=translation(b)+'（盤面に相手なし）'
+ }else showPair(translation(b),'盤面に相手なし')
 }
 // Settle the clock before dispatching any tap or movement at the boundary.
 for(const type of ['pointerdown','pointermove','keydown','click']){
@@ -438,6 +470,7 @@ function select(b){
    msg.style.left=Math.min(b.x,158)+'px'
   }
   const hinted=a.phase==='warning'||b.phase==='warning'
+  record(hinted?groups.slow:groups.quick,a,b)
   deck=retirePair(deck,a.v,b.v)
   blocks=blocks.filter(t=>t!==a&&t!==b)
   for(const t of [a,b]){
@@ -459,7 +492,7 @@ function select(b){
   ng++
   for(const t of [a,b]){
    t.s.ng++;t.s.lastWrong=Date.now();t.el.classList.add('bad');setTimeout(()=>t.el.classList.remove('bad'),310)
-   errors.add(translation(t))
+   record(groups.wrong,t)
   }
   pending+=C.penaltyBlockCount
  }
@@ -592,11 +625,11 @@ function mode(value){
 $('solo').onclick=()=>mode(false)
 $('duel').onclick=()=>mode(true)
 function snapshot(){
- return {deck,blocks,elapsed,due,next,chosen,ok,ng,points,errors,locked,pending,
+ return {deck,blocks,elapsed,due,next,chosen,ok,ng,points,groups,locked,pending,
   sequence,excluded,preview,target,deadline,burst}
 }
 function restore(state){
- ;({deck,blocks,elapsed,due,next,chosen,ok,ng,points,errors,locked,pending,
+ ;({deck,blocks,elapsed,due,next,chosen,ok,ng,points,groups,locked,pending,
   sequence,excluded,preview,target,deadline,burst}=state)
  drag=null
  field.replaceChildren(rail,ghost,...blocks.map(b=>b.el))
@@ -640,7 +673,7 @@ function begin(){
 }
 function newBoard(pool){
  deadline=null;chosen=null;rail.classList.remove('critical')
- field.replaceChildren(rail,ghost);target=drag=null;blocks=[];errors=new Set()
+ field.replaceChildren(rail,ghost);target=drag=null;blocks=[];groups=Object.fromEntries(Object.keys(categories).map(key=>[key,new Map()]))
  burst=sequence=elapsed=next=ok=ng=points=locked=pending=0;due=C.dropInterval
  deck=pool
  for(const v of initial(deck)){const b=make(v);place(b,landing(b.w,b.h,blocks),true)}
@@ -677,7 +710,7 @@ function results(){
  syncScreen()
  const [a,b]=battle.states
  const winner=a.points===b.points?'引き分け':labels[+(a.points<b.points)]+'の勝ち！'
- const summary=battle.states.map((s,i)=>'<p>'+labels[i]+'　<strong>'+s.points+' 点</strong>　正解 '+s.ok+'　誤答 '+s.ng+'</p>').join('')
+ const summary=battle.states.map((s,i)=>'<p>'+labels[i]+'　<strong>'+s.points+' 点</strong>　正解 '+s.ok+'　誤答 '+s.ng+'</p>'+recap(s.groups,s.blocks)).join('')
  popup(winner,summary,{'もう一度対戦':start,'先攻の正解モード':()=>inspectSide(0),'後攻の正解モード':()=>inspectSide(1),'タイトルへ':home})
 }
 function inspectSide(side){
@@ -693,7 +726,7 @@ function resume(){modal.close();last=performance.now();active=true;syncScreen()}
 function finish(title='ゲームオーバー'){
  if(battle)return turnEnd(true)
  active=false;syncScreen();finalTitle=title
- popup(title,'<strong>'+points+' 点　'+clock(elapsed)+'</strong><p>正解 '+ok+' 回　誤答 '+ng+' 回　正答率 '+(ok+ng?Math.round(100*ok/(ok+ng))+'%':'—')+'</p>'+(ng?'<details open><summary>間違えた単語と訳</summary>'+[...errors].join('<br>')+'</details>':''),{'正解モード':review,'再挑戦':start,'タイトルへ':home})
+ popup(title,'<strong>'+points+' 点　'+clock(elapsed)+'</strong><p>正解 '+ok+' 回　誤答 '+ng+' 回　正答率 '+(ok+ng?Math.round(100*ok/(ok+ng))+'%':'—')+'</p>'+recap(groups,blocks),{'正解モード':review,'再挑戦':start,'タイトルへ':home})
 }
 function pause(){
  if(waiting){

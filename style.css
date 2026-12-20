@@ -136,3 +136,11 @@ dialog{max-width:var(--lw)}
  #home .level select{font-size:14px}
  #home .level{padding-block:4px 7px}
 }
+.wordRow,.columns,#entries summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));text-align:left;align-items:start;gap:10px;overflow-wrap:anywhere}
+.wordRow,.recap .columns{padding:5px 6px}
+.recap,.emptyGroup{padding:9px 0;border-bottom:1px solid #aac1df;text-align:left;font-size:14px}
+.emptyGroup{color:#576684;padding-left:16px}
+.recap summary{cursor:pointer}
+.recap .wordRow:nth-child(even){background:#eff5ff}
+#reviewHint{grid-template-columns:100%}
+#reviewHint .wordRow{padding:0;line-height:1.25}
