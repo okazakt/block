@@ -117,3 +117,22 @@ for(const fn of [()=>draw(en,waiting,false,ages).word,()=>rescueWord([en,ja],wai
 const {pairPhase}=await import('./engine.mjs')
 assert.deepEqual([0,19999,20000,29999,30000,39999,40000].map(pairPhase),
  ['live','live','warning','warning','frozen','frozen','expired'])
+
+// Only one unmatched tile: even at high pressure, immediate matches are gated.
+const {excludeRecent}=await import('./engine.mjs')
+const recent=waiting[0], older=waiting[1], other=en.find(v=>v.label==='apple')
+let immediate=0
+for(let i=0;i<10000;i++){
+ const skip=excludeRecent(recent,(i+.5)/10000)
+ const saved=rescueWord([en,ja],[recent],0,undefined,skip)
+ if(saved){assert(match(saved,recent));immediate++}
+ if(skip){
+  const fresh=draw(en,[recent],false,undefined,skip)
+  assert(fresh.word&&!match(fresh.word,recent))
+ }
+}
+assert.equal(immediate,500)
+console.log('Single unmatched tile, urgent draws:',immediate,'/ 10000')
+assert(match(older,rescueWord([en,ja],[older,recent],0,undefined,recent)))
+assert(match(other,rescueWord([en,ja],[other,recent],0,undefined,recent)))
+assert(match(recent,rescueWord([en,ja],[recent],0)))

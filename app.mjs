@@ -1,4 +1,4 @@
-import {config as C,dictionary,initial,draw,step,match,W,H,line,rescueWord,landing,pairPhase} from './engine.mjs'
+import {config as C,dictionary,initial,draw,step,match,W,H,line,rescueWord,landing,pairPhase,excludeRecent} from './engine.mjs'
 const $=id=>document.getElementById(id)
 const modal=$('modal'),field=$('field')
 const data=JSON.parse(localStorage.getItem('drop1')||'{"history":{},"level":1,"restrict":true,"fall":true}')
@@ -51,9 +51,10 @@ function make(v){
  el.onclick=e=>{e.stopPropagation();if(e.detail===0)select(b)}
  return b
 }
-let sequence=0
+let sequence=0,excluded=null
 const ages=()=>new Map(blocks.map(b=>[b.v,sequence-b.arrived]))
 function place(b,pos,init=false){
+ excluded=init?null:excludeRecent(b.v)
  if(!init)sequence++
  b.arrived=sequence
  const v=b.v
@@ -114,10 +115,11 @@ const paired=b=>blocks.some(a=>match(a.v,b.v))
 function prepare(penalty=false,force=false){
  const board=blocks.map(a=>a.v)
  const urgent=force||danger()
- const word=urgent&&rescueWord(deck,board,next,ages())
- const result=word?{word}:draw(deck[next],board,penalty,ages())
+ const word=urgent&&rescueWord(deck,board,next,ages(),excluded)
+ const result=word?{word}:draw(deck[next],board,penalty,ages(),excluded)
  if(!result.word)return null
  const b=make(result.word)
+ b.urgent=urgent
  b.fallback=result.fallback
  b.pos=landing(b.w,b.h,blocks,penalty?null:target)
  return b
@@ -132,7 +134,7 @@ function spawn(penalty){
  let b=penalty?prepare(true):preview
  if(!b?.pos)return false
  // A manual move or a recently landed tile can change the risk after preview.
- if((danger()||b.pos.y<line)&&!paired(b)){
+ if(!b.urgent&&(danger()||b.pos.y<line)&&!paired(b)){
   b=prepare(penalty,true)
   if(!b?.pos)return false
  }
@@ -182,7 +184,8 @@ function lastChance(){
   deadline=null
   if(blocks.some(a=>!a.rest))return
   // With no room left, put a matching tile in the top strip if necessary.
-  const word=rescueWord(deck,blocks.map(a=>a.v),next,ages())
+  const board=blocks.map(a=>a.v)
+  const word=rescueWord(deck,board,next,ages(),excluded)??rescueWord(deck,board,next,ages())
   if(!word){
    if(blocks.some(b=>b.frozen))return
    // No valid translation in either language: refresh the stack, preserving score.

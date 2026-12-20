@@ -1,4 +1,4 @@
-export const config={initialEnglishCount:8,initialJapaneseCount:8,pairGenerationRate:.5,dropInterval:4000,fallSpeed:150,penaltyBlockCount:1,warnAfter:20000,freezeAfter:30000,frozenDuration:10000,freezePenalty:3,correctScore:100,incorrectScore:0,restrictHomophones:true,allowFallingSelection:true}
+export const config={initialEnglishCount:8,initialJapaneseCount:8,immediateRate:.05,pairGenerationRate:.5,dropInterval:4000,fallSpeed:150,penaltyBlockCount:1,warnAfter:20000,freezeAfter:30000,frozenDuration:10000,freezePenalty:3,correctScore:100,incorrectScore:0,restrictHomophones:true,allowFallingSelection:true}
 export const pick=a=>a[Math.floor(Math.random()*a.length)]
 export const match=(a,b)=>a.lang!==b.lang&&a.links.has(b)
 export function dictionary(rows,level=3,restrict=true){
@@ -24,13 +24,17 @@ export function dictionary(rows,level=3,restrict=true){
    if(p[0]!==q[0])for(const a of p)for(const b of q)if(!match(a,b))a.ban.add(b)
  return by.map(map=>[...map.values()].filter(v=>v.level<=level))
 }
-export function candidates(pool,board){
+// Roll once per actual drop. Reuse the exclusion if a preview is recalculated.
+export function excludeRecent(word,roll=Math.random()){
+ return roll<config.immediateRate?null:word
+}
+export function candidates(pool,board,excluded=null){
  const blocked=new Set(), single=new Set()
  for(const a of board){
   for(const b of a.ban)blocked.add(b)
   const taken=board.some(b=>match(a,b))
   for(const b of a.links){
-   if(taken||single.has(b))blocked.add(b)
+   if(a===excluded||taken||single.has(b))blocked.add(b)
    else single.add(b)
   }
  }
@@ -72,14 +76,14 @@ export function pickPartner(options,board,ages=new Map(),random=Math.random){
  const group=groups.find(g=>ticket<g.limit)
  return group&&pick(group.words)
 }
-export function rescueWord(deck,board,next,ages){
+export function rescueWord(deck,board,next,ages,excluded){
  for(const lang of [next,1-next]){
-  const options=candidates(deck[lang],board)[1]
+  const options=candidates(deck[lang],board,excluded)[1]
   if(options.length)return pickPartner(options,board,ages)
  }
 }
-export function draw(pool,board,penalty=false,ages){
- const lists=candidates(pool,board), want=+(!penalty&&Math.random()<pairRate(board.length))
+export function draw(pool,board,penalty=false,ages,excluded){
+ const lists=candidates(pool,board,excluded), want=+(!penalty&&Math.random()<pairRate(board.length))
  const type=lists[want].length?want:1-want
  const word=type?pickPartner(lists[1],board,ages):pick(lists[0])
  return {word,type,both:!!(lists[0].length&&lists[1].length),fallback:type!==want}
