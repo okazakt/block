@@ -6,7 +6,7 @@ export function dictionary(rows,level=3,restrict=true){
  for(const r of rows){
   const pair=[r.english,r.japanese].map((label,lang)=>{
    const map=by[lang]
-   if(!map.has(label))map.set(label,{label,lang,links:new Set(),ban:new Set(),level:r.level})
+   if(!map.has(label))map.set(label,{label,lang,links:new Set(),solved:new Set(),ban:new Set(),level:r.level})
    const v=map.get(label)
    v.level=Math.min(v.level,r.level)
    if(!meanings.has(r.meaningId))meanings.set(r.meaningId,new Set())
@@ -28,13 +28,21 @@ export function dictionary(rows,level=3,restrict=true){
 export function excludeRecent(word,roll=Math.random()){
  return roll<config.immediateRate?null:word
 }
+// Dictionary objects live for one run. Keep full links for answer review.
+export function retirePair(deck,a,b){
+ if(!match(a,b))throw Error('Invalid pair')
+ a.solved.add(b)
+ b.solved.add(a)
+ const available=new Set(deck.flat())
+ return deck.map(pool=>pool.filter(v=>[...v.links].some(w=>available.has(w)&&!v.solved.has(w))))
+}
 export function candidates(pool,board,excluded=null){
  const blocked=new Set(), single=new Set()
  for(const a of board){
   for(const b of a.ban)blocked.add(b)
   const taken=board.some(b=>match(a,b))
   for(const b of a.links){
-   if(a===excluded||taken||single.has(b))blocked.add(b)
+   if(a.solved.has(b)||a===excluded||taken||single.has(b))blocked.add(b)
    else single.add(b)
   }
  }
@@ -42,12 +50,13 @@ export function candidates(pool,board,excluded=null){
  for(const v of pool)if(!blocked.has(v))lists[+single.has(v)].push(v)
  return lists
 }
-export function initial(dict){
+export function initial(dict,partial=false){
  const out=[]
  for(const lang of [0,1]){
   const n=lang?config.initialJapaneseCount:config.initialEnglishCount
   for(let i=0;i<n;i++){
    const v=pick(candidates(dict[lang],out)[0])
+   if(!v&&partial)break
    if(!v)throw Error('教材不足')
    out.push(v)
   }

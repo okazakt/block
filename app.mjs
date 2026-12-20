@@ -1,7 +1,16 @@
-import {config as C,dictionary,initial,draw,step,match,W,H,line,rescueWord,landing,pairPhase,excludeRecent} from './engine.mjs'
+import {config as C,dictionary,initial,draw,step,match,W,H,line,rescueWord,landing,pairPhase,excludeRecent,retirePair} from './engine.mjs'
 const $=id=>document.getElementById(id)
 const modal=$('modal'),field=$('field')
 const data=JSON.parse(localStorage.getItem('drop1')||'{"history":{},"level":1,"restrict":true,"fall":true}')
+// The play surface includes the gutters and safe areas around the field.
+function guardGesture(e){
+ if($('play').hidden||modal.open)return
+ if(e.type==='touchmove'&&e.touches.length<2)return
+ if(e.cancelable)e.preventDefault()
+}
+for(const event of ['gesturestart','gesturechange','gestureend','touchmove','dblclick','contextmenu','selectstart','dragstart']){
+ document.addEventListener(event,guardGesture,{passive:false,capture:true})
+}
 const save=()=>localStorage.setItem('drop1',JSON.stringify(data))
 $('level').value=data.level
 $('level').onchange=e=>{data.level=+e.target.value;save()}
@@ -16,7 +25,7 @@ function popup(title,body,buttons={'閉じる':()=>modal.close()}){
  modal.querySelector('button').className='yellow'
  modal.showModal();modal.scrollTop=0
 }
-$('help').onclick=()=>popup('遊び方','<span class="sample">apple</span> ＋ <span class="sample jp">りんご</span><ol><li>最初はペアがありません。英語から交互に4秒ごとに落ちてきます。</li><li>上の白い形は空きの大きい場所に自動で並びます。上の帯をタップかドラッグすると落下位置を変更できます。点線の枠は着地予想です。</li><li>同じ意味の青と赤を順にタップ。どちらが先でもOK！ 正解で2個消えて100点。</li><li>同じ色で選び直し、もう一度タップか背景で解除できます。</li><li>ペア成立から20秒で片方が点滅。30秒で両方が灰色になり、3個追加されます。凍結中は選べず、10秒後に得点なしで消えます。</li><li>間違えると1個自動で追加され、予告の形が更新されます。積み上がるほどペアが出やすくなります。赤線を越えて止まると、ペアを選べる状態から4秒間が最後のチャンス。ペアがなければ終了しません。</li></ol>')
+$('help').onclick=()=>popup('遊び方','<span class="sample">apple</span> ＋ <span class="sample jp">りんご</span><ol><li>最初はペアがありません。英語から交互に4秒ごとに落ちてきます。</li><li>上の白い形は空きの大きい場所に自動で並びます。上の帯をタップかドラッグすると落下位置を変更できます。点線の枠は着地予想です。</li><li>同じ意味の青と赤を順にタップ。どちらが先でもOK！ 正解で2個消えて100点。同じペアは再挑戦まで出ません。</li><li>同じ色で選び直し、もう一度タップか背景で解除できます。</li><li>ペア成立から20秒で片方が点滅。30秒で両方が灰色になり、3個追加されます。凍結中は選べず、10秒後に得点なしで消えます。凍結で消えたペアは再登場します。</li><li>間違えると1個自動で追加され、予告の形が更新されます。積み上がるほどペアが出やすくなります。赤線を越えて止まると、ペアを選べる状態から4秒間が最後のチャンス。ペアがなければ終了しません。</li></ol>')
 $('settings').onclick=()=>{
  popup('設定','<label>同音異義語の混在を防ぐ<input type="checkbox" id="restrict"></label><label>落下中も選択できる<input type="checkbox" id="fall"></label>')
  for(const key of ['restrict','fall']){
@@ -126,12 +135,18 @@ function prepare(penalty=false,force=false){
 }
 function reserve(){
  preview=prepare()
- if(!preview){generation.held++;return}
+ if(!preview){
+  // A nearly completed stage can run out of words in one language.
+  const word=rescueWord(deck,blocks.map(a=>a.v),next,ages())
+  if(word){preview=make(word);preview.urgent=true}
+ }
+ shape.hidden=!preview
+ if(!preview){generation.held++;ghost.hidden=true;return}
  aim()
 }
 function spawn(penalty){
  if(!penalty)aim()
- let b=penalty?prepare(true):preview
+ let b=penalty?(prepare(true)??preview):preview
  if(!b?.pos)return false
  // A manual move or a recently landed tile can change the risk after preview.
  if(!b.urgent&&(danger()||b.pos.y<line)&&!paired(b)){
@@ -173,7 +188,9 @@ function tickPairs(){
  if(expired.size){
   for(const t of expired)t.el.remove()
   blocks=blocks.filter(t=>!expired.has(t))
-  step(blocks,0);aim()
+  step(blocks,0)
+  if(!preview)reserve()
+  else aim()
  }
 }
 function lastChance(){
@@ -190,7 +207,7 @@ function lastChance(){
    if(blocks.some(b=>b.frozen))return
    // No valid translation in either language: refresh the stack, preserving score.
    clear();blocks.forEach(b=>b.el.remove());blocks=[]
-   for(const v of initial(deck)){const b=make(v);place(b,landing(b.w,b.h,blocks),true)}
+   for(const v of initial(deck,true)){const b=make(v);place(b,landing(b.w,b.h,blocks),true)}
   }else{
    const b=make(word),pos=landing(b.w,b.h,blocks)
    b.y=Math.min(0,pos.y)
@@ -269,11 +286,15 @@ function select(b){
   if(deadline!==null)due=elapsed+C.dropInterval
   deadline=null
   ok++
+  deck=retirePair(deck,a.v,b.v)
   blocks=blocks.filter(t=>t!==a&&t!==b)
   for(const t of [a,b]){
    t.el.remove();t.s.ok++;t.s.success=Date.now();t.s.ms+=elapsed-t.since
   }
-  step(blocks,0);aim()
+  step(blocks,0)
+  if(!deck[0].length){save();render();finish('ステージクリア！');return}
+  if(!preview||!deck[preview.v.lang].includes(preview.v))reserve()
+  else aim()
  }else{
   ng++
   for(const t of [a,b]){
@@ -307,6 +328,12 @@ function loop(now){
    if(blocks.some(b=>b.rest&&b.y<line)||!spawn(true))break
    burst--
   }
+  if(!preview&&!blocks.some(paired)){
+   // Remaining words can conflict when only a few pairs are left.
+   clear();blocks.forEach(b=>b.el.remove());blocks=[]
+   reserve()
+   due=elapsed+C.dropInterval
+  }
   const moving=blocks.some(b=>!b.rest)
   const over=step(blocks,dt/1000)
   if(moving&&preview&&(!preview.pos||blocks.every(b=>b.rest)||blocks.some(b=>!b.rest&&b.y<100)))aim()
@@ -314,7 +341,7 @@ function loop(now){
   if(over)lastChance()
   else if(deadline!==null){deadline=null;due=elapsed+C.dropInterval}
   else if(burst>0){ /* Wait for entry space before resuming normal drops. */ }
-  else if(pending){if(spawn(true))pending--}
+  else if(pending){if(spawn(true)||!preview)pending--}
   else if(elapsed>=due&&spawn(false))due+=C.dropInterval
   render()
  }
@@ -343,7 +370,7 @@ function pause(){
  active=false;popup('一時停止',clock(elapsed)+'　'+score()+' 点',{'つづける':resume,'タイトルへ':home})
 }
 $('pause').onclick=()=>{
- if(reviewing){endReview();finish()}
+ if(reviewing){endReview();finish(deck[0].length?'ゲームオーバー':'ステージクリア！')}
  else pause()
 }
 modal.oncancel=e=>{if(!$('play').hidden)e.preventDefault()}

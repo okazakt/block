@@ -64,3 +64,7 @@ header button{padding:6px 12px;background:#ffdf47;box-shadow:0 2px}
 .tile.frozen{background:#6a7585;border-color:#45526a;color:#f4f8ff;cursor:not-allowed;box-shadow:inset 0 3px #b6c2d1,inset 0 -4px #4b5769;animation:none}
 .freezeNotice{top:92px;left:50%;transform:translateX(-50%);white-space:nowrap;border-radius:12px;background:#183561;color:white;text-shadow:none;padding:6px 14px;animation-duration:1.3s}
 @media(prefers-reduced-motion:reduce){.tile.warning{animation:none;box-shadow:inset 0 0 0 4px #ffed79}}
+body,#play,#play *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-user-drag:none}
+#play,#play *{touch-action:none}
+html:has(#play:not([hidden])):not(:has(dialog[open])),
+body:has(#play:not([hidden])):not(:has(dialog[open])){touch-action:none;overscroll-behavior:none}

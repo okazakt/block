@@ -136,3 +136,29 @@ console.log('Single unmatched tile, urgent draws:',immediate,'/ 10000')
 assert(match(older,rescueWord([en,ja],[older,recent],0,undefined,recent)))
 assert(match(other,rescueWord([en,ja],[other,recent],0,undefined,recent)))
 assert(match(recent,rescueWord([en,ja],[recent],0)))
+
+// Both endpoints may still have other valid answers.
+const {retirePair}=await import('./engine.mjs')
+let stage=dictionary(rows,3)
+const right=stage[0].find(v=>v.label==='right')
+const correct=stage[1].find(v=>v.label==='正しい')
+stage=retirePair(stage,correct,right)
+assert(stage[0].includes(right)&&stage[1].includes(correct))
+assert(!candidates(stage[0],[correct]).flat().includes(right))
+assert(!candidates(stage[1],[right]).flat().includes(correct))
+assert(candidates(stage[1],[right])[1].some(v=>v.label==='権利'))
+assert(match(right,correct))
+for(const level of [1,2,3]){
+ let pool=dictionary(rows,level)
+ const seen=new Set()
+ while(pool[0].length){
+  const english=pool[0][0], japanese=rescueWord(pool,[english],1)
+  assert(japanese)
+  const key=english.label+'='+japanese.label
+  assert(!seen.has(key))
+  seen.add(key)
+  pool=retirePair(pool,english,japanese)
+ }
+ assert(!pool[1].length)
+ console.log('Cleared',level,seen.size)
+}
