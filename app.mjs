@@ -3,9 +3,11 @@ const $=id=>document.getElementById(id)
 const modal=$('modal'),field=$('field')
 // Storage stays independent of the service worker's release-specific caches.
 const storageKey='drop1'
-const data={history:{},level:1,restrict:true,fall:true,difficulty:'easy',...JSON.parse(localStorage.getItem(storageKey)||'{}')}
+const data={history:{},level:1,flipped:false,faceToFace:false,difficulty:'easy',...JSON.parse(localStorage.getItem(storageKey)||'{}')}
 if(!Object.hasOwn(difficulties,data.difficulty))data.difficulty='easy'
 setDifficulty(data.difficulty)
+delete data.restrict
+delete data.fall
 // The play surface includes the gutters and safe areas around the field.
 function guardGesture(e){
  if($('play').hidden||modal.open)return
@@ -45,12 +47,9 @@ function popup(title,body,buttons={'閉じる':()=>modal.close()}){
 }
 $('help').onclick=()=>popup('遊び方',`<span class="sample">apple</span> ＋ <span class="sample jp">りんご</span><ol><li>最初はペアがありません。英語から交互に${C.dropInterval/1000}秒ごとに落ちてきます。</li><li>上の白い形は空きの大きい場所に自動で並びます。上の帯をタップかドラッグすると落下位置を変更できます。点線の枠は着地予想です。</li><li>同じ意味の青と赤を順にタップ。どちらが先でもOK！ 正解で2個消えて100点。同じペアは再挑戦まで出ません。</li><li>選択中は黄色の枠が付きます。同じ色で選び直し、もう一度タップか背景で解除できます。</li><li>両方を選べるようになってから${C.warnAfter/1000}秒で片方がオレンジ色に点滅。${C.freezeAfter/1000}秒で両方が灰色になり、3個追加されます。凍結中は選べず、10秒後に得点なしで消えます。凍結で消えたペアは再登場します。</li><li>間違えると1個自動で追加され、予告の形が更新されます。積み上がるほどペアが出やすくなります。赤線を越えて止まると、ペアを選べる状態から${C.dropInterval/1000}秒間が最後のチャンス。ペアがなければ終了しません。</li></ol>`)
 $('settings').onclick=()=>{
- popup('設定','<label>難易度<select id="mode"></select></label><small id="timing"></small><label>同音異義語の混在を防ぐ<input type="checkbox" id="restrict"></label><label>落下中も選択できる<input type="checkbox" id="fall"></label>')
+ popup('設定','<label>難易度<select id="mode"></select></label><small id="timing"></small>')
  bindDifficulty($('mode'))
  $('timing').textContent=timingSummary()
- for(const key of ['restrict','fall']){
-  $(key).checked=data[key];$(key).onchange=e=>{data[key]=e.target.checked;save()}
- }
 }
 const historyViews=[
  ['all','すべて','ok','正解','last'],
@@ -141,7 +140,7 @@ function place(b,pos,init=false){
  if(init){b.y=pos.y;b.rest=true}
  const partner=blocks.find(a=>match(a.v,v))
  if(partner){
-  pairAge(partner,b,elapsed,data.fall)
+  pairAge(partner,b,elapsed,true)
   // Only the older tile owns the timer, even after gravity reorders the board.
   partner.mate=b
  }
@@ -172,7 +171,8 @@ function aim(){
 }
 function move(e){
  const r=rail.getBoundingClientRect()
- target=(e.clientX-r.left)*W/r.width
+ const x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height
+ target=W*({0:x,90:y,180:1-x,270:1-y}[angle])
  aim()
 }
 rail.onpointerdown=e=>{
@@ -236,7 +236,7 @@ function tickPairs(){
  for(const a of blocks){
   const b=a.mate
   if(!b)continue
-  const age=pairAge(a,b,elapsed,data.fall)
+  const age=pairAge(a,b,elapsed,true)
   if(age===null)continue
   const phase=pairPhase(age)
   if(phase===a.phase)continue
@@ -271,7 +271,7 @@ function tickPairs(){
  }
 }
 function lastChance(){
- const available=blocks.filter(b=>!b.frozen&&(data.fall||b.rest))
+ const available=blocks.filter(b=>!b.frozen)
  const playable=available.some(a=>available.some(b=>match(a.v,b.v)))
  if(!playable){
   if(deadline!==null)due=elapsed+C.dropInterval
@@ -357,7 +357,7 @@ for(const type of ['pointerdown','pointermove','keydown','click']){
 field.onpointerdown=clear
 function select(b){
  if(reviewing)return reveal(b)
- if(!active||b.frozen||elapsed<locked||!blocks.includes(b)||(!data.fall&&!b.rest))return
+ if(!active||b.frozen||elapsed<locked||!blocks.includes(b))return
  const a=chosen;clear()
  if(a===b)return
  if(!a||a.v.lang===b.v.lang){chosen=b;b.el.classList.add('chosen');return}
@@ -391,14 +391,62 @@ function select(b){
  }
  save()
 }
+// The safe rectangle is measured in physical screen coordinates before rotation.
+const safe=document.createElement('div')
+safe.id='safeInsets'
+document.body.append(safe)
+let flipped=false,angle=0
 function resize(){
- const scale=Math.min((innerWidth-24)/W,($('play').clientHeight-114)/(H+78),1.32)
+ const viewport=window.visualViewport
+ const width=viewport?.width||innerWidth,height=viewport?.height||innerHeight
+ const landscape=width>height&&matchMedia('(pointer:coarse)').matches
+ const orientation=screen.orientation?.angle??window.orientation??0
+ const base=landscape?(orientation===270||orientation===-90?90:-90):orientation===180?180:0
+ angle=(base+(flipped?180:0)+360)%360
+ const css=getComputedStyle(safe)
+ const [top,right,bottom,left]=['Top','Right','Bottom','Left'].map(k=>parseFloat(css['padding'+k])||0)
+ const w=width-left-right,h=height-top-bottom
+ const logicalWidth=landscape?h:w,logicalHeight=landscape?w:h
+ const root=document.documentElement.style
+ const set=(k,v)=>root.setProperty('--'+k,v+'px')
+ set('cx',(viewport?.offsetLeft||0)+left+w/2)
+ set('cy',(viewport?.offsetTop||0)+top+h/2)
+ set('lw',logicalWidth);set('lh',logicalHeight)
+ set('vw',logicalWidth/100);set('vh',logicalHeight/100)
+ set('bgW',landscape?height+Math.abs(top-bottom):width+Math.abs(left-right));set('bgH',landscape?width+Math.abs(left-right):height+Math.abs(top-bottom))
+ root.setProperty('--angle',angle+'deg')
+ if($('play').hidden)return
+ const scale=Math.max(.1,Math.min((logicalWidth-24)/W,(logicalHeight-114)/(H+78),1.32))
  $('frame').style.paddingTop=78*scale+'px'
  $('frame').style.width=W*scale+'px';$('frame').style.height=H*scale+'px'
  document.querySelector('header').style.width=W*scale+6+'px'
  field.style.transform='scale('+scale+')'
 }
-window.onresize=resize
+function lockPortrait(){
+ try{screen.orientation?.lock?.('portrait-primary')?.catch(()=>{})}catch{}
+}
+function syncView(){
+ flipped=!!data.flipped!==!!(battle?.side===1&&data.faceToFace)
+ $('flip').setAttribute('aria-pressed',String(!!data.flipped))
+ resize()
+}
+$('flip').onclick=()=>{
+ data.flipped=!data.flipped;save();syncView();lockPortrait()
+}
+function settleView(){
+ if(window.scrollY||window.scrollX)window.scrollTo(0,0)
+ resize()
+ requestAnimationFrame(resize)
+ setTimeout(resize,350)
+ setTimeout(resize,800)
+}
+window.addEventListener('resize',resize)
+window.addEventListener('orientationchange',settleView)
+window.addEventListener('pageshow',settleView)
+screen.orientation?.addEventListener?.('change',settleView)
+window.visualViewport?.addEventListener('resize',resize)
+window.visualViewport?.addEventListener('scroll',resize)
+if(window.ResizeObserver)new ResizeObserver(resize).observe(safe,{box:'border-box'})
 const score=()=>ok*C.correctScore+ng*C.incorrectScore
 function render(){
  for(const b of blocks)b.el.style.transform='translate('+(b.x+1)+'px,'+(b.y+1)+'px)'
@@ -446,7 +494,6 @@ function simulate(dt){
   }
   const moving=blocks.some(b=>!b.rest)
   const over=step(blocks,dt/1000)
-  if(!data.fall)for(const a of blocks)if(a.mate)pairAge(a,a.mate,elapsed,false)
   if(moving&&preview&&(!preview.pos||blocks.every(b=>b.rest)||blocks.some(b=>!b.rest&&b.y<100)))aim()
   rail.classList.toggle('critical',over)
   if(over)lastChance()
@@ -488,18 +535,27 @@ function statusBar(){
   $('side').textContent=labels[battle.side]
   $('round').textContent=battle.round+'/'+ROUNDS
  }else delete document.body.dataset.side
+ syncView()
 }
 function start(){
+ if(battle){battle=null;statusBar()}
  if(!versus){begin();return}
- popup('ふたり対戦','<p>1台を交代で使います。先攻は青、後攻はオレンジ。別々の単語で、各20秒 × 5ターンの合計点を競います。</p><p>交代は4秒です。自分の番に戻るまで盤面も凍結タイマーも止まります。どちらかがゲームオーバーになったら、そのラウンドの後攻までで終了です。</p>',{'先攻から開始':begin,'タイトルへ':home})
+ popup('ふたり対戦',`<p>先攻は青、後攻はオレンジ。各20秒 × 5ターンの合計点で競います。交代は4秒です。</p>
+ <fieldset id="seating"><legend>交代方法</legend>
+ <label><input type="radio" name="seat" value="pass"><span>手渡し<small>画面の向きを変えずに端末を渡す</small></span></label>
+ <label><input type="radio" name="seat" value="face"><span>向かい合う<small>端末を置いたまま交代時に180°回転</small></span></label>
+ </fieldset><small>ゲームオーバー時はそのラウンドの後攻までで終了します。</small>`,{'先攻から開始':begin,'タイトルへ':home})
+ modal.querySelector('[value="'+(data.faceToFace?'face':'pass')+'"]').checked=true
+ $('seating').onchange=e=>{data.faceToFace=e.target.value==='face';save()}
 }
 function begin(){
+ lockPortrait()
  modal.close()
  active=false;waiting=false
  $('home').hidden=true;$('play').hidden=false
- const all=dictionary(rows,data.level,data.restrict)
+ const all=dictionary(rows,data.level,true)
  battle=versus?{side:0,round:1,states:[],decks:splitDeck(all),ended:false}:null
- statusBar();resize()
+ statusBar()
  if(battle)passTo(0)
  else{newBoard(all);resume()}
 }
@@ -576,6 +632,7 @@ $('pause').onclick=()=>{
 }
 modal.oncancel=e=>{if(!$('play').hidden)e.preventDefault()}
 document.onvisibilitychange=()=>{if(document.hidden)pause()}
+syncView()
 $('start').disabled=true
 let updateReady=false
 if('serviceWorker' in navigator&&location.protocol!=='file:'){
