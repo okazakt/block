@@ -113,3 +113,7 @@ for(const fn of [()=>draw(en,waiting,false,ages).word,()=>rescueWord([en,ja],wai
  console.log('Partner draws:',seen)
  assert(seen[0]>seen[1]&&seen[1]>seen[2]&&seen[2]>0)
 }
+
+const {pairPhase}=await import('./engine.mjs')
+assert.deepEqual([0,19999,20000,29999,30000,39999,40000].map(pairPhase),
+ ['live','live','warning','warning','frozen','frozen','expired'])

@@ -1,4 +1,4 @@
-import {config as C,dictionary,initial,draw,step,match,W,H,line,rescueWord,landing} from './engine.mjs'
+import {config as C,dictionary,initial,draw,step,match,W,H,line,rescueWord,landing,pairPhase} from './engine.mjs'
 const $=id=>document.getElementById(id)
 const modal=$('modal'),field=$('field')
 const data=JSON.parse(localStorage.getItem('drop1')||'{"history":{},"level":1,"restrict":true,"fall":true}')
@@ -16,7 +16,7 @@ function popup(title,body,buttons={'閉じる':()=>modal.close()}){
  modal.querySelector('button').className='yellow'
  modal.showModal();modal.scrollTop=0
 }
-$('help').onclick=()=>popup('遊び方','<span class="sample">apple</span> ＋ <span class="sample jp">りんご</span><ol><li>最初はペアがありません。英語から交互に4秒ごとに落ちてきます。</li><li>上の白い形は空きの大きい場所に自動で並びます。上の帯をタップかドラッグすると落下位置を変更できます。点線の枠は着地予想です。</li><li>同じ意味の青と赤を順にタップ。どちらが先でもOK！ 正解で2個消えて100点。</li><li>同じ色で選び直し、もう一度タップか背景で解除できます。</li><li>間違えると1個自動で追加され、予告の形が更新されます。積み上がるほどペアが出やすくなります。赤線を越えて止まると、ペアを選べる状態から4秒間が最後のチャンス。ペアがなければ終了しません。</li></ol>')
+$('help').onclick=()=>popup('遊び方','<span class="sample">apple</span> ＋ <span class="sample jp">りんご</span><ol><li>最初はペアがありません。英語から交互に4秒ごとに落ちてきます。</li><li>上の白い形は空きの大きい場所に自動で並びます。上の帯をタップかドラッグすると落下位置を変更できます。点線の枠は着地予想です。</li><li>同じ意味の青と赤を順にタップ。どちらが先でもOK！ 正解で2個消えて100点。</li><li>同じ色で選び直し、もう一度タップか背景で解除できます。</li><li>ペア成立から20秒で片方が点滅。30秒で両方が灰色になり、3個追加されます。凍結中は選べず、10秒後に得点なしで消えます。</li><li>間違えると1個自動で追加され、予告の形が更新されます。積み上がるほどペアが出やすくなります。赤線を越えて止まると、ペアを選べる状態から4秒間が最後のチャンス。ペアがなければ終了しません。</li></ol>')
 $('settings').onclick=()=>{
  popup('設定','<label>同音異義語の混在を防ぐ<input type="checkbox" id="restrict"></label><label>落下中も選択できる<input type="checkbox" id="fall"></label>')
  for(const key of ['restrict','fall']){
@@ -60,7 +60,11 @@ function place(b,pos,init=false){
  b.x=pos.x
  if(init){b.y=pos.y;b.rest=true}
  const partner=blocks.find(a=>match(a.v,v))
- if(partner)b.since=partner.since=elapsed
+ if(partner){
+  b.since=partner.since=elapsed
+  // Only the older tile owns the timer, even after gravity reorders the board.
+  partner.mate=b
+ }
  const key=v.lang+v.label
  b.s=data.history[key]??={label:v.label,answers:[...v.links].map(a=>a.label).join(' / '),n:0,ok:0,ng:0,ms:0}
  b.s.n++;b.s.last=Date.now()
@@ -139,8 +143,39 @@ function spawn(penalty){
  if(!penalty){target=null;drag=null}
  next=1-b.v.lang;save();reserve();return true
 }
+let burst=0
+function tickPairs(){
+ const expired=new Set()
+ for(const a of blocks){
+  const b=a.mate
+  if(!b)continue
+  const phase=pairPhase(elapsed-a.since)
+  if(phase===a.phase)continue
+  a.phase=phase
+  a.el.classList.toggle('warning',phase==='warning')
+  if(phase==='frozen'){
+   if(chosen===a||chosen===b)clear()
+   for(const t of [a,b]){
+    t.frozen=true
+    t.el.classList.add('frozen')
+   }
+   burst+=C.freezePenalty
+   const msg=document.createElement('div')
+   msg.className='pop freezeNotice'
+   msg.textContent='凍結　＋'+C.freezePenalty+'個'
+   field.append(msg);setTimeout(()=>msg.remove(),1300)
+  }else if(phase==='expired'){
+   expired.add(a);expired.add(b)
+  }
+ }
+ if(expired.size){
+  for(const t of expired)t.el.remove()
+  blocks=blocks.filter(t=>!expired.has(t))
+  step(blocks,0);aim()
+ }
+}
 function lastChance(){
- const available=blocks.filter(b=>data.fall||b.rest)
+ const available=blocks.filter(b=>!b.frozen&&(data.fall||b.rest))
  const playable=available.some(a=>available.some(b=>match(a.v,b.v)))
  if(!playable){
   if(deadline!==null)due=elapsed+C.dropInterval
@@ -149,6 +184,7 @@ function lastChance(){
   // With no room left, put a matching tile in the top strip if necessary.
   const word=rescueWord(deck,blocks.map(a=>a.v),next,ages())
   if(!word){
+   if(blocks.some(b=>b.frozen))return
    // No valid translation in either language: refresh the stack, preserving score.
    clear();blocks.forEach(b=>b.el.remove());blocks=[]
    for(const v of initial(deck)){const b=make(v);place(b,landing(b.w,b.h,blocks),true)}
@@ -177,6 +213,7 @@ function clear(){
 function review(){
  modal.close()
  reviewing=true
+ for(const t of blocks)t.el.classList.remove('warning','frozen')
  rail.hidden=ghost.hidden=true
  field.append(hint)
  $('pause').textContent='結果へ'
@@ -215,7 +252,7 @@ function reveal(b){
 field.onpointerdown=clear
 function select(b){
  if(reviewing)return reveal(b)
- if(!active||elapsed<locked||!blocks.includes(b)||(!data.fall&&!b.rest))return
+ if(!active||b.frozen||elapsed<locked||!blocks.includes(b)||(!data.fall&&!b.rest))return
  const a=chosen;clear()
  if(a===b)return
  if(!a||a.v.lang===b.v.lang){chosen=b;b.el.classList.add('chosen');return}
@@ -261,12 +298,19 @@ function loop(now){
  if(active){
   const dt=Math.max(0,Math.min(100,now-last));last=now;elapsed+=dt
   rail.style.setProperty('--remaining',Math.max(0,(due-elapsed)/C.dropInterval)*100+'%')
+  tickPairs()
+  // Spawn in a single frame where possible. Retry only after the entry clears.
+  while(burst>0){
+   if(blocks.some(b=>b.rest&&b.y<line)||!spawn(true))break
+   burst--
+  }
   const moving=blocks.some(b=>!b.rest)
   const over=step(blocks,dt/1000)
   if(moving&&preview&&(!preview.pos||blocks.every(b=>b.rest)||blocks.some(b=>!b.rest&&b.y<100)))aim()
   rail.classList.toggle('critical',over)
   if(over)lastChance()
   else if(deadline!==null){deadline=null;due=elapsed+C.dropInterval}
+  else if(burst>0){ /* Wait for entry space before resuming normal drops. */ }
   else if(pending){if(spawn(true))pending--}
   else if(elapsed>=due&&spawn(false))due+=C.dropInterval
   render()
@@ -281,7 +325,7 @@ function resume(){modal.close();last=performance.now();active=true}
 function start(){
  $('home').hidden=true;$('play').hidden=false;resize()
  deadline=null;field.replaceChildren(rail,ghost);target=drag=null;blocks=[];errors=new Set();clear()
- sequence=elapsed=next=ok=ng=locked=pending=0;due=C.dropInterval
+ burst=sequence=elapsed=next=ok=ng=locked=pending=0;due=C.dropInterval
  deck=dictionary(rows,data.level,data.restrict)
  for(const v of initial(deck)){const b=make(v);place(b,landing(b.w,b.h,blocks),true)}
  reserve()
@@ -315,6 +359,15 @@ if('serviceWorker' in navigator&&location.protocol!=='file:'){
  sw.addEventListener('controllerchange',checkVersion)
  sw.register('./sw.js',{updateViaCache:'none'}).then(reg=>{
   checkVersion()
+  function watchUpdate(){
+   reg.waiting?.postMessage('activate')
+   const worker=reg.installing
+   worker?.addEventListener('statechange',()=>{
+    if(worker.state==='installed')worker.postMessage('activate')
+   })
+  }
+  watchUpdate()
+  reg.addEventListener('updatefound',watchUpdate)
   const refresh=()=>{if(navigator.onLine)reg.update().catch(()=>{})}
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()})
   window.addEventListener('pageshow',e=>{if(e.persisted)refresh()})

@@ -1,4 +1,4 @@
-const version='v1.1.1'
+const version='v1.2.0'
 const prefix='word-drop-'+self.registration.scope+'-'
 const key=prefix+version
 const assets=['./','index.html','app.mjs','engine.mjs','words.json','style.css','sky.png','logo.png','192.png','512.png','manifest.webmanifest']
@@ -10,6 +10,7 @@ self.oninstall=e=>e.waitUntil((async()=>{
   const html=await (await cache.match(path)).text()
   if(!html.includes('id="version">'+version+'<'))throw Error('Incomplete release')
  }
+ await self.skipWaiting()
 })())
 self.onactivate=e=>e.waitUntil((async()=>{
  const names=await caches.keys()
@@ -24,6 +25,7 @@ self.onactivate=e=>e.waitUntil((async()=>{
  }
 })())
 self.onmessage=e=>{
+ if(e.data==='activate')e.waitUntil(self.skipWaiting())
  if(e.data==='version')e.source?.postMessage({wordDropVersion:version})
 }
 self.onfetch=e=>{

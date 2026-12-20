@@ -1,4 +1,4 @@
-export const config={initialEnglishCount:8,initialJapaneseCount:8,pairGenerationRate:.5,dropInterval:4000,fallSpeed:150,penaltyBlockCount:1,correctScore:100,incorrectScore:0,restrictHomophones:true,allowFallingSelection:true}
+export const config={initialEnglishCount:8,initialJapaneseCount:8,pairGenerationRate:.5,dropInterval:4000,fallSpeed:150,penaltyBlockCount:1,warnAfter:20000,freezeAfter:30000,frozenDuration:10000,freezePenalty:3,correctScore:100,incorrectScore:0,restrictHomophones:true,allowFallingSelection:true}
 export const pick=a=>a[Math.floor(Math.random()*a.length)]
 export const match=(a,b)=>a.lang!==b.lang&&a.links.has(b)
 export function dictionary(rows,level=3,restrict=true){
@@ -118,4 +118,11 @@ export function landing(width,height,board,target=null){
   }else if(!best||distance<best.distance)best={x,y,distance}
  }
  return best??overflow
+}
+
+export function pairPhase(age){
+ if(age>=config.freezeAfter+config.frozenDuration)return 'expired'
+ if(age>=config.freezeAfter)return 'frozen'
+ if(age>=config.warnAfter)return 'warning'
+ return 'live'
 }
