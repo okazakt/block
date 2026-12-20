@@ -60,11 +60,19 @@ header button{padding:6px 12px;background:#ffdf47;box-shadow:0 2px}
 @keyframes glow{to{filter:brightness(1.35);box-shadow:0 0 0 3px #00ab64,0 0 22px 9px #38ff8e}}
 @media(prefers-reduced-motion:reduce){.tile.answer{animation:none}}
 .tile.warning{animation:warningPulse .85s ease-in-out infinite alternate;z-index:1}
-@keyframes warningPulse{from{opacity:1}to{opacity:.62;box-shadow:inset 0 0 0 4px #ffed79,0 0 9px #ff8a00}}
+@keyframes warningPulse{from{opacity:1}to{opacity:.85;box-shadow:inset 0 0 0 4px #ff7300,0 0 9px #ff8a00}}
 .tile.frozen{background:#6a7585;border-color:#45526a;color:#f4f8ff;cursor:not-allowed;box-shadow:inset 0 3px #b6c2d1,inset 0 -4px #4b5769;animation:none}
 .freezeNotice{top:92px;left:50%;transform:translateX(-50%);white-space:nowrap;border-radius:12px;background:#183561;color:white;text-shadow:none;padding:6px 14px;animation-duration:1.3s}
-@media(prefers-reduced-motion:reduce){.tile.warning{animation:none;box-shadow:inset 0 0 0 4px #ffed79}}
+@media(prefers-reduced-motion:reduce){.tile.warning{animation:none;box-shadow:inset 0 0 0 4px #ff7300}}
 body,#play,#play *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-user-drag:none}
 #play,#play *{touch-action:none}
 html:has(#play:not([hidden])):not(:has(dialog[open])),
 body:has(#play:not([hidden])):not(:has(dialog[open])){touch-action:none;overscroll-behavior:none}
+.tile.warning.chosen{z-index:3;outline:3px solid #ffdf30;outline-offset:0}
+dialog.history[open]{display:flex;flex-direction:column;overflow:hidden;padding:0 16px 14px;max-height:82vh;max-height:82dvh}
+.historyTop{display:flex;flex:none;align-items:center;justify-content:space-between;padding:14px 0 16px;border-bottom:2px solid #b9c8df}
+.historyTop h2{margin:0;font-size:21px}
+.historyTop button{margin:0;width:auto;background:#ffdf47;box-shadow:inset 0 -4px #ffa320,0 3px var(--ink);font-size:14px;padding:7px 12px 10px}
+#entries{overflow-y:auto;min-height:0;padding:10px 0;overscroll-behavior:contain;touch-action:pan-y}
+#timing{background:#e0efff;border-radius:8px;padding:8px 2px;font-size:clamp(11px,3.2vw,14px)}
+@media(max-height:720px){#logo{width:min(73vw,39vh)}.menu{gap:1.6vh}.tag{margin-bottom:2.5vh}}

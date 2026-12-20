@@ -1,4 +1,13 @@
 export const config={initialEnglishCount:8,initialJapaneseCount:8,immediateRate:.05,pairGenerationRate:.5,dropInterval:4000,fallSpeed:150,penaltyBlockCount:1,warnAfter:20000,freezeAfter:30000,frozenDuration:10000,freezePenalty:3,correctScore:100,incorrectScore:0,restrictHomophones:true,allowFallingSelection:true}
+export const difficulties={
+ easy:{label:'イージー',dropInterval:7000,fallSpeed:105,warnAfter:40000,freezeAfter:60000},
+ normal:{label:'ノーマル',dropInterval:4000,fallSpeed:150,warnAfter:20000,freezeAfter:30000},
+ hard:{label:'ハード',dropInterval:3000,fallSpeed:200,warnAfter:15000,freezeAfter:22000}
+}
+export function setDifficulty(key){
+ const {label,...timing}=difficulties[key]
+ Object.assign(config,timing)
+}
 export const pick=a=>a[Math.floor(Math.random()*a.length)]
 export const match=(a,b)=>a.lang!==b.lang&&a.links.has(b)
 export function dictionary(rows,level=3,restrict=true){

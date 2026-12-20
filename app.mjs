@@ -1,7 +1,11 @@
-import {config as C,dictionary,initial,draw,step,match,W,H,line,rescueWord,landing,pairPhase,excludeRecent,retirePair} from './engine.mjs'
+import {config as C,dictionary,initial,draw,step,match,W,H,line,rescueWord,landing,pairPhase,excludeRecent,retirePair,difficulties,setDifficulty} from './engine.mjs'
 const $=id=>document.getElementById(id)
 const modal=$('modal'),field=$('field')
-const data=JSON.parse(localStorage.getItem('drop1')||'{"history":{},"level":1,"restrict":true,"fall":true}')
+// Storage stays independent of the service worker's release-specific caches.
+const storageKey='drop1'
+const data={history:{},level:1,restrict:true,fall:true,difficulty:'easy',...JSON.parse(localStorage.getItem(storageKey)||'{}')}
+if(!Object.hasOwn(difficulties,data.difficulty))data.difficulty='easy'
+setDifficulty(data.difficulty)
 // The play surface includes the gutters and safe areas around the field.
 function guardGesture(e){
  if($('play').hidden||modal.open)return
@@ -11,12 +15,26 @@ function guardGesture(e){
 for(const event of ['gesturestart','gesturechange','gestureend','touchmove','dblclick','contextmenu','selectstart','dragstart']){
  document.addEventListener(event,guardGesture,{passive:false,capture:true})
 }
-const save=()=>localStorage.setItem('drop1',JSON.stringify(data))
+const save=()=>localStorage.setItem(storageKey,JSON.stringify(data))
 $('level').value=data.level
 $('level').onchange=e=>{data.level=+e.target.value;save()}
+function bindDifficulty(select){
+ for(const [key,mode] of Object.entries(difficulties))select.add(new Option(mode.label,key))
+ select.value=data.difficulty
+ select.onchange=()=>{
+  data.difficulty=select.value
+  setDifficulty(data.difficulty)
+  $('difficulty').value=data.difficulty
+  if($('timing'))$('timing').textContent=timingSummary()
+  save()
+ }
+}
+const timingSummary=()=>`落下間隔 ${C.dropInterval/1000}秒　警告 ${C.warnAfter/1000}秒　凍結 ${C.freezeAfter/1000}秒`
+bindDifficulty($('difficulty'))
 const date=t=>t?new Date(t).toLocaleString('ja-JP'):'—'
 const clock=t=>[Math.floor(t/60000),Math.floor(t/1000)%60].map(v=>String(v).padStart(2,'0')).join(':')
 function popup(title,body,buttons={'閉じる':()=>modal.close()}){
+ modal.classList.remove('history')
  modal.innerHTML='<h2>'+title+'</h2>'+body
  for(const [label,fn] of Object.entries(buttons)){
   const b=document.createElement('button')
@@ -25,14 +43,22 @@ function popup(title,body,buttons={'閉じる':()=>modal.close()}){
  modal.querySelector('button').className='yellow'
  modal.showModal();modal.scrollTop=0
 }
-$('help').onclick=()=>popup('遊び方','<span class="sample">apple</span> ＋ <span class="sample jp">りんご</span><ol><li>最初はペアがありません。英語から交互に4秒ごとに落ちてきます。</li><li>上の白い形は空きの大きい場所に自動で並びます。上の帯をタップかドラッグすると落下位置を変更できます。点線の枠は着地予想です。</li><li>同じ意味の青と赤を順にタップ。どちらが先でもOK！ 正解で2個消えて100点。同じペアは再挑戦まで出ません。</li><li>同じ色で選び直し、もう一度タップか背景で解除できます。</li><li>ペア成立から20秒で片方が点滅。30秒で両方が灰色になり、3個追加されます。凍結中は選べず、10秒後に得点なしで消えます。凍結で消えたペアは再登場します。</li><li>間違えると1個自動で追加され、予告の形が更新されます。積み上がるほどペアが出やすくなります。赤線を越えて止まると、ペアを選べる状態から4秒間が最後のチャンス。ペアがなければ終了しません。</li></ol>')
+$('help').onclick=()=>popup('遊び方',`<span class="sample">apple</span> ＋ <span class="sample jp">りんご</span><ol><li>最初はペアがありません。英語から交互に${C.dropInterval/1000}秒ごとに落ちてきます。</li><li>上の白い形は空きの大きい場所に自動で並びます。上の帯をタップかドラッグすると落下位置を変更できます。点線の枠は着地予想です。</li><li>同じ意味の青と赤を順にタップ。どちらが先でもOK！ 正解で2個消えて100点。同じペアは再挑戦まで出ません。</li><li>選択中は黄色の枠が付きます。同じ色で選び直し、もう一度タップか背景で解除できます。</li><li>ペア成立から${C.warnAfter/1000}秒で片方がオレンジ色に点滅。${C.freezeAfter/1000}秒で両方が灰色になり、3個追加されます。凍結中は選べず、10秒後に得点なしで消えます。凍結で消えたペアは再登場します。</li><li>間違えると1個自動で追加され、予告の形が更新されます。積み上がるほどペアが出やすくなります。赤線を越えて止まると、ペアを選べる状態から${C.dropInterval/1000}秒間が最後のチャンス。ペアがなければ終了しません。</li></ol>`)
 $('settings').onclick=()=>{
- popup('設定','<label>同音異義語の混在を防ぐ<input type="checkbox" id="restrict"></label><label>落下中も選択できる<input type="checkbox" id="fall"></label>')
+ popup('設定','<label>難易度<select id="mode"></select></label><small id="timing"></small><label>同音異義語の混在を防ぐ<input type="checkbox" id="restrict"></label><label>落下中も選択できる<input type="checkbox" id="fall"></label>')
+ bindDifficulty($('mode'))
+ $('timing').textContent=timingSummary()
  for(const key of ['restrict','fall']){
   $(key).checked=data[key];$(key).onchange=e=>{data[key]=e.target.checked;save()}
  }
 }
-$('stats').onclick=()=>popup('学習履歴',Object.values(data.history).sort((a,b)=>b.last-a.last).map(s=>'<details><summary>'+s.label+'　正解 '+s.ok+' 回</summary>'+s.answers+'<small>出現 '+s.n+' 回　誤答 '+s.ng+' 回　平均 '+(s.ok?(s.ms/s.ok/1000).toFixed(1)+'秒':'—')+'<br>最終出現 '+date(s.last)+'<br>最終正解 '+date(s.success)+'</small></details>').join('')||'プレイするとここに記録されます。')
+$('stats').onclick=()=>{
+ modal.classList.add('history')
+ modal.innerHTML='<div class="historyTop"><h2>学習履歴</h2><button id="backHome" autofocus>タイトルへ</button></div><div id="entries"></div>'
+ $('backHome').onclick=()=>modal.close()
+ $('entries').innerHTML=Object.values(data.history).sort((a,b)=>b.last-a.last).map(s=>'<details><summary>'+s.label+'　正解 '+s.ok+' 回</summary>'+s.answers+'<small>出現 '+s.n+' 回　誤答 '+s.ng+' 回　平均 '+(s.ok?(s.ms/s.ok/1000).toFixed(1)+'秒':'—')+'<br>最終出現 '+date(s.last)+'<br>最終正解 '+date(s.success)+'</small></details>').join('')||'プレイするとここに記録されます。'
+ modal.showModal()
+}
 const generation={fallback:0,held:0}
 let deck,blocks,elapsed,due,next,chosen,ok,ng,errors,active=false,last,locked,pending,rows
 const ctx=document.createElement('canvas').getContext('2d')

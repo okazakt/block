@@ -162,3 +162,17 @@ for(const level of [1,2,3]){
  assert(!pool[1].length)
  console.log('Cleared',level,seen.size)
 }
+
+const {config,setDifficulty}=await import('./engine.mjs')
+for(const [mode,interval,speed,warn,freeze] of [['easy',7000,105,40000,60000],['hard',3000,200,15000,22000],['normal',4000,150,20000,30000]]){
+ setDifficulty(mode)
+ assert.equal(config.dropInterval,interval)
+ const tile={x:0,y:0,w:52,h:46}
+ step([tile],1)
+ assert.equal(tile.y,speed)
+ assert.equal(pairPhase(warn-1),'live')
+ assert.equal(pairPhase(warn),'warning')
+ assert.equal(pairPhase(freeze-1),'warning')
+ assert.equal(pairPhase(freeze),'frozen')
+ assert.equal(pairPhase(freeze+10000),'expired')
+}
