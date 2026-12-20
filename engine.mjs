@@ -58,16 +58,31 @@ export function initial(dict){
 export function pairRate(count){
  return Math.min(.9,config.pairGenerationRate+Math.max(0,count-16)*.02)
 }
-export function rescueWord(deck,board,next){
+// Choose the waiting block first so synonyms do not multiply its chances.
+export function pickPartner(options,board,ages=new Map(),random=Math.random){
+ const groups=[]
+ let total=0
+ for(const v of board){
+  const words=options.filter(w=>match(v,w))
+  if(!words.length)continue
+  total+=(1+(ages.get(v)??0)/4)**2
+  groups.push({words,limit:total})
+ }
+ const ticket=random()*total
+ const group=groups.find(g=>ticket<g.limit)
+ return group&&pick(group.words)
+}
+export function rescueWord(deck,board,next,ages){
  for(const lang of [next,1-next]){
   const options=candidates(deck[lang],board)[1]
-  if(options.length)return pick(options)
+  if(options.length)return pickPartner(options,board,ages)
  }
 }
-export function draw(pool,board,penalty=false){
+export function draw(pool,board,penalty=false,ages){
  const lists=candidates(pool,board), want=+(!penalty&&Math.random()<pairRate(board.length))
  const type=lists[want].length?want:1-want
- return {word:pick(lists[type]),type,both:!!(lists[0].length&&lists[1].length),fallback:type!==want}
+ const word=type?pickPartner(lists[1],board,ages):pick(lists[0])
+ return {word,type,both:!!(lists[0].length&&lists[1].length),fallback:type!==want}
 }
 export const W=360,H=650,line=52
 export function floor(b,blocks){

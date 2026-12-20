@@ -51,7 +51,11 @@ function make(v){
  el.onclick=e=>{e.stopPropagation();if(e.detail===0)select(b)}
  return b
 }
+let sequence=0
+const ages=()=>new Map(blocks.map(b=>[b.v,sequence-b.arrived]))
 function place(b,pos,init=false){
+ if(!init)sequence++
+ b.arrived=sequence
  const v=b.v
  b.x=pos.x
  if(init){b.y=pos.y;b.rest=true}
@@ -106,8 +110,8 @@ const paired=b=>blocks.some(a=>match(a.v,b.v))
 function prepare(penalty=false,force=false){
  const board=blocks.map(a=>a.v)
  const urgent=force||danger()
- const word=urgent&&rescueWord(deck,board,next)
- const result=word?{word}:draw(deck[next],board,penalty)
+ const word=urgent&&rescueWord(deck,board,next,ages())
+ const result=word?{word}:draw(deck[next],board,penalty,ages())
  if(!result.word)return null
  const b=make(result.word)
  b.fallback=result.fallback
@@ -143,7 +147,7 @@ function lastChance(){
   deadline=null
   if(blocks.some(a=>!a.rest))return
   // With no room left, put a matching tile in the top strip if necessary.
-  const word=rescueWord(deck,blocks.map(a=>a.v),next)
+  const word=rescueWord(deck,blocks.map(a=>a.v),next,ages())
   if(!word){
    // No valid translation in either language: refresh the stack, preserving score.
    clear();blocks.forEach(b=>b.el.remove());blocks=[]
@@ -277,7 +281,7 @@ function resume(){modal.close();last=performance.now();active=true}
 function start(){
  $('home').hidden=true;$('play').hidden=false;resize()
  deadline=null;field.replaceChildren(rail,ghost);target=drag=null;blocks=[];errors=new Set();clear()
- elapsed=next=ok=ng=locked=pending=0;due=C.dropInterval
+ sequence=elapsed=next=ok=ng=locked=pending=0;due=C.dropInterval
  deck=dictionary(rows,data.level,data.restrict)
  for(const v of initial(deck)){const b=make(v);place(b,landing(b.w,b.h,blocks),true)}
  reserve()
@@ -315,7 +319,6 @@ if('serviceWorker' in navigator&&location.protocol!=='file:'){
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()})
   window.addEventListener('pageshow',e=>{if(e.persisted)refresh()})
   window.addEventListener('online',refresh)
-  if(reg.active&&!reg.installing)refresh()
  }).catch(()=>{})
 }
 fetch('words.json').then(r=>r.json()).then(d=>{

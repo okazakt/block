@@ -1,7 +1,8 @@
-const version='v1.1.0'
+const version='v1.1.1'
 const prefix='word-drop-'+self.registration.scope+'-'
 const key=prefix+version
 const assets=['./','index.html','app.mjs','engine.mjs','words.json','style.css','sky.png','logo.png','192.png','512.png','manifest.webmanifest']
+self.skipWaiting()
 self.oninstall=e=>e.waitUntil((async()=>{
  const cache=await caches.open(key)
  await cache.addAll(assets.map(path=>new Request(new URL(path,self.registration.scope),{cache:'reload'})))
@@ -9,7 +10,6 @@ self.oninstall=e=>e.waitUntil((async()=>{
   const html=await (await cache.match(path)).text()
   if(!html.includes('id="version">'+version+'<'))throw Error('Incomplete release')
  }
- await self.skipWaiting()
 })())
 self.onactivate=e=>e.waitUntil((async()=>{
  const names=await caches.keys()
@@ -17,8 +17,9 @@ self.onactivate=e=>e.waitUntil((async()=>{
  await self.clients.claim()
  await Promise.all(names.filter(n=>n.startsWith(prefix)&&n!==key).map(n=>caches.delete(n)))
  // Pre-versioned pages have no controllerchange listener.
- if(legacy)for(const client of await self.clients.matchAll({type:'window'})){
-  if(client.url.startsWith(self.registration.scope)&&client.visibilityState==='visible')
+ for(const client of await self.clients.matchAll({type:'window'})){
+  client.postMessage({wordDropVersion:version})
+  if(legacy&&client.url.startsWith(self.registration.scope)&&client.visibilityState==='visible')
    client.navigate(client.url).catch(()=>{})
  }
 })())

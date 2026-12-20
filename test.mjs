@@ -89,3 +89,27 @@ for(const deck of decks){
 
 const version=fs.readFileSync('sw.js','utf8').match(/const version='(v[\d.]+)'/)[1]
 assert(fs.readFileSync('index.html','utf8').includes('id="version">'+version+'<'))
+
+// Synonyms share a ticket. Physical position and candidate order do not set age.
+const {pickPartner}=await import('./engine.mjs')
+const [en,ja]=decks[2]
+const waiting=['大きい','肉','水'].map(label=>ja.find(v=>v.label===label))
+const ages=new Map(waiting.map((v,i)=>[v,8-i*4]))
+const options=candidates(en,waiting)[1]
+assert(options.filter(w=>match(waiting[0],w)).length>=2)
+const counts=[0,0,0]
+for(let i=0;i<14000;i++){
+ const word=pickPartner(options,[...waiting].reverse(),ages,()=>(i+.5)/14000)
+ counts[waiting.findIndex(v=>match(v,word))]++
+}
+assert.deepEqual(counts,[9000,4000,1000])
+console.log('Weighted tickets for ages 8, 4, 0:',counts)
+for(const fn of [()=>draw(en,waiting,false,ages).word,()=>rescueWord([en,ja],waiting,0,ages)]){
+ const seen=[0,0,0]
+ for(let i=0;i<5000;i++){
+  const w=fn(),index=waiting.findIndex(v=>match(v,w))
+  if(index>=0)seen[index]++
+ }
+ console.log('Partner draws:',seen)
+ assert(seen[0]>seen[1]&&seen[1]>seen[2]&&seen[2]>0)
+}
