@@ -176,3 +176,24 @@ for(const [mode,interval,speed,warn,freeze] of [['easy',7000,105,40000,60000],['
  assert.equal(pairPhase(freeze),'frozen')
  assert.equal(pairPhase(freeze+10000),'expired')
 }
+
+const {splitDeck,pairAge}=await import('./engine.mjs')
+assert.deepEqual([0,7,8,11,12,15,16].map(pairRate),[.2,.2,.35,.35,.4,.4,.5])
+for(const d of decks)for(let trial=0;trial<20;trial++){
+ const [left,right]=splitDeck(d)
+ for(const lang of [0,1]){
+  const names=new Set(left[lang].map(v=>v.label))
+  assert(!right[lang].some(v=>names.has(v.label)))
+  assert.equal(left[lang].length+right[lang].length,d[lang].length)
+ }
+ for(const side of [left,right]){
+  assert.equal(initial(side).length,16)
+  assert(side.flat().every(v=>[...v.links].some(w=>side[1-v.lang].includes(w))))
+ }
+}
+const oldTile={rest:true},later={rest:false}
+assert.equal(pairAge(oldTile,later,80000,false),null)
+later.rest=true
+assert.equal(pairAge(oldTile,later,84000,false),0)
+assert.equal(pairAge(oldTile,later,94000,false),10000)
+assert.equal(pairAge({}, {}, 100000,true),0)

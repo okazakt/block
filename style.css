@@ -76,3 +76,22 @@ dialog.history[open]{display:flex;flex-direction:column;overflow:hidden;padding:
 #entries{overflow-y:auto;min-height:0;padding:10px 0;overscroll-behavior:contain;touch-action:pan-y}
 #timing{background:#e0efff;border-radius:8px;padding:8px 2px;font-size:clamp(11px,3.2vw,14px)}
 @media(max-height:720px){#logo{width:min(73vw,39vh)}.menu{gap:1.6vh}.tag{margin-bottom:2.5vh}}
+#modes{display:flex;gap:8px}
+#modes button{flex:1;padding:7px 2px 10px;font-size:15px}
+#modes [aria-pressed=true]{background:#214584;color:white;box-shadow:inset 0 3px #4072bf,0 4px var(--ink)}
+#logo{width:min(72vw,37vh,350px)}
+.tag{margin-bottom:2.4vh}
+body[data-side="0"]{background-color:#459aff;background-blend-mode:multiply}
+body[data-side="1"]{background-color:#ffab87;background-blend-mode:soft-light}
+body[data-side="1"] #frame{background:#fff1dddc}
+body[data-side="1"] #rail:not(.critical){background-color:#933d20}
+#player{background:#2057af;color:white;border-radius:9px;padding:3px 7px}
+body[data-side="1"] #player{background:#ac3c18}
+#round{font-size:15px}
+#time.turn{font-size:21px;min-width:52px}
+#time.hurry{color:#c52640}
+#handoff{display:block;font:900 58px monospace;color:#1857b1}
+body[data-side="1"] #handoff{color:#aa3e17}
+body.passing #play{visibility:hidden}
+body.passing dialog::backdrop{background:#14244733}
+@media(max-height:660px){#logo{width:min(65vw,32vh)}.tag{margin:0 0 1.5vh}#modes button{padding:5px 2px 8px}}

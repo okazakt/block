@@ -3,10 +3,11 @@
 <title>WORD DROP | 英単語パズル</title>
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="192.png"><link rel="stylesheet" href="style.css">
 <main id="home">
-<span id="version">v1.3.0</span>
+<span id="version">v1.4.0</span>
 <img src="logo.png" alt="WORD DROP" id="logo">
 <div class="tag">英 単 語 パ ズ ル</div>
 <div class="menu">
+<div id="modes"><button id="solo" aria-pressed="true">ひとり</button><button id="duel" aria-pressed="false">ふたり対戦</button></div>
 <label class="level">学習レベル<select id="level"><option value="1">中1</option><option value="2">中1〜中2</option><option value="3">中1〜中3</option></select></label>
 <label class="level">難易度<select id="difficulty"></select></label>
 <button class="yellow" id="start">▶　スタート</button>
@@ -15,6 +16,6 @@
 <button id="stats"><svg viewBox="0 0 24 24"><path d="M3 4q5-2 9 1 4-3 9-1v15q-5-2-9 1-4-3-9-1zM12 5v15"/></svg>学習履歴</button>
 <button id="settings"><svg viewBox="0 0 24 24"><path d="M3 5h5m4 0h9M3 12h11m4 0h3M3 19h3m4 0h11"/><circle cx="10" cy="5" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="8" cy="19" r="2"/></svg>設定</button>
 </nav></div></main>
-<section id="play" hidden><header><div>スコア<b id="score"></b></div><div>正解<b id="count"></b></div><div>タイム<b id="time"></b></div><button id="pause" aria-label="一時停止">Ⅱ</button></header>
+<section id="play" hidden><header><div id="player" hidden><span id="side"></span><b id="round"></b></div><div>スコア<b id="score"></b></div><div>正解<b id="count"></b></div><div><span id="timeTitle">タイム</span><b id="time"></b></div><button id="pause" aria-label="一時停止">Ⅱ</button></header>
 <div id="frame"><div id="field"></div></div></section>
 <dialog id="modal"></dialog><script type="module" src="app.mjs"></script></html>

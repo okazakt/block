@@ -78,6 +78,9 @@ export function initial(dict,partial=false){
  return out
 }
 export function pairRate(count){
+ if(count<8)return .2
+ if(count<12)return .35
+ if(count<16)return .4
  return Math.min(.9,config.pairGenerationRate+Math.max(0,count-16)*.02)
 }
 // Choose the waiting block first so synonyms do not multiply its chances.
@@ -147,4 +150,33 @@ export function pairPhase(age){
  if(age>=config.freezeAfter)return 'frozen'
  if(age>=config.warnAfter)return 'warning'
  return 'live'
+}
+
+// Keep all spellings and translations connected by a shared answer on one side.
+export function splitDeck(deck){
+ const teams=[[[],[]],[[],[]]],seen=new Set(),allowed=new Set(deck.flat())
+ const shuffled=[...deck[0]]
+ for(let i=shuffled.length-1;i;i--){
+  const j=Math.floor(Math.random()*(i+1))
+  ;[shuffled[i],shuffled[j]]=[shuffled[j],shuffled[i]]
+ }
+ for(const first of shuffled){
+  if(seen.has(first))continue
+  const team=teams[+(teams[0][0].length>teams[1][0].length)]
+  const queue=[first]
+  for(const v of queue){
+   if(seen.has(v)||!allowed.has(v))continue
+   seen.add(v)
+   team[v.lang].push(v)
+   queue.push(...v.links)
+  }
+ }
+ return teams
+}
+export function pairAge(a,b,now,allowFalling){
+ if(a.since==null){
+  if(!allowFalling&&(!a.rest||!b.rest))return null
+  a.since=b.since=now
+ }
+ return now-a.since
 }
