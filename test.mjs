@@ -207,3 +207,8 @@ for(const mode of ['easy','normal','hard']){
   assert(after.speed>=before.speed&&after.interval<=before.interval&&after.interval>=1200)
  }
 }
+
+import {pairScore,config as scoring} from './engine.mjs'
+assert.equal(pairScore(3000,true),100)
+assert.equal(pairScore(scoring.freezeAfter/2,false),51)
+assert.equal(pairScore(scoring.freezeAfter-1,false),2)

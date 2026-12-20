@@ -120,6 +120,7 @@ export function step(blocks,seconds,speed=config.fallSpeed){
   const end=floor(b,blocks)
   b.y=Math.min(end,b.y+seconds*speed)
   b.rest=b.y===end&&(end+b.h===H||blocks.some(a=>a.rest&&a.y===end+b.h&&a.x<b.x+b.w&&b.x<a.x+a.w))
+  if(b.rest)b.landed=true
  }
  return blocks.some(b=>b.rest&&b.y<line)
 }
@@ -189,4 +190,11 @@ export function pace(mode,correct){
  if(n<=6)return {level,interval:Math.round(4000-(n-3)*1000/3),speed:150+(n-3)*50/3}
  const factor=0.94**(n-6)
  return {level,interval:Math.max(1200,Math.round(3000*factor)),speed:Math.min(360,200/factor)}
+}
+
+// Only the incoming tile's first descent earns the full bonus.
+export function pairScore(age,falling){
+ if(falling)return config.correctScore
+ const remaining=Math.max(0,1-age/config.freezeAfter)
+ return 2+Math.floor((config.correctScore-2)*remaining)
 }

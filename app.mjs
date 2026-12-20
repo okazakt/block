@@ -1,4 +1,4 @@
-import {config as C,dictionary,initial,draw,step,match,W,H,line,rescueWord,landing,pairPhase,excludeRecent,retirePair,difficulties,setDifficulty,splitDeck,pairAge,pace} from './engine.mjs'
+import {config as C,dictionary,initial,draw,step,match,W,H,line,rescueWord,landing,pairPhase,excludeRecent,retirePair,difficulties,setDifficulty,splitDeck,pairAge,pace,pairScore} from './engine.mjs'
 const $=id=>document.getElementById(id)
 const modal=$('modal'),field=$('field')
 // Storage stays independent of the service worker's release-specific caches.
@@ -48,7 +48,7 @@ function popup(title,body,buttons={'閉じる':()=>modal.close()}){
  modal.querySelector('button').className='yellow'
  modal.showModal();modal.scrollTop=0
 }
-$('help').onclick=()=>popup('遊び方',`<span class="sample">apple</span> ＋ <span class="sample jp">りんご</span><ol><li>ひとりの時間制は、指定時間まで生き残ればクリアです。10問正解するごとに落下が速くなります。</li><li>最初はペアがありません。開始時は英語から交互に${C.dropInterval/1000}秒ごとに落ちてきます。</li><li>上の白い形は空きの大きい場所に自動で並びます。上の帯をタップかドラッグすると落下位置を変更できます。点線の枠は着地予想です。</li><li>同じ意味の青と赤を順にタップ。どちらが先でもOK！ 正解で2個消えて100点。同じペアは再挑戦まで出ません。</li><li>選択中は黄色の枠が付きます。同じ色で選び直し、もう一度タップか背景で解除できます。</li><li>両方を選べるようになってから${C.warnAfter/1000}秒で片方がオレンジ色に点滅。${C.freezeAfter/1000}秒で両方が灰色になり、3個追加されます。凍結中は選べず、10秒後に得点なしで消えます。凍結で消えたペアは再登場します。</li><li>間違えると1個自動で追加され、予告の形が更新されます。積み上がるほどペアが出やすくなります。赤線を越えて止まると、ペアを選べる状態から${C.dropInterval/1000}秒間が最後のチャンス。ペアがなければ終了しません。</li></ol>`)
+$('help').onclick=()=>popup('遊び方',`<span class="sample">apple</span> ＋ <span class="sample jp">りんご</span><ol><li>ひとりの時間制は、指定時間まで生き残ればクリアです。10問正解するごとに落下が速くなります。</li><li>最初はペアがありません。開始時は英語から交互に${C.dropInterval/1000}秒ごとに落ちてきます。</li><li>上の白い形は空きの大きい場所に自動で並びます。上の帯をタップかドラッグすると落下位置を変更できます。点線の枠は着地予想です。</li><li>同じ意味の青と赤を順にタップ。どちらが先でもOK！ ペアが揃ったときの落下中は100点。着地後はペアが揃ってから凍結までの残り時間に応じて、最低2点まで下がります。同じペアは再挑戦まで出ません。</li><li>選択中は黄色の枠が付きます。同じ色で選び直し、もう一度タップか背景で解除できます。</li><li>両方を選べるようになってから${C.warnAfter/1000}秒で片方がオレンジ色に点滅。${C.freezeAfter/1000}秒で両方が灰色になり、3個追加されます。凍結中は選べず、10秒後に得点なしで消えます。凍結で消えたペアは再登場します。</li><li>間違えると1個自動で追加され、予告の形が更新されます。積み上がるほどペアが出やすくなります。赤線を越えて止まると、ペアを選べる状態から${C.dropInterval/1000}秒間が最後のチャンス。ペアがなければ終了しません。</li></ol>`)
 $('settings').onclick=()=>{
  popup('設定','<label>難易度<select id="mode"></select></label><small id="timing"></small>')
  bindDifficulty($('mode'))
@@ -155,7 +155,7 @@ document.addEventListener('pointerdown',()=>{if(!screenLock&&needsScreen())syncS
 let durationLimit=Infinity,finalTitle=''
 const currentPace=()=>pace(data.difficulty,ok)
 const generation={fallback:0,held:0}
-let deck,blocks,elapsed,due,next,chosen,ok,ng,errors,active=false,last,locked,pending,rows
+let deck,blocks,elapsed,due,next,chosen,ok,ng,points,errors,active=false,last,locked,pending,rows
 const ctx=document.createElement('canvas').getContext('2d')
 ctx.font='bold 16px Arial,sans-serif'
 function make(v){
@@ -377,6 +377,10 @@ function endReview(){
  $('pause').textContent='Ⅱ'
  $('pause').setAttribute('aria-label','一時停止')
 }
+function translation(tile){
+ const {label,answers}=tile.s
+ return (tile.v.lang?[answers,label]:[label,answers]).join(' → ')
+}
 function reveal(b){
  if(!blocks.includes(b))return
  const previous=chosen
@@ -396,7 +400,7 @@ function reveal(b){
  if(answer){
   answer.el.classList.add('answer')
   hint.textContent='光っている答えをタップして消そう'
- }else hint.textContent=b.v.label+' → '+[...b.v.links].map(t=>t.label).join(' / ')+'（盤面に相手なし）'
+ }else hint.textContent=translation(b)+'（盤面に相手なし）'
 }
 // Settle the clock before dispatching any tap or movement at the boundary.
 for(const type of ['pointerdown','pointermove','keydown','click']){
@@ -415,8 +419,11 @@ function select(b){
  if(!a||a.v.lang===b.v.lang){chosen=b;b.el.classList.add('chosen');return}
  locked=elapsed+240
  const good=match(a.v,b.v)
+ const incoming=a.mate===b?b:a
+ const gained=good?pairScore(pairAge(a,b,elapsed,true),!incoming.rest&&!incoming.landed):C.incorrectScore
+ points+=gained
  const msg=document.createElement('div')
- msg.className='pop';msg.textContent=good?'+100':'×  1個追加'
+ msg.className='pop';msg.textContent=good?'+'+gained:'×  1個追加'
  msg.style.left=Math.min(b.x,235)+'px';msg.style.top=Math.max(50,b.y)+'px'
  field.append(msg);setTimeout(()=>msg.remove(),660)
  if(good){
@@ -427,11 +434,10 @@ function select(b){
   const updated=currentPace()
   if(updated.level!==previous.level){
    due=elapsed+Math.max(0,due-elapsed)*updated.interval/previous.interval
-   msg.textContent='+100　速度UP'
+   msg.textContent+='　速度UP'
    msg.style.left=Math.min(b.x,158)+'px'
   }
   const hinted=a.phase==='warning'||b.phase==='warning'
-  pairAge(a,b,elapsed,true)
   deck=retirePair(deck,a.v,b.v)
   blocks=blocks.filter(t=>t!==a&&t!==b)
   for(const t of [a,b]){
@@ -453,7 +459,7 @@ function select(b){
   ng++
   for(const t of [a,b]){
    t.s.ng++;t.s.lastWrong=Date.now();t.el.classList.add('bad');setTimeout(()=>t.el.classList.remove('bad'),310)
-   errors.add(t.v.label+' → '+t.s.answers)
+   errors.add(translation(t))
   }
   pending+=C.penaltyBlockCount
  }
@@ -515,11 +521,10 @@ screen.orientation?.addEventListener?.('change',settleView)
 window.visualViewport?.addEventListener('resize',resize)
 window.visualViewport?.addEventListener('scroll',resize)
 if(window.ResizeObserver)new ResizeObserver(resize).observe(safe,{box:'border-box'})
-const score=()=>ok*C.correctScore+ng*C.incorrectScore
 function render(){
  for(const b of blocks)b.el.style.transform='translate('+(b.x+1)+'px,'+(b.y+1)+'px)'
  $('speed').textContent='正解'
- $('score').textContent=score();$('count').textContent=ok;$('time').textContent=battle?(Math.ceil((battle.round*TURN-elapsed)/100)/10).toFixed(1):Number.isFinite(durationLimit)?clock(Math.ceil((durationLimit-elapsed)/1000)*1000):clock(elapsed)
+ $('score').textContent=points;$('count').textContent=ok;$('time').textContent=battle?(Math.ceil((battle.round*TURN-elapsed)/100)/10).toFixed(1):Number.isFinite(durationLimit)?clock(Math.ceil((durationLimit-elapsed)/1000)*1000):clock(elapsed)
  $('time').classList.toggle('hurry',(battle?battle.round*TURN:durationLimit)-elapsed<=5000)
 }
 function loop(){
@@ -587,11 +592,11 @@ function mode(value){
 $('solo').onclick=()=>mode(false)
 $('duel').onclick=()=>mode(true)
 function snapshot(){
- return {deck,blocks,elapsed,due,next,chosen,ok,ng,errors,locked,pending,
-  sequence,excluded,preview,target,deadline,burst,points:score()}
+ return {deck,blocks,elapsed,due,next,chosen,ok,ng,points,errors,locked,pending,
+  sequence,excluded,preview,target,deadline,burst}
 }
 function restore(state){
- ;({deck,blocks,elapsed,due,next,chosen,ok,ng,errors,locked,pending,
+ ;({deck,blocks,elapsed,due,next,chosen,ok,ng,points,errors,locked,pending,
   sequence,excluded,preview,target,deadline,burst}=state)
  drag=null
  field.replaceChildren(rail,ghost,...blocks.map(b=>b.el))
@@ -636,7 +641,7 @@ function begin(){
 function newBoard(pool){
  deadline=null;chosen=null;rail.classList.remove('critical')
  field.replaceChildren(rail,ghost);target=drag=null;blocks=[];errors=new Set()
- burst=sequence=elapsed=next=ok=ng=locked=pending=0;due=C.dropInterval
+ burst=sequence=elapsed=next=ok=ng=points=locked=pending=0;due=C.dropInterval
  deck=pool
  for(const v of initial(deck)){const b=make(v);place(b,landing(b.w,b.h,blocks),true)}
  reserve();save();render()
@@ -688,7 +693,7 @@ function resume(){modal.close();last=performance.now();active=true;syncScreen()}
 function finish(title='ゲームオーバー'){
  if(battle)return turnEnd(true)
  active=false;syncScreen();finalTitle=title
- popup(title,'<strong>'+score()+' 点　'+clock(elapsed)+'</strong><p>正解 '+ok+' 回　誤答 '+ng+' 回　正答率 '+(ok+ng?Math.round(100*ok/(ok+ng))+'%':'—')+'</p>'+(ng?'<details open><summary>間違えた単語と訳</summary>'+[...errors].join('<br>')+'</details>':''),{'正解モード':review,'再挑戦':start,'タイトルへ':home})
+ popup(title,'<strong>'+points+' 点　'+clock(elapsed)+'</strong><p>正解 '+ok+' 回　誤答 '+ng+' 回　正答率 '+(ok+ng?Math.round(100*ok/(ok+ng))+'%':'—')+'</p>'+(ng?'<details open><summary>間違えた単語と訳</summary>'+[...errors].join('<br>')+'</details>':''),{'正解モード':review,'再挑戦':start,'タイトルへ':home})
 }
 function pause(){
  if(waiting){
@@ -699,7 +704,7 @@ function pause(){
  if(!active)return
  advance(performance.now())
  if(!active){if(waiting)pause();return}
- active=false;syncScreen();popup('一時停止',clock(elapsed)+'　'+score()+' 点',{'つづける':resume,'タイトルへ':home})
+ active=false;syncScreen();popup('一時停止',clock(elapsed)+'　'+points+' 点',{'つづける':resume,'タイトルへ':home})
 }
 $('pause').onclick=()=>{
  if(reviewing){endReview();if(battle)return results();finish(finalTitle)}
