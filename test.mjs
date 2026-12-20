@@ -86,3 +86,6 @@ for(const deck of decks){
  const solo=deck[0].find(a=>deck[1].some(b=>match(a,b)))
  assert(match(solo,rescueWord(deck,[solo],0)))
 }
+
+const version=fs.readFileSync('sw.js','utf8').match(/const version='(v[\d.]+)'/)[1]
+assert(fs.readFileSync('index.html','utf8').includes('id="version">'+version+'<'))

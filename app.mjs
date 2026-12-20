@@ -160,9 +160,57 @@ function lastChance(){
  rail.style.setProperty('--remaining',Math.max(0,(deadline-elapsed)/C.dropInterval)*100+'%')
  if(elapsed>=deadline)finish()
 }
-function clear(){chosen?.el.classList.remove('chosen');chosen=null}
+let reviewing=false,answer=null
+const hint=document.createElement('div')
+hint.id='reviewHint'
+hint.setAttribute('aria-live','polite')
+function clear(){
+ chosen?.el.classList.remove('chosen')
+ answer?.el.classList.remove('answer')
+ chosen=answer=null
+ if(reviewing)hint.textContent=blocks.some(paired)?'正解モード　調べたいブロックをタップ':'全ペア消去！ 残った単語もタップで確認できます'
+}
+function review(){
+ modal.close()
+ reviewing=true
+ rail.hidden=ghost.hidden=true
+ field.append(hint)
+ $('pause').textContent='結果へ'
+ $('pause').setAttribute('aria-label','結果へ')
+ clear()
+}
+function endReview(){
+ reviewing=false
+ clear()
+ hint.remove()
+ rail.hidden=false
+ $('pause').textContent='Ⅱ'
+ $('pause').setAttribute('aria-label','一時停止')
+}
+function reveal(b){
+ if(!blocks.includes(b))return
+ const previous=chosen
+ if(b===answer){
+  const pair=previous.v.lang?[b,previous]:[previous,b]
+  for(const tile of pair)tile.el.remove()
+  blocks=blocks.filter(t=>!pair.includes(t))
+  clear()
+  hint.textContent=pair.map(t=>t.v.label).join(' ＝ ')+(blocks.some(paired)?'　✓':'　✓ 全ペア消去！')
+  return
+ }
+ clear()
+ if(b===previous)return
+ chosen=b
+ chosen.el.classList.add('chosen')
+ answer=blocks.find(t=>match(t.v,b.v))
+ if(answer){
+  answer.el.classList.add('answer')
+  hint.textContent='光っている答えをタップして消そう'
+ }else hint.textContent=b.v.label+' → '+[...b.v.links].map(t=>t.label).join(' / ')+'（盤面に相手なし）'
+}
 field.onpointerdown=clear
 function select(b){
+ if(reviewing)return reveal(b)
  if(!active||elapsed<locked||!blocks.includes(b)||(!data.fall&&!b.rest))return
  const a=chosen;clear()
  if(a===b)return
@@ -223,6 +271,7 @@ function loop(now){
 }
 function home(){
  active=false;modal.close();$('play').hidden=true;$('home').hidden=false
+ if(updateReady)location.reload()
 }
 function resume(){modal.close();last=performance.now();active=true}
 function start(){
@@ -236,17 +285,39 @@ function start(){
 }
 function finish(title='ゲームオーバー'){
  active=false
- popup(title,'<strong>'+score()+' 点　'+clock(elapsed)+'</strong><p>正解 '+ok+' 回　誤答 '+ng+' 回　正答率 '+(ok+ng?Math.round(100*ok/(ok+ng))+'%':'—')+'</p>'+(ng?'<details open><summary>間違えた単語と訳</summary>'+[...errors].join('<br>')+'</details>':''),{'再挑戦':start,'タイトルへ':home})
+ popup(title,'<strong>'+score()+' 点　'+clock(elapsed)+'</strong><p>正解 '+ok+' 回　誤答 '+ng+' 回　正答率 '+(ok+ng?Math.round(100*ok/(ok+ng))+'%':'—')+'</p>'+(ng?'<details open><summary>間違えた単語と訳</summary>'+[...errors].join('<br>')+'</details>':''),{'正解モード':review,'再挑戦':start,'タイトルへ':home})
 }
 function pause(){
  if(!active)return
  active=false;popup('一時停止',clock(elapsed)+'　'+score()+' 点',{'つづける':resume,'タイトルへ':home})
 }
-$('pause').onclick=pause
+$('pause').onclick=()=>{
+ if(reviewing){endReview();finish()}
+ else pause()
+}
 modal.oncancel=e=>{if(!$('play').hidden)e.preventDefault()}
 document.onvisibilitychange=()=>{if(document.hidden)pause()}
 $('start').disabled=true
-if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('./sw.js')
+let updateReady=false
+if('serviceWorker' in navigator&&location.protocol!=='file:'){
+ const sw=navigator.serviceWorker
+ const checkVersion=()=>sw.controller?.postMessage('version')
+ sw.addEventListener('message',({data})=>{
+  if(data?.wordDropVersion&&data.wordDropVersion!==$('version').textContent){
+   updateReady=true
+   if(!$('home').hidden)location.reload()
+  }
+ })
+ sw.addEventListener('controllerchange',checkVersion)
+ sw.register('./sw.js',{updateViaCache:'none'}).then(reg=>{
+  checkVersion()
+  const refresh=()=>{if(navigator.onLine)reg.update().catch(()=>{})}
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()})
+  window.addEventListener('pageshow',e=>{if(e.persisted)refresh()})
+  window.addEventListener('online',refresh)
+  if(reg.active&&!reg.installing)refresh()
+ }).catch(()=>{})
+}
 fetch('words.json').then(r=>r.json()).then(d=>{
  rows=d;$('start').disabled=false;$('start').onclick=start;requestAnimationFrame(loop)
 }).catch(()=>popup('教材を読み込めません','通信を確認し、再読み込みしてください。'))

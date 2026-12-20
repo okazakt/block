@@ -54,3 +54,8 @@ header button{padding:6px 12px;background:#ffdf47;box-shadow:0 2px}
 #rail.critical:after{height:7px}
 #rail.critical #shape,#rail.critical + #ghost{display:none}
 #rail.critical:before{content:'ラストチャンス！';margin:auto;color:white;letter-spacing:2px}
+#version{position:absolute;top:calc(12px + env(safe-area-inset-top));right:16px;font:bold 14px monospace;padding:5px 10px;background:#ffffffdb;border:2px solid var(--ink);border-radius:20px}
+#reviewHint{position:absolute;top:-78px;width:100%;height:78px;display:grid;place-content:center;text-align:center;color:white;background:#224480;padding:4px 15px;font-size:15px;overflow-wrap:anywhere}
+.tile.answer{z-index:3;outline:4px solid #fff;outline-offset:-4px;box-shadow:0 0 0 3px #00ad72,0 0 17px 6px #34ff97,inset 0 0 10px #7bffad;animation:glow .75s ease-in-out infinite alternate}
+@keyframes glow{to{filter:brightness(1.35);box-shadow:0 0 0 3px #00ab64,0 0 22px 9px #38ff8e}}
+@media(prefers-reduced-motion:reduce){.tile.answer{animation:none}}
