@@ -1,4 +1,4 @@
-import {config as C,dictionary,initial,draw,step,match,W,H,line,rescueWord,landing,pairPhase,excludeRecent,retirePair,difficulties,setDifficulty,splitDeck,pairAge} from './engine.mjs'
+import {config as C,dictionary,initial,draw,step,match,W,H,line,rescueWord,landing,pairPhase,excludeRecent,retirePair,difficulties,setDifficulty,splitDeck,pairAge,pace} from './engine.mjs'
 const $=id=>document.getElementById(id)
 const modal=$('modal'),field=$('field')
 // Storage stays independent of the service worker's release-specific caches.
@@ -18,6 +18,9 @@ for(const event of ['gesturestart','gesturechange','gestureend','touchmove','dbl
  document.addEventListener(event,guardGesture,{passive:false,capture:true})
 }
 const save=()=>localStorage.setItem(storageKey,JSON.stringify(data))
+if(![0,5,10].includes(data.duration))data.duration=0
+$('duration').value=data.duration
+$('duration').onchange=e=>{data.duration=Number(e.target.value);save()}
 $('level').value=data.level
 $('level').onchange=e=>{data.level=+e.target.value;save()}
 function bindDifficulty(select){
@@ -45,54 +48,74 @@ function popup(title,body,buttons={'閉じる':()=>modal.close()}){
  modal.querySelector('button').className='yellow'
  modal.showModal();modal.scrollTop=0
 }
-$('help').onclick=()=>popup('遊び方',`<span class="sample">apple</span> ＋ <span class="sample jp">りんご</span><ol><li>最初はペアがありません。英語から交互に${C.dropInterval/1000}秒ごとに落ちてきます。</li><li>上の白い形は空きの大きい場所に自動で並びます。上の帯をタップかドラッグすると落下位置を変更できます。点線の枠は着地予想です。</li><li>同じ意味の青と赤を順にタップ。どちらが先でもOK！ 正解で2個消えて100点。同じペアは再挑戦まで出ません。</li><li>選択中は黄色の枠が付きます。同じ色で選び直し、もう一度タップか背景で解除できます。</li><li>両方を選べるようになってから${C.warnAfter/1000}秒で片方がオレンジ色に点滅。${C.freezeAfter/1000}秒で両方が灰色になり、3個追加されます。凍結中は選べず、10秒後に得点なしで消えます。凍結で消えたペアは再登場します。</li><li>間違えると1個自動で追加され、予告の形が更新されます。積み上がるほどペアが出やすくなります。赤線を越えて止まると、ペアを選べる状態から${C.dropInterval/1000}秒間が最後のチャンス。ペアがなければ終了しません。</li></ol>`)
+$('help').onclick=()=>popup('遊び方',`<span class="sample">apple</span> ＋ <span class="sample jp">りんご</span><ol><li>ひとりの時間制は、指定時間まで生き残ればクリアです。10問正解するごとに落下が速くなります。</li><li>最初はペアがありません。開始時は英語から交互に${C.dropInterval/1000}秒ごとに落ちてきます。</li><li>上の白い形は空きの大きい場所に自動で並びます。上の帯をタップかドラッグすると落下位置を変更できます。点線の枠は着地予想です。</li><li>同じ意味の青と赤を順にタップ。どちらが先でもOK！ 正解で2個消えて100点。同じペアは再挑戦まで出ません。</li><li>選択中は黄色の枠が付きます。同じ色で選び直し、もう一度タップか背景で解除できます。</li><li>両方を選べるようになってから${C.warnAfter/1000}秒で片方がオレンジ色に点滅。${C.freezeAfter/1000}秒で両方が灰色になり、3個追加されます。凍結中は選べず、10秒後に得点なしで消えます。凍結で消えたペアは再登場します。</li><li>間違えると1個自動で追加され、予告の形が更新されます。積み上がるほどペアが出やすくなります。赤線を越えて止まると、ペアを選べる状態から${C.dropInterval/1000}秒間が最後のチャンス。ペアがなければ終了しません。</li></ol>`)
 $('settings').onclick=()=>{
  popup('設定','<label>難易度<select id="mode"></select></label><small id="timing"></small>')
  bindDifficulty($('mode'))
  $('timing').textContent=timingSummary()
 }
 const historyViews=[
- ['all','すべて','ok','正解','last'],
- ['expired','時間切れ','expired','時間切れ','lastExpired'],
- ['ng','誤答','ng','誤答','lastWrong']
+ ['all','すべて','last','最近出た単語から表示'],
+ ['expired','時間切れ','lastExpired','凍結後に消えた単語'],
+ ['ng','誤答','lastWrong','間違えたときに選んだ単語'],
+ ['hinted','ヒント後','lastHint','オレンジの点滅後に正解した単語']
 ]
+function historyRows(key,stamp){
+ const pairs=new Map()
+ for(const [id,s] of Object.entries(data.history)){
+  if(key!=='all'&&!s[key])continue
+  const labels=id.startsWith('0')?[s.label,s.answers]:[s.answers,s.label]
+  const pair=JSON.stringify(labels)
+  if(!pairs.has(pair))pairs.set(pair,{labels,stats:[],time:0})
+  const row=pairs.get(pair)
+  row.stats.push(s)
+  row.time=Math.max(row.time,s[stamp]||s.last||0)
+ }
+ return [...pairs.values()].sort((a,b)=>b.time-a.time)
+}
+function historyDetail({labels,stats}){
+ const detail=document.createElement('details')
+ const summary=document.createElement('summary')
+ for(const text of labels){
+  const cell=document.createElement('span')
+  cell.textContent=text
+  summary.append(cell)
+ }
+ detail.append(summary)
+ for(const s of stats){
+  const info=document.createElement('small')
+  info.textContent=[
+   s.label+'　出現 '+s.n+'回　平均 '+(s.ok?(s.ms/s.ok/1000).toFixed(1)+'秒':'—'),
+   '正解 '+s.ok+'回（うちヒント後 '+(s.hinted||0)+'回）',
+   '誤答 '+s.ng+'回　時間切れ '+(s.expired||0)+'回',
+   '最終出現 '+date(s.last),'最終正解 '+date(s.success),
+   s.lastHint&&'最終ヒント後正解 '+date(s.lastHint),
+   s.lastExpired&&'最終時間切れ '+date(s.lastExpired),
+   s.lastWrong&&'最終誤答 '+date(s.lastWrong)
+  ].filter(Boolean).join('\n')
+  detail.append(info)
+ }
+ return detail
+}
 $('stats').onclick=()=>{
  modal.classList.add('history')
- modal.innerHTML='<div class="historyTop"><h2>学習履歴</h2><button id="backHome" autofocus>タイトルへ</button></div><div id="filters" role="group" aria-label="履歴の絞り込み"></div><small id="historyNote"></small><div id="entries"></div>'
+ modal.innerHTML='<div class="historyTop"><h2>学習履歴</h2><button id="backHome" autofocus>タイトルへ</button></div><div id="filters" role="group" aria-label="履歴の絞り込み"></div><small id="historyNote"></small><div class="columns"><span>英語</span><span>日本語</span></div><div id="entries"></div>'
  $('backHome').onclick=()=>modal.close()
- const records=Object.values(data.history)
  const list=$('entries')
- for(const [key,label,metric,caption,stamp] of historyViews){
-  const items=records.filter(s=>key==='all'||s[metric]>0)
-  items.sort((a,b)=>(b[stamp]||0)-(a[stamp]||0)||b.last-a.last)
+ for(const [key,label,stamp,note] of historyViews){
+  const items=historyRows(key,stamp)
   const button=document.createElement('button')
   button.dataset.view=key
   button.textContent=label
   const count=document.createElement('span')
-  count.textContent=items.length+'語'
+  count.textContent=items.length+'件'
   button.append(count)
   $('filters').append(button)
   button.onclick=()=>{
    for(const btn of $('filters').children)btn.setAttribute('aria-pressed',String(btn===button))
-   $('historyNote').textContent=key==='expired'?'凍結後に消えた単語（v1.4.1以降）':key==='ng'?'間違えたときに選んだ単語':'最近出た単語から表示'
+   $('historyNote').textContent=note
    const fragment=document.createDocumentFragment()
-   for(const s of items){
-    const detail=document.createElement('details')
-    const summary=document.createElement('summary')
-    const badge=document.createElement('span')
-    badge.textContent=caption+' '+s[metric]+'回'
-    summary.append(s.label,badge)
-    const info=document.createElement('small')
-    info.textContent=[
-     '出現 '+s.n+'回　正解 '+s.ok+'回　平均 '+(s.ok?(s.ms/s.ok/1000).toFixed(1)+'秒':'—'),
-     '誤答 '+s.ng+'回　時間切れ '+(s.expired||0)+'回',
-     '最終出現 '+date(s.last),'最終正解 '+date(s.success),
-     !!s.lastExpired&&'最終時間切れ '+date(s.lastExpired),
-     !!s.lastWrong&&'最終誤答 '+date(s.lastWrong)
-    ].filter(Boolean).join('\n')
-    detail.append(summary,s.answers,info)
-    fragment.append(detail)
-   }
+   for(const item of items)fragment.append(historyDetail(item))
    list.replaceChildren(items.length?fragment:key==='all'?'プレイするとここに記録されます。':label+'の記録はありません。')
    list.scrollTop=0
    if(data.historyView!==key){data.historyView=key;save()}
@@ -102,6 +125,35 @@ $('stats').onclick=()=>{
  ;(buttons.find(btn=>btn.dataset.view===data.historyView)||buttons[0]).click()
  modal.showModal()
 }
+let screenLock=null,requesting=false
+function needsScreen(){
+ return !document.hidden&&(active||waiting||reviewing)
+}
+async function syncScreen(){
+ if(!needsScreen()){
+  const old=screenLock
+  screenLock=null
+  if(old)await old.release().catch(()=>{})
+  return
+ }
+ if(!navigator.wakeLock||screenLock||requesting)return
+ requesting=true
+ try{
+  const lock=await navigator.wakeLock.request('screen')
+  if(!needsScreen()){await lock.release();return}
+  screenLock=lock
+  lock.addEventListener('release',()=>{
+   if(screenLock===lock)screenLock=null
+  })
+ }catch{
+  // Power saving and platform policies can deny a screen lock.
+ }finally{requesting=false}
+}
+window.addEventListener('pageshow',syncScreen)
+document.addEventListener('pointerdown',()=>{if(!screenLock&&needsScreen())syncScreen()})
+
+let durationLimit=Infinity,finalTitle=''
+const currentPace=()=>pace(data.difficulty,ok)
 const generation={fallback:0,held:0}
 let deck,blocks,elapsed,due,next,chosen,ok,ng,errors,active=false,last,locked,pending,rows
 const ctx=document.createElement('canvas').getContext('2d')
@@ -274,7 +326,7 @@ function lastChance(){
  const available=blocks.filter(b=>!b.frozen)
  const playable=available.some(a=>available.some(b=>match(a.v,b.v)))
  if(!playable){
-  if(deadline!==null)due=elapsed+C.dropInterval
+  if(deadline!==null)due=elapsed+currentPace().interval
   deadline=null
   if(blocks.some(a=>!a.rest))return
   // With no room left, put a matching tile in the top strip if necessary.
@@ -290,7 +342,7 @@ function lastChance(){
    b.y=Math.min(0,pos.y)
    place(b,pos);next=1-word.lang
   }
-  save();reserve();due=elapsed+C.dropInterval
+  save();reserve();due=elapsed+currentPace().interval
   return
  }
  if(deadline===null)deadline=elapsed+C.dropInterval
@@ -309,7 +361,7 @@ function clear(){
 }
 function review(){
  modal.close()
- reviewing=true
+ reviewing=true;syncScreen()
  for(const t of blocks)t.el.classList.remove('warning','frozen')
  rail.hidden=ghost.hidden=true
  field.append(hint)
@@ -318,7 +370,7 @@ function review(){
  clear()
 }
 function endReview(){
- reviewing=false
+ reviewing=false;syncScreen()
  clear()
  hint.remove()
  rail.hidden=false
@@ -349,7 +401,7 @@ function reveal(b){
 // Settle the clock before dispatching any tap or movement at the boundary.
 for(const type of ['pointerdown','pointermove','keydown','click']){
  document.addEventListener(type,e=>{
-  if(!active||!battle)return
+  if(!active||(!battle&&!Number.isFinite(durationLimit)))return
   advance(performance.now())
   if(!active){e.stopImmediatePropagation();e.preventDefault()}
  },true)
@@ -368,17 +420,33 @@ function select(b){
  msg.style.left=Math.min(b.x,235)+'px';msg.style.top=Math.max(50,b.y)+'px'
  field.append(msg);setTimeout(()=>msg.remove(),660)
  if(good){
-  if(deadline!==null)due=elapsed+C.dropInterval
+  if(deadline!==null)due=elapsed+currentPace().interval
   deadline=null
+  const previous=currentPace()
   ok++
+  const updated=currentPace()
+  if(updated.level!==previous.level){
+   due=elapsed+Math.max(0,due-elapsed)*updated.interval/previous.interval
+   msg.textContent='+100　速度UP'
+   msg.style.left=Math.min(b.x,158)+'px'
+  }
+  const hinted=a.phase==='warning'||b.phase==='warning'
   pairAge(a,b,elapsed,true)
   deck=retirePair(deck,a.v,b.v)
   blocks=blocks.filter(t=>t!==a&&t!==b)
   for(const t of [a,b]){
+   if(hinted){
+    t.s.hinted=(t.s.hinted||0)+1
+    t.s.lastHint=Date.now()
+   }
    t.el.remove();t.s.ok++;t.s.success=Date.now();t.s.ms+=elapsed-t.since
   }
   step(blocks,0)
-  if(!deck[0].length){save();render();finish('ステージクリア！');return}
+  if(!deck[0].length){
+   if(battle){save();render();finish('ステージクリア！');return}
+   deck=dictionary(rows,data.level,true)
+   reserve()
+  }
   if(!preview||!deck[preview.v.lang].includes(preview.v))reserve()
   else aim()
  }else{
@@ -450,8 +518,9 @@ if(window.ResizeObserver)new ResizeObserver(resize).observe(safe,{box:'border-bo
 const score=()=>ok*C.correctScore+ng*C.incorrectScore
 function render(){
  for(const b of blocks)b.el.style.transform='translate('+(b.x+1)+'px,'+(b.y+1)+'px)'
- $('score').textContent=score();$('count').textContent=ok;$('time').textContent=battle?(Math.ceil((battle.round*TURN-elapsed)/100)/10).toFixed(1):clock(elapsed)
- $('time').classList.toggle('hurry',!!battle&&battle.round*TURN-elapsed<=5000)
+ $('speed').textContent='正解'
+ $('score').textContent=score();$('count').textContent=ok;$('time').textContent=battle?(Math.ceil((battle.round*TURN-elapsed)/100)/10).toFixed(1):Number.isFinite(durationLimit)?clock(Math.ceil((durationLimit-elapsed)/1000)*1000):clock(elapsed)
+ $('time').classList.toggle('hurry',(battle?battle.round*TURN:durationLimit)-elapsed<=5000)
 }
 function loop(){
  advance(performance.now())
@@ -465,13 +534,16 @@ function advance(now){
   return
  }
  if(!active)return
- const limit=battle?battle.round*TURN:Infinity
+ const limit=battle?battle.round*TURN:durationLimit
  const until=Math.min(limit,elapsed+Math.max(0,now-last))
  last=now
  // Substep long frames without letting the outgoing player exceed 20 seconds.
  while(active&&elapsed<until){
   const dt=Math.min(100,until-elapsed)
   elapsed=Math.min(until,elapsed+dt)
+  if(!battle&&elapsed>=limit){
+   render();finish(data.duration+'分間クリア！');return
+  }
   simulate(dt)
  }
  if(!active)return
@@ -479,7 +551,7 @@ function advance(now){
  if(battle&&elapsed>=limit)turnEnd()
 }
 function simulate(dt){
-  rail.style.setProperty('--remaining',Math.max(0,(due-elapsed)/C.dropInterval)*100+'%')
+  rail.style.setProperty('--remaining',Math.max(0,(due-elapsed)/currentPace().interval)*100+'%')
   tickPairs()
   // Spawn in a single frame where possible. Retry only after the entry clears.
   while(burst>0){
@@ -490,23 +562,24 @@ function simulate(dt){
    // Remaining words can conflict when only a few pairs are left.
    clear();blocks.forEach(b=>b.el.remove());blocks=[]
    reserve()
-   due=elapsed+C.dropInterval
+   due=elapsed+currentPace().interval
   }
   const moving=blocks.some(b=>!b.rest)
-  const over=step(blocks,dt/1000)
+  const over=step(blocks,dt/1000,currentPace().speed)
   if(moving&&preview&&(!preview.pos||blocks.every(b=>b.rest)||blocks.some(b=>!b.rest&&b.y<100)))aim()
   rail.classList.toggle('critical',over)
   if(over)lastChance()
-  else if(deadline!==null){deadline=null;due=elapsed+C.dropInterval}
+  else if(deadline!==null){deadline=null;due=elapsed+currentPace().interval}
   else if(burst>0){ /* Wait for entry space before resuming normal drops. */ }
   else if(pending){if(spawn(true)||!preview)pending--}
-  else if(elapsed>=due&&spawn(false))due+=C.dropInterval
+  else if(elapsed>=due&&spawn(false))due+=currentPace().interval
 }
 const TURN=20000,WAIT=4000,ROUNDS=5
 const labels=['先攻','後攻']
 let battle=null,versus=false,waiting=false,remainingWait=0
 function mode(value){
  versus=value
+ $('durationRow').hidden=value
  $('solo').setAttribute('aria-pressed',String(!value))
  $('duel').setAttribute('aria-pressed',String(value))
  $('start').textContent=value?'▶　対戦スタート':'▶　スタート'
@@ -528,7 +601,7 @@ function restore(state){
 }
 function statusBar(){
  $('player').hidden=!battle
- $('timeTitle').textContent=battle?'残り秒':'タイム'
+ $('timeTitle').textContent=battle?'残り秒':data.duration?'残り時間':'タイム'
  $('time').className=battle?'turn':''
  if(battle){
   document.body.dataset.side=battle.side
@@ -549,6 +622,7 @@ function start(){
  $('seating').onchange=e=>{data.faceToFace=e.target.value==='face';save()}
 }
 function begin(){
+ durationLimit=!versus&&data.duration?data.duration*60000:Infinity
  lockPortrait()
  modal.close()
  active=false;waiting=false
@@ -568,7 +642,7 @@ function newBoard(pool){
  reserve();save();render()
 }
 function passTo(side){
- active=false;waiting=true;remainingWait=WAIT
+ active=false;waiting=true;remainingWait=WAIT;syncScreen()
  battle.side=side
  statusBar()
  document.body.classList.add('passing')
@@ -595,6 +669,7 @@ function turnEnd(ended=false){
  passTo(0)
 }
 function results(){
+ syncScreen()
  const [a,b]=battle.states
  const winner=a.points===b.points?'引き分け':labels[+(a.points<b.points)]+'の勝ち！'
  const summary=battle.states.map((s,i)=>'<p>'+labels[i]+'　<strong>'+s.points+' 点</strong>　正解 '+s.ok+'　誤答 '+s.ng+'</p>').join('')
@@ -604,34 +679,34 @@ function inspectSide(side){
  battle.side=side;statusBar();restore(battle.states[side]);review()
 }
 function home(){
- active=waiting=false;battle=null
+ active=waiting=false;battle=null;syncScreen()
  document.body.classList.remove('passing')
  statusBar();modal.close();$('play').hidden=true;$('home').hidden=false
  if(updateReady)location.reload()
 }
-function resume(){modal.close();last=performance.now();active=true}
+function resume(){modal.close();last=performance.now();active=true;syncScreen()}
 function finish(title='ゲームオーバー'){
  if(battle)return turnEnd(true)
- active=false
+ active=false;syncScreen();finalTitle=title
  popup(title,'<strong>'+score()+' 点　'+clock(elapsed)+'</strong><p>正解 '+ok+' 回　誤答 '+ng+' 回　正答率 '+(ok+ng?Math.round(100*ok/(ok+ng))+'%':'—')+'</p>'+(ng?'<details open><summary>間違えた単語と訳</summary>'+[...errors].join('<br>')+'</details>':''),{'正解モード':review,'再挑戦':start,'タイトルへ':home})
 }
 function pause(){
  if(waiting){
-  waiting=false
+  waiting=false;syncScreen()
   popup('交代を一時停止','次は'+labels[battle.side]+'です',{'交代を再開':()=>passTo(battle.side),'タイトルへ':home})
   return
  }
  if(!active)return
  advance(performance.now())
  if(!active){if(waiting)pause();return}
- active=false;popup('一時停止',clock(elapsed)+'　'+score()+' 点',{'つづける':resume,'タイトルへ':home})
+ active=false;syncScreen();popup('一時停止',clock(elapsed)+'　'+score()+' 点',{'つづける':resume,'タイトルへ':home})
 }
 $('pause').onclick=()=>{
- if(reviewing){endReview();if(battle)return results();finish(deck[0].length?'ゲームオーバー':'ステージクリア！')}
+ if(reviewing){endReview();if(battle)return results();finish(finalTitle)}
  else pause()
 }
 modal.oncancel=e=>{if(!$('play').hidden)e.preventDefault()}
-document.onvisibilitychange=()=>{if(document.hidden)pause()}
+document.onvisibilitychange=()=>{if(document.hidden)pause();syncScreen()}
 syncView()
 $('start').disabled=true
 let updateReady=false

@@ -115,10 +115,10 @@ export function floor(b,blocks){
  for(const a of blocks)if(a!==b&&a.y>=b.y+b.h-.001&&a.x<b.x+b.w&&b.x<a.x+a.w)y=Math.min(y,a.y)
  return y-b.h
 }
-export function step(blocks,seconds){
+export function step(blocks,seconds,speed=config.fallSpeed){
  for(const b of blocks.sort((a,b)=>b.y-a.y)){
   const end=floor(b,blocks)
-  b.y=Math.min(end,b.y+seconds*config.fallSpeed)
+  b.y=Math.min(end,b.y+seconds*speed)
   b.rest=b.y===end&&(end+b.h===H||blocks.some(a=>a.rest&&a.y===end+b.h&&a.x<b.x+b.w&&b.x<a.x+a.w))
  }
  return blocks.some(b=>b.rest&&b.y<line)
@@ -179,4 +179,14 @@ export function pairAge(a,b,now,allowFalling){
   a.since=b.since=now
  }
  return now-a.since
+}
+
+// Preserve warning timers while moving through the three difficulty speeds.
+export function pace(mode,correct){
+ const level=Math.floor(correct/10)
+ const n=level+({easy:0,normal:3,hard:6})[mode]
+ if(n<=3)return {level,interval:7000-n*1000,speed:105+15*n}
+ if(n<=6)return {level,interval:Math.round(4000-(n-3)*1000/3),speed:150+(n-3)*50/3}
+ const factor=0.94**(n-6)
+ return {level,interval:Math.max(1200,Math.round(3000*factor)),speed:Math.min(360,200/factor)}
 }
