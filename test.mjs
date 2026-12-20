@@ -55,3 +55,22 @@ assert.equal(landing(80,46,stack).x,130)
 assert.equal(landing(80,46,stack,0).x,0)
 assert.equal(landing(80,46,stack,360).x,280)
 assert.equal(landing(80,46,[{x:0,w:360,h:46,y:0}]),null)
+
+// A 46px tile on a 552px stack stops exactly at the line.
+for(const y of [51,52,53]){
+ const support={x:0,y:y+46,w:80,h:650-y-46}
+ const tile={x:0,y:0,w:80,h:46}
+ assert.equal(step([support,tile],.1),false)
+ assert.equal(step([support,tile],1),y<52)
+ assert.equal(tile.y,y)
+ assert(tile.rest)
+}
+const obstruction={x:0,y:0,h:46,w:360,rest:false}
+assert.equal(landing(80,66,[obstruction]),null)
+assert(!step([obstruction],.5))
+assert(landing(80,66,[obstruction]))
+const full={x:0,y:52,w:360,h:598}
+assert(!step([full],0))
+const pos=landing(80,66,[full])
+assert.equal(pos.y,-14)
+assert(step([full,{x:pos.x,y:pos.y,w:80,h:66}],0))

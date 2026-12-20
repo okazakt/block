@@ -16,7 +16,7 @@ function popup(title,body,buttons={'閉じる':()=>modal.close()}){
  modal.querySelector('button').className='yellow'
  modal.showModal();modal.scrollTop=0
 }
-$('help').onclick=()=>popup('遊び方','<span class="sample">apple</span> ＋ <span class="sample jp">りんご</span><ol><li>最初はペアがありません。英語から交互に4秒ごとに落ちてきます。</li><li>上の白い形は空きの大きい場所に自動で並びます。上の帯をタップかドラッグすると落下位置を変更できます。点線の枠は着地予想です。</li><li>同じ意味の青と赤を順にタップ。どちらが先でもOK！ 正解で2個消えて100点。</li><li>同じ色で選び直し、もう一度タップか背景で解除できます。</li><li>間違えると1個自動で追加され、予告の形が更新されます。赤い点線まで積み上がると終了です。</li></ol>')
+$('help').onclick=()=>popup('遊び方','<span class="sample">apple</span> ＋ <span class="sample jp">りんご</span><ol><li>最初はペアがありません。英語から交互に4秒ごとに落ちてきます。</li><li>上の白い形は空きの大きい場所に自動で並びます。上の帯をタップかドラッグすると落下位置を変更できます。点線の枠は着地予想です。</li><li>同じ意味の青と赤を順にタップ。どちらが先でもOK！ 正解で2個消えて100点。</li><li>同じ色で選び直し、もう一度タップか背景で解除できます。</li><li>間違えると1個自動で追加され、予告の形が更新されます。赤い点線より上にブロックの一部が残って止まると終了です。線に触れるだけなら続けられます。</li></ol>')
 $('settings').onclick=()=>{
  popup('設定','<label>同音異義語の混在を防ぐ<input type="checkbox" id="restrict"></label><label>落下中も選択できる<input type="checkbox" id="fall"></label>')
  for(const key of ['restrict','fall']){
@@ -116,8 +116,10 @@ function spawn(penalty){
   b=make(word);b.fallback=fallback
   b.pos=landing(b.w,b.h,blocks)
  }else aim()
- if(!b.pos){finish();return false}
+ if(!b.pos)return false
+ b.y=Math.min(0,b.pos.y)
  place(b,b.pos)
+ if(step(blocks,0)){save();finish();return true}
  if(b.fallback)generation.fallback++
  if(!penalty){target=null;drag=null}
  next=1-next;save();reserve();return true

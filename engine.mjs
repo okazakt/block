@@ -67,14 +67,12 @@ export function floor(b,blocks){
  return y-b.h
 }
 export function step(blocks,seconds){
- let stable=true
  for(const b of blocks.sort((a,b)=>b.y-a.y)){
   const end=floor(b,blocks)
   b.y=Math.min(end,b.y+seconds*config.fallSpeed)
   b.rest=b.y===end&&(end+b.h===H||blocks.some(a=>a.rest&&a.y===end+b.h&&a.x<b.x+b.w&&b.x<a.x+a.w))
-  if(!b.rest)stable=false
  }
- return stable&&blocks.some(b=>b.y<=line)
+ return blocks.some(b=>b.rest&&b.y<line)
 }
 
 // Predict the final stack, including blocks still falling.
@@ -84,12 +82,16 @@ export function landing(width,height,board,target=null){
   const y=Math.min(...top.slice(a.x,a.x+a.w))-a.h
   top.fill(y,a.x,a.x+a.w)
  }
- let best=null
+ let best=null,overflow=null
+ const settled=board.every(a=>a.rest)
  for(let x=0;x<=W-width;x++){
-  if(board.some(a=>a.y<height&&x<a.x+a.w&&a.x<x+width))continue
   const y=Math.min(...top.slice(x,x+width))-height
   const distance=target===null?-y:Math.abs(x+width/2-target)
-  if(!best||distance<best.distance)best={x,y,distance}
+  if(board.some(a=>a.y<height&&x<a.x+a.w&&a.x<x+width)){
+   // If the entire entry is blocked, wait for movement to end before
+   // placing the incoming block flush against the fixed stack.
+   if(settled&&(!overflow||distance<overflow.distance))overflow={x,y,distance}
+  }else if(!best||distance<best.distance)best={x,y,distance}
  }
- return best
+ return best??overflow
 }
