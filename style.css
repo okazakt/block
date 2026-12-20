@@ -50,3 +50,7 @@ header button{padding:6px 12px;background:#ffdf47;box-shadow:0 2px}
 #shape{background:#f8fdff;box-shadow:inset 0 -5px #b5d3f5;border:2px solid #8cbbf4;display:grid;place-items:center;margin-top:-4px}
 #shape:after{content:'↔';font:bold 27px Arial;color:#25497d}
 #ghost{border:2px dashed #285486aa;background:#4886dd1a}
+#rail.critical{background:#892c48}
+#rail.critical:after{height:7px}
+#rail.critical #shape,#rail.critical + #ghost{display:none}
+#rail.critical:before{content:'ラストチャンス！';margin:auto;color:white;letter-spacing:2px}

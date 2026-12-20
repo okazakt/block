@@ -1,4 +1,4 @@
-import {config as C,dictionary,initial,draw,step,match,W,H,floor,pick,landing} from './engine.mjs'
+import {config as C,dictionary,initial,draw,step,match,W,H,line,rescueWord,landing} from './engine.mjs'
 const $=id=>document.getElementById(id)
 const modal=$('modal'),field=$('field')
 const data=JSON.parse(localStorage.getItem('drop1')||'{"history":{},"level":1,"restrict":true,"fall":true}')
@@ -16,7 +16,7 @@ function popup(title,body,buttons={'閉じる':()=>modal.close()}){
  modal.querySelector('button').className='yellow'
  modal.showModal();modal.scrollTop=0
 }
-$('help').onclick=()=>popup('遊び方','<span class="sample">apple</span> ＋ <span class="sample jp">りんご</span><ol><li>最初はペアがありません。英語から交互に4秒ごとに落ちてきます。</li><li>上の白い形は空きの大きい場所に自動で並びます。上の帯をタップかドラッグすると落下位置を変更できます。点線の枠は着地予想です。</li><li>同じ意味の青と赤を順にタップ。どちらが先でもOK！ 正解で2個消えて100点。</li><li>同じ色で選び直し、もう一度タップか背景で解除できます。</li><li>間違えると1個自動で追加され、予告の形が更新されます。赤い点線より上にブロックの一部が残って止まると終了です。線に触れるだけなら続けられます。</li></ol>')
+$('help').onclick=()=>popup('遊び方','<span class="sample">apple</span> ＋ <span class="sample jp">りんご</span><ol><li>最初はペアがありません。英語から交互に4秒ごとに落ちてきます。</li><li>上の白い形は空きの大きい場所に自動で並びます。上の帯をタップかドラッグすると落下位置を変更できます。点線の枠は着地予想です。</li><li>同じ意味の青と赤を順にタップ。どちらが先でもOK！ 正解で2個消えて100点。</li><li>同じ色で選び直し、もう一度タップか背景で解除できます。</li><li>間違えると1個自動で追加され、予告の形が更新されます。積み上がるほどペアが出やすくなります。赤線を越えて止まると、ペアを選べる状態から4秒間が最後のチャンス。ペアがなければ終了しません。</li></ol>')
 $('settings').onclick=()=>{
  popup('設定','<label>同音異義語の混在を防ぐ<input type="checkbox" id="restrict"></label><label>落下中も選択できる<input type="checkbox" id="fall"></label>')
  for(const key of ['restrict','fall']){
@@ -100,29 +100,65 @@ rail.onkeydown=e=>{
  target=preview.pos.x+preview.w/2+(e.key==='ArrowLeft'?-8:8)
  aim()
 }
+let deadline=null
+const danger=()=>blocks.some(a=>a.rest&&a.y<=line+66)
+const paired=b=>blocks.some(a=>match(a.v,b.v))
+function prepare(penalty=false,force=false){
+ const board=blocks.map(a=>a.v)
+ const urgent=force||danger()
+ const word=urgent&&rescueWord(deck,board,next)
+ const result=word?{word}:draw(deck[next],board,penalty)
+ if(!result.word)return null
+ const b=make(result.word)
+ b.fallback=result.fallback
+ b.pos=landing(b.w,b.h,blocks,penalty?null:target)
+ return b
+}
 function reserve(){
- const {word,fallback}=draw(deck[next],blocks.map(a=>a.v))
- if(!word){generation.held++;finish('単語が不足しました');return}
- preview=make(word)
- preview.fallback=fallback
+ preview=prepare()
+ if(!preview){generation.held++;return}
  aim()
 }
 function spawn(penalty){
- let b=preview
- if(penalty){
-  // Cancel the unpublished draw before inserting the extra block.
-  const {word,fallback}=draw(deck[next],blocks.map(a=>a.v),true)
-  if(!word)return false
-  b=make(word);b.fallback=fallback
-  b.pos=landing(b.w,b.h,blocks)
- }else aim()
- if(!b.pos)return false
+ if(!penalty)aim()
+ let b=penalty?prepare(true):preview
+ if(!b?.pos)return false
+ // A manual move or a recently landed tile can change the risk after preview.
+ if((danger()||b.pos.y<line)&&!paired(b)){
+  b=prepare(penalty,true)
+  if(!b?.pos)return false
+ }
  b.y=Math.min(0,b.pos.y)
  place(b,b.pos)
- if(step(blocks,0)){save();finish();return true}
+ step(blocks,0)
  if(b.fallback)generation.fallback++
  if(!penalty){target=null;drag=null}
- next=1-next;save();reserve();return true
+ next=1-b.v.lang;save();reserve();return true
+}
+function lastChance(){
+ const available=blocks.filter(b=>data.fall||b.rest)
+ const playable=available.some(a=>available.some(b=>match(a.v,b.v)))
+ if(!playable){
+  if(deadline!==null)due=elapsed+C.dropInterval
+  deadline=null
+  if(blocks.some(a=>!a.rest))return
+  // With no room left, put a matching tile in the top strip if necessary.
+  const word=rescueWord(deck,blocks.map(a=>a.v),next)
+  if(!word){
+   // No valid translation in either language: refresh the stack, preserving score.
+   clear();blocks.forEach(b=>b.el.remove());blocks=[]
+   for(const v of initial(deck)){const b=make(v);place(b,landing(b.w,b.h,blocks),true)}
+  }else{
+   const b=make(word),pos=landing(b.w,b.h,blocks)
+   b.y=Math.min(0,pos.y)
+   place(b,pos);next=1-word.lang
+  }
+  save();reserve();due=elapsed+C.dropInterval
+  return
+ }
+ if(deadline===null)deadline=elapsed+C.dropInterval
+ rail.style.setProperty('--remaining',Math.max(0,(deadline-elapsed)/C.dropInterval)*100+'%')
+ if(elapsed>=deadline)finish()
 }
 function clear(){chosen?.el.classList.remove('chosen');chosen=null}
 field.onpointerdown=clear
@@ -138,6 +174,8 @@ function select(b){
  msg.style.left=Math.min(b.x,235)+'px';msg.style.top=Math.max(50,b.y)+'px'
  field.append(msg);setTimeout(()=>msg.remove(),660)
  if(good){
+  if(deadline!==null)due=elapsed+C.dropInterval
+  deadline=null
   ok++
   blocks=blocks.filter(t=>t!==a&&t!==b)
   for(const t of [a,b]){
@@ -173,8 +211,10 @@ function loop(now){
   rail.style.setProperty('--remaining',Math.max(0,(due-elapsed)/C.dropInterval)*100+'%')
   const moving=blocks.some(b=>!b.rest)
   const over=step(blocks,dt/1000)
-  if(moving&&(!preview.pos||blocks.every(b=>b.rest)||blocks.some(b=>!b.rest&&b.y<100)))aim()
-  if(over)finish()
+  if(moving&&preview&&(!preview.pos||blocks.every(b=>b.rest)||blocks.some(b=>!b.rest&&b.y<100)))aim()
+  rail.classList.toggle('critical',over)
+  if(over)lastChance()
+  else if(deadline!==null){deadline=null;due=elapsed+C.dropInterval}
   else if(pending){if(spawn(true))pending--}
   else if(elapsed>=due&&spawn(false))due+=C.dropInterval
   render()
@@ -187,7 +227,7 @@ function home(){
 function resume(){modal.close();last=performance.now();active=true}
 function start(){
  $('home').hidden=true;$('play').hidden=false;resize()
- field.replaceChildren(rail,ghost);target=drag=null;blocks=[];errors=new Set();clear()
+ deadline=null;field.replaceChildren(rail,ghost);target=drag=null;blocks=[];errors=new Set();clear()
  elapsed=next=ok=ng=locked=pending=0;due=C.dropInterval
  deck=dictionary(rows,data.level,data.restrict)
  for(const v of initial(deck)){const b=make(v);place(b,landing(b.w,b.h,blocks),true)}

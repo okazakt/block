@@ -74,3 +74,15 @@ assert(!step([full],0))
 const pos=landing(80,66,[full])
 assert.equal(pos.y,-14)
 assert(step([full,{x:pos.x,y:pos.y,w:80,h:66}],0))
+const {pairRate,rescueWord}=await import('./engine.mjs')
+assert.deepEqual([16,21,26,31,36].map(pairRate),[.5,.6,.7,.8,.9])
+for(const deck of decks){
+ for(let i=0;i<100;i++){
+  const board=initial(deck)
+  const word=rescueWord(deck,board,i%2)
+  assert.equal(board.filter(a=>match(a,word)).length,1)
+  verify([...board,word])
+ }
+ const solo=deck[0].find(a=>deck[1].some(b=>match(a,b)))
+ assert(match(solo,rescueWord(deck,[solo],0)))
+}

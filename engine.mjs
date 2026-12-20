@@ -55,8 +55,17 @@ export function initial(dict){
  }
  return out
 }
+export function pairRate(count){
+ return Math.min(.9,config.pairGenerationRate+Math.max(0,count-16)*.02)
+}
+export function rescueWord(deck,board,next){
+ for(const lang of [next,1-next]){
+  const options=candidates(deck[lang],board)[1]
+  if(options.length)return pick(options)
+ }
+}
 export function draw(pool,board,penalty=false){
- const lists=candidates(pool,board), want=+(!penalty&&Math.random()<config.pairGenerationRate)
+ const lists=candidates(pool,board), want=+(!penalty&&Math.random()<pairRate(board.length))
  const type=lists[want].length?want:1-want
  return {word:pick(lists[type]),type,both:!!(lists[0].length&&lists[1].length),fallback:type!==want}
 }
