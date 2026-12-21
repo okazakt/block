@@ -198,3 +198,35 @@ export function pairScore(age,falling){
  const remaining=Math.max(0,1-age/config.freezeAfter)
  return 2+Math.floor((config.correctScore-2)*remaining)
 }
+
+// Apply only to the ordinary spawn clock, never to movement or pair timers.
+export const crowdFactor=count=>1+Math.min(20,Math.max(0,count-20))/80
+
+export function studyRows(history){
+ const pairs=new Map()
+ for(const [id,s] of Object.entries(history)){
+  const labels=id.startsWith('0')?[s.label,s.answers]:[s.answers,s.label]
+  const pair=JSON.stringify(labels)
+  if(!pairs.has(pair))pairs.set(pair,{labels,stats:[],time:0,resultTime:0,result:'',priority:0})
+  const row=pairs.get(pair)
+  row.stats.push(s)
+  row.time=Math.max(row.time,s.last||0)
+  // Older builds wrote the hint and success timestamps separately within one tap.
+  const hinted=s.lastHint&&Math.abs(s.success-s.lastHint)<100
+  for(const [key,time] of [['ng',s.lastWrong],['expired',s.lastExpired],['hinted',s.lastHint],[hinted?'hinted':'quick',s.success]]){
+   if(time&&time>=row.resultTime){row.resultTime=time;row.result=key}
+  }
+ }
+ for(const row of pairs.values()){
+  // Paired events were stored on both tiles. Count them once.
+  const count=key=>Math.max(...row.stats.map(s=>s[key]||0))
+  const retries=3*count('expired')+2*count('ng')+count('hinted')
+  const quick=Math.max(0,count('ok')-count('hinted'))
+  row.priority=retries/(1+quick)
+ }
+ return [...pairs.values()].sort((a,b)=>b.time-a.time)
+}
+export function reviewList(rows,key){
+ if(key==='all')return rows
+ return rows.filter(row=>row.result===key).sort((a,b)=>b.priority-a.priority||b.resultTime-a.resultTime)
+}

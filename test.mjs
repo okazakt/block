@@ -212,3 +212,21 @@ import {pairScore,config as scoring} from './engine.mjs'
 assert.equal(pairScore(3000,true),100)
 assert.equal(pairScore(scoring.freezeAfter/2,false),51)
 assert.equal(pairScore(scoring.freezeAfter-1,false),2)
+
+import {crowdFactor,studyRows,reviewList} from './engine.mjs'
+assert.deepEqual([16,20,30,40,60].map(crowdFactor),[1,1,1.125,1.25,1.25])
+const past={
+ '0red':{label:'red',answers:'赤',lastExpired:1000,expired:1,lastWrong:2000,ng:4},
+ '1赤':{label:'赤',answers:'red',lastHint:3000,success:3001,ok:1,hinted:1},
+ '0blue':{label:'blue',answers:'青',lastWrong:4000,ng:1}
+}
+const filtered=key=>reviewList(studyRows(past),key).map(row=>row.labels[0])
+assert.deepEqual(filtered('expired'),[])
+assert.deepEqual(filtered('hinted'),['red'])
+assert.deepEqual(filtered('ng'),['blue'])
+past['0red'].lastWrong=3500
+assert.deepEqual(filtered('ng'),['red','blue'])
+assert.deepEqual(filtered('hinted'),[])
+past['1赤'].success=5000
+assert.deepEqual(filtered('ng'),['blue'])
+assert.equal(filtered('all').length,2)

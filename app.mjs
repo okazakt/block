@@ -1,13 +1,14 @@
-import {config as C,dictionary,initial,draw,step,match,W,H,line,rescueWord,landing,pairPhase,excludeRecent,retirePair,difficulties,setDifficulty,splitDeck,pairAge,pace,pairScore} from './engine.mjs'
+import {config as C,dictionary,initial,draw,step,match,W,H,line,rescueWord,landing,pairPhase,excludeRecent,retirePair,difficulties,setDifficulty,splitDeck,pairAge,pace,pairScore,crowdFactor,studyRows,reviewList} from './engine.mjs'
 const $=id=>document.getElementById(id)
 const modal=$('modal'),field=$('field')
 // Storage stays independent of the service worker's release-specific caches.
 const storageKey='drop1'
-const data={history:{},level:1,flipped:false,faceToFace:false,difficulty:'easy',...JSON.parse(localStorage.getItem(storageKey)||'{}')}
+const data={history:{},level:1,faceToFace:false,difficulty:'easy',...JSON.parse(localStorage.getItem(storageKey)||'{}')}
 if(!Object.hasOwn(difficulties,data.difficulty))data.difficulty='easy'
 setDifficulty(data.difficulty)
 delete data.restrict
 delete data.fall
+delete data.flipped
 // The play surface includes the gutters and safe areas around the field.
 function guardGesture(e){
  if($('play').hidden||modal.open)return
@@ -61,7 +62,7 @@ function popup(title,body,buttons={'閉じる':()=>modal.close()}){
  modal.querySelector('button').className='yellow'
  modal.showModal();modal.scrollTop=0
 }
-$('help').onclick=()=>popup('遊び方',`<span class="sample">apple</span> ＋ <span class="sample jp">りんご</span><ol><li>ひとりの時間制は、指定時間まで生き残ればクリアです。10問正解するごとに落下が速くなります。</li><li>最初はペアがありません。開始時は英語から交互に${C.dropInterval/1000}秒ごとに落ちてきます。</li><li>上の白い形は空きの大きい場所に自動で並びます。上の帯をタップかドラッグすると落下位置を変更できます。点線の枠は着地予想です。</li><li>同じ意味の青と赤を順にタップ。どちらが先でもOK！ ペアが揃ったときの落下中は100点。着地後はペアが揃ってから凍結までの残り時間に応じて、最低2点まで下がります。同じペアは再挑戦まで出ません。</li><li>選択中は黄色の枠が付きます。同じ色で選び直し、もう一度タップか背景で解除できます。</li><li>両方を選べるようになってから${C.warnAfter/1000}秒で片方がオレンジ色に点滅。${C.freezeAfter/1000}秒で両方が灰色になり、3個追加されます。凍結中は選べず、10秒後に得点なしで消えます。凍結で消えたペアは再登場します。</li><li>間違えると1個自動で追加され、予告の形が更新されます。積み上がるほどペアが出やすくなります。赤線を越えて止まると、ペアを選べる状態から${C.dropInterval/1000}秒間が最後のチャンス。ペアがなければ終了しません。</li></ol>`)
+$('help').onclick=()=>popup('遊び方',`<span class="sample">apple</span> ＋ <span class="sample jp">りんご</span><ol><li>ひとりの時間制は、指定時間まで生き残ればクリアです。10問正解するごとに落下が速くなります。盤面が20個を超えると、次の通常ブロックまでの間隔が少しずつ延びます（40個で最大25％）。</li><li>最初はペアがありません。開始時は英語から交互に${C.dropInterval/1000}秒ごとに落ちてきます。</li><li>上の白い形は空きの大きい場所に自動で並びます。上の帯をタップかドラッグすると落下位置を変更できます。点線の枠は着地予想です。</li><li>同じ意味の青と赤を順にタップ。どちらが先でもOK！ ペアが揃ったときの落下中は100点。着地後はペアが揃ってから凍結までの残り時間に応じて、最低2点まで下がります。同じペアは再挑戦まで出ません。</li><li>選択中は黄色の枠が付きます。同じ色で選び直し、もう一度タップか背景で解除できます。</li><li>両方を選べるようになってから${C.warnAfter/1000}秒で片方がオレンジ色に点滅。${C.freezeAfter/1000}秒で両方が灰色になり、3個追加されます。凍結中は選べず、10秒後に得点なしで消えます。凍結で消えたペアは再登場します。</li><li>間違えると1個自動で追加され、予告の形が更新されます。積み上がるほどペアが出やすくなります。赤線を越えて止まると、ペアを選べる状態から${C.dropInterval/1000}秒間が最後のチャンス。ペアがなければ終了しません。</li></ol>`)
 function settings(){
  popup('設定','<div id="settingRow"></div><small id="timing"></small>')
  const row=document.createElement('button')
@@ -72,25 +73,12 @@ function settings(){
 }
 $('settings').onclick=settings
 const historyViews=[
- ['all','すべて','last','最近出た単語から表示'],
- ['expired','時間切れ','lastExpired','凍結後に消えた単語'],
- ['ng','誤答','lastWrong','間違えたときに選んだ単語'],
- ['hinted','ヒント後','lastHint','オレンジの点滅後に正解した単語']
+ ['all','すべて','最近出た単語から表示'],
+ ['expired','時間切れ','直近で時間切れになった単語・苦手順'],
+ ['ng','誤答','直近で間違えた単語・苦手順'],
+ ['hinted','ヒント後','直近で点滅後に正解した単語・苦手順']
 ]
-function historyRows(key,stamp){
- const pairs=new Map()
- for(const [id,s] of Object.entries(data.history)){
-  if(key!=='all'&&!s[key])continue
-  const labels=id.startsWith('0')?[s.label,s.answers]:[s.answers,s.label]
-  const pair=JSON.stringify(labels)
-  if(!pairs.has(pair))pairs.set(pair,{labels,stats:[],time:0})
-  const row=pairs.get(pair)
-  row.stats.push(s)
-  row.time=Math.max(row.time,s[stamp]||s.last||0)
- }
- return [...pairs.values()].sort((a,b)=>b.time-a.time)
-}
-function historyDetail({labels,stats}){
+function historyDetail({labels,stats,result}){
  const detail=document.createElement('details')
  const summary=document.createElement('summary')
  for(const text of labels){
@@ -99,6 +87,9 @@ function historyDetail({labels,stats}){
   summary.append(cell)
  }
  detail.append(summary)
+ const status=document.createElement('small')
+ status.textContent='直近の結果　'+({quick:'即答',hinted:'ヒント後',expired:'時間切れ',ng:'誤答'}[result]||'未回答')
+ detail.append(status)
  for(const s of stats){
   const info=document.createElement('small')
   info.textContent=[
@@ -119,8 +110,9 @@ $('stats').onclick=()=>{
  modal.innerHTML='<div class="historyTop"><h2>学習履歴</h2><button id="backHome" autofocus>タイトルへ</button></div><div id="filters" role="group" aria-label="履歴の絞り込み"></div><small id="historyNote"></small><div class="columns"><span>英単語</span><span>和訳</span></div><div id="entries"></div>'
  $('backHome').onclick=()=>modal.close()
  const list=$('entries')
- for(const [key,label,stamp,note] of historyViews){
-  const items=historyRows(key,stamp)
+ const history=studyRows(data.history)
+ for(const [key,label,note] of historyViews){
+  const items=reviewList(history,key)
   const button=document.createElement('button')
   button.dataset.view=key
   button.textContent=label
@@ -486,6 +478,7 @@ function select(b){
    msg.textContent+='　速度UP'
    msg.style.left=Math.min(b.x,158)+'px'
   }
+  const answeredAt=Date.now()
   const hinted=a.phase==='warning'||b.phase==='warning'
   record(hinted?groups.slow:groups.quick,a,b)
   deck=retirePair(deck,a.v,b.v)
@@ -493,9 +486,9 @@ function select(b){
   for(const t of [a,b]){
    if(hinted){
     t.s.hinted=(t.s.hinted||0)+1
-    t.s.lastHint=Date.now()
+    t.s.lastHint=answeredAt
    }
-   t.el.remove();t.s.ok++;t.s.success=Date.now();t.s.ms+=elapsed-t.since
+   t.el.remove();t.s.ok++;t.s.success=answeredAt;t.s.ms+=elapsed-t.since
   }
   step(blocks,0)
   if(!deck[0].length){
@@ -550,12 +543,8 @@ function lockPortrait(){
  try{screen.orientation?.lock?.('portrait-primary')?.catch(()=>{})}catch{}
 }
 function syncView(){
- flipped=!!data.flipped!==!!(battle?.side===1&&data.faceToFace)
- $('flip').setAttribute('aria-pressed',String(!!data.flipped))
+ flipped=!!(battle?.side===1&&data.faceToFace)
  resize()
-}
-$('flip').onclick=()=>{
- data.flipped=!data.flipped;save();syncView();lockPortrait()
 }
 function settleView(){
  if(window.scrollY||window.scrollX)window.scrollTo(0,0)
@@ -606,6 +595,8 @@ function advance(now){
  if(battle&&elapsed>=limit)turnEnd()
 }
 function simulate(dt){
+  // Keep the existing fraction of the countdown when the board changes.
+  if(deadline===null)due+=dt*(1-1/crowdFactor(blocks.length))
   rail.style.setProperty('--remaining',Math.max(0,(due-elapsed)/currentPace().interval)*100+'%')
   tickPairs()
   // Spawn in a single frame where possible. Retry only after the entry clears.
