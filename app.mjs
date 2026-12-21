@@ -19,23 +19,36 @@ for(const event of ['gesturestart','gesturechange','gestureend','touchmove','dbl
 }
 const save=()=>localStorage.setItem(storageKey,JSON.stringify(data))
 if(![0,5,10].includes(data.duration))data.duration=0
-$('duration').value=data.duration
-$('duration').onchange=e=>{data.duration=Number(e.target.value);save()}
-$('level').value=data.level
-$('level').onchange=e=>{data.level=+e.target.value;save()}
-function bindDifficulty(select){
- for(const [key,mode] of Object.entries(difficulties))select.add(new Option(mode.label,key))
- select.value=data.difficulty
- select.onchange=()=>{
-  data.difficulty=select.value
-  setDifficulty(data.difficulty)
-  $('difficulty').value=data.difficulty
-  if($('timing'))$('timing').textContent=timingSummary()
-  save()
+const choices={
+ level:['学習レベル',[[1,'中1'],[2,'中1〜中2'],[3,'中1〜中3']]],
+ difficulty:['難易度',Object.entries(difficulties).map(([key,d])=>[key,d.label])],
+ duration:['モード',[[0,'エンドレス'],[5,'5分間'],[10,'10分間']]]
+}
+function bindChoice(button,key,back=()=>modal.close()){
+ const [title,options]=choices[key]
+ button.setAttribute('aria-haspopup','dialog')
+ button.innerHTML='<span>'+title+'</span><span class="value">'+options.find(([v])=>v===data[key])[1]+'</span>'
+ button.onclick=()=>{
+  popup(title,'<div id="options"></div>',{'戻る':back})
+  for(const [value,label] of options){
+   const option=document.createElement('button')
+   option.textContent=label
+   option.setAttribute('aria-pressed',value===data[key])
+   option.onclick=()=>{
+    data[key]=value
+    if(key==='difficulty')setDifficulty(value)
+    save()
+    bindChoice($(key),key)
+    back()
+   }
+   $('options').append(option)
+  }
+  $('options').querySelector('[aria-pressed=true]').focus({preventScroll:true})
  }
 }
+for(const key of Object.keys(choices))bindChoice($(key),key)
 const timingSummary=()=>`落下間隔 ${C.dropInterval/1000}秒　警告 ${C.warnAfter/1000}秒　凍結 ${C.freezeAfter/1000}秒`
-bindDifficulty($('difficulty'))
+
 const date=t=>t?new Date(t).toLocaleString('ja-JP'):'—'
 const clock=t=>[Math.floor(t/60000),Math.floor(t/1000)%60].map(v=>String(v).padStart(2,'0')).join(':')
 function popup(title,body,buttons={'閉じる':()=>modal.close()}){
@@ -49,11 +62,15 @@ function popup(title,body,buttons={'閉じる':()=>modal.close()}){
  modal.showModal();modal.scrollTop=0
 }
 $('help').onclick=()=>popup('遊び方',`<span class="sample">apple</span> ＋ <span class="sample jp">りんご</span><ol><li>ひとりの時間制は、指定時間まで生き残ればクリアです。10問正解するごとに落下が速くなります。</li><li>最初はペアがありません。開始時は英語から交互に${C.dropInterval/1000}秒ごとに落ちてきます。</li><li>上の白い形は空きの大きい場所に自動で並びます。上の帯をタップかドラッグすると落下位置を変更できます。点線の枠は着地予想です。</li><li>同じ意味の青と赤を順にタップ。どちらが先でもOK！ ペアが揃ったときの落下中は100点。着地後はペアが揃ってから凍結までの残り時間に応じて、最低2点まで下がります。同じペアは再挑戦まで出ません。</li><li>選択中は黄色の枠が付きます。同じ色で選び直し、もう一度タップか背景で解除できます。</li><li>両方を選べるようになってから${C.warnAfter/1000}秒で片方がオレンジ色に点滅。${C.freezeAfter/1000}秒で両方が灰色になり、3個追加されます。凍結中は選べず、10秒後に得点なしで消えます。凍結で消えたペアは再登場します。</li><li>間違えると1個自動で追加され、予告の形が更新されます。積み上がるほどペアが出やすくなります。赤線を越えて止まると、ペアを選べる状態から${C.dropInterval/1000}秒間が最後のチャンス。ペアがなければ終了しません。</li></ol>`)
-$('settings').onclick=()=>{
- popup('設定','<label>難易度<select id="mode"></select></label><small id="timing"></small>')
- bindDifficulty($('mode'))
+function settings(){
+ popup('設定','<div id="settingRow"></div><small id="timing"></small>')
+ const row=document.createElement('button')
+ row.className='level'
+ bindChoice(row,'difficulty',settings)
+ $('settingRow').append(row)
  $('timing').textContent=timingSummary()
 }
+$('settings').onclick=settings
 const historyViews=[
  ['all','すべて','last','最近出た単語から表示'],
  ['expired','時間切れ','lastExpired','凍結後に消えた単語'],
@@ -617,7 +634,7 @@ const labels=['先攻','後攻']
 let battle=null,versus=false,waiting=false,remainingWait=0
 function mode(value){
  versus=value
- $('durationRow').hidden=value
+ $('duration').hidden=value
  $('solo').setAttribute('aria-pressed',String(!value))
  $('duel').setAttribute('aria-pressed',String(value))
  $('start').textContent=value?'▶　対戦スタート':'▶　スタート'
