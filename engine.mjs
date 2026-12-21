@@ -59,12 +59,12 @@ export function candidates(pool,board,excluded=null){
  for(const v of pool)if(!blocked.has(v))lists[+single.has(v)].push(v)
  return lists
 }
-export function initial(dict,partial=false){
+export function initial(dict,partial=false,choose=pick){
  const out=[]
  for(const lang of [0,1]){
   const n=lang?config.initialJapaneseCount:config.initialEnglishCount
   for(let i=0;i<n;i++){
-   const v=pick(candidates(dict[lang],out)[0])
+   const v=choose(candidates(dict[lang],out)[0])
    if(!v&&partial)break
    if(!v)throw Error('教材不足')
    out.push(v)
@@ -103,10 +103,10 @@ export function rescueWord(deck,board,next,ages,excluded){
   if(options.length)return pickPartner(options,board,ages)
  }
 }
-export function draw(pool,board,penalty=false,ages,excluded){
+export function draw(pool,board,penalty=false,ages,excluded,choose=pick){
  const lists=candidates(pool,board,excluded), want=+(!penalty&&Math.random()<pairRate(board.length))
  const type=lists[want].length?want:1-want
- const word=type?pickPartner(lists[1],board,ages):pick(lists[0])
+ const word=type?pickPartner(lists[1],board,ages):choose(lists[0])
  return {word,type,both:!!(lists[0].length&&lists[1].length),fallback:type!==want}
 }
 export const W=360,H=650,line=52
@@ -239,4 +239,55 @@ export function advancePair(a,b,now,dt,factor){
  const extra=Math.min(dt/factor,remaining)*(factor-1)
  a.relief=b.relief=(a.relief||0)+extra
  return age-extra
+}
+
+// Solo practice is keyed by English word so either face gets the same weight.
+export function previousPractice(history){
+ const records={}
+ for(const row of studyRows(history)){
+  if(!row.result)continue
+  const attempts=Math.max(...row.stats.map(s=>s[row.result==='quick'?'ok':row.result]||0))
+  const mixed=row.stats.some(s=>s.ng||s.expired||s.hinted)
+  for(const english of row.labels[0].split(' / ')){
+   const key='0'+english
+   if(records[key]?.time>=row.resultTime)continue
+   records[key]={result:row.result,time:row.resultTime,run:row.result==='quick'&&mixed?1:Math.max(1,attempts)}
+  }
+ }
+ return records
+}
+const englishFaces=v=>v.lang?[...v.links]:[v]
+export function notePractice(records,v,result,time=Date.now()){
+ for(const word of englishFaces(v)){
+  const key='0'+word.label,old=records[key]
+  records[key]={result,time,run:old?.result===result?old.run+1:1}
+ }
+}
+export function studyWeight(record,now){
+ if(!record)return 1.5
+ const {result,time,run}=record
+ const base={quick:run>=2 ? 0.3 : 0.7,hinted:2,ng:3,expired:4}[result]
+ const repeat=result==='ng'?Math.min(1.5,1+.1*(run-1)):1
+ const days=Math.max(0,(now-time)/86400000)
+ return base*repeat*(1+days/(days+60))
+}
+export function soloPicker(deck,records,now=Date.now(),random=Math.random){
+ const weights=new Map(deck.flat().map(v=>[v,Math.max(...englishFaces(v).map(w=>studyWeight(records['0'+w.label],now)))]))
+ const retry=new Map()
+ function choose(options,sequence=0,normal=true){
+  const regular=[],ready=[]
+  for(const v of options){
+   if(!retry.has(v))regular.push(v)
+   else if(sequence>=retry.get(v))ready.push(v)
+  }
+  if(ready.length&&(!regular.length||(normal&&random()<.15)))return ready[Math.floor(random()*ready.length)]
+  if(!regular.length)return pick(options)
+  let ticket=random()*regular.reduce((sum,v)=>sum+weights.get(v),0)
+  for(const v of regular)if((ticket-=weights.get(v))<0)return v
+  return regular.at(-1)
+ }
+ return {choose,expired(v,sequence){retry.set(v,sequence+3)},placed(v){
+  retry.delete(v)
+  for(const w of v.links)retry.delete(w)
+ }}
 }

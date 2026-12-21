@@ -1,4 +1,4 @@
-import {config as C,dictionary,initial,draw,step,match,W,H,line,rescueWord,landing,pairPhase,excludeRecent,retirePair,difficulties,setDifficulty,splitDeck,pairAge,advancePair,pace,pairScore,crowdFactor,studyRows,reviewList} from './engine.mjs'
+import {previousPractice,notePractice,soloPicker,config as C,dictionary,initial,draw,step,match,W,H,line,rescueWord,landing,pairPhase,excludeRecent,retirePair,difficulties,setDifficulty,splitDeck,pairAge,advancePair,pace,pairScore,crowdFactor,studyRows,reviewList} from './engine.mjs'
 const $=id=>document.getElementById(id)
 const modal=$('modal'),field=$('field')
 // Storage stays independent of the service worker's release-specific caches.
@@ -62,7 +62,7 @@ function popup(title,body,buttons={'閉じる':()=>modal.close()}){
  modal.querySelector('button').className='yellow'
  modal.showModal();modal.scrollTop=0
 }
-$('help').onclick=()=>popup('遊び方',`<span class="sample">apple</span> ＋ <span class="sample jp">りんご</span><ol><li>ひとりの時間制は、指定時間まで生き残ればクリアです。10問正解するごとに落下が速くなります。盤面が20個を超えると、通常の落下間隔と、警告・凍結までの時間が少しずつ延びます（40個で最大25％）。</li><li>最初はペアがありません。開始時は英語から交互に${C.dropInterval/1000}秒ごとに落ちてきます。</li><li>上の白い形は空きの大きい場所に自動で並びます。上の帯をタップかドラッグすると落下位置を変更できます。点線の枠は着地予想です。</li><li>同じ意味の青と赤を順にタップ。どちらが先でもOK！ ペアが揃ったときの落下中は100点。着地後はペアが揃ってから凍結までの残り時間に応じて、最低2点まで下がります。同じペアは再挑戦まで出ません。</li><li>選択中は黄色の枠が付きます。同じ色で選び直し、もう一度タップか背景で解除できます。</li><li>通常は両方を選べるようになってから${C.warnAfter/1000}秒で片方がオレンジ色に点滅。${C.freezeAfter/1000}秒で両方が灰色になり、3個追加されます。凍結中は選べず、10秒後に得点なしで消えます。凍結で消えたペアは再登場します。</li><li>間違えると1個自動で追加され、予告の形が更新されます。積み上がるほどペアが出やすくなります。赤線を越えて止まると、ペアを選べる状態から${C.dropInterval/1000}秒間が最後のチャンス。ペアがなければ終了しません。</li></ol>`)
+$('help').onclick=()=>popup('遊び方',`<span class="sample">apple</span> ＋ <span class="sample jp">りんご</span><ol><li>ひとりでは苦手な単語や長く解いていない単語を優先します。対戦は学習履歴を使わず、個人の履歴にも残りません。</li><li>ひとりの時間制は、指定時間まで生き残ればクリアです。10問正解するごとに落下が速くなります。盤面が20個を超えると、通常の落下間隔と、警告・凍結までの時間が少しずつ延びます（40個で最大25％）。</li><li>最初はペアがありません。開始時は英語から交互に${C.dropInterval/1000}秒ごとに落ちてきます。</li><li>上の白い形は空きの大きい場所に自動で並びます。上の帯をタップかドラッグすると落下位置を変更できます。点線の枠は着地予想です。</li><li>同じ意味の青と赤を順にタップ。どちらが先でもOK！ ペアが揃ったときの落下中は100点。着地後はペアが揃ってから凍結までの残り時間に応じて、最低2点まで下がります。同じペアは再挑戦まで出ません。</li><li>選択中は黄色の枠が付きます。同じ色で選び直し、もう一度タップか背景で解除できます。</li><li>通常は両方を選べるようになってから${C.warnAfter/1000}秒で片方がオレンジ色に点滅。${C.freezeAfter/1000}秒で両方が灰色になり、3個追加されます。凍結中は選べず、10秒後に得点なしで消えます。凍結で消えたペアは再登場します。</li><li>間違えると1個自動で追加され、予告の形が更新されます。積み上がるほどペアが出やすくなります。赤線を越えて止まると、ペアを選べる状態から${C.dropInterval/1000}秒間が最後のチャンス。ペアがなければ終了しません。</li></ol>`)
 function settings(){
  popup('設定','<div id="settingRow"></div><small id="timing"></small><small>盤面が20個を超えると、落下間隔と警告・凍結までの時間が最大25％延びます。</small>')
  const row=document.createElement('button')
@@ -190,11 +190,21 @@ function make(v){
  el.onclick=e=>{e.stopPropagation();if(e.detail===0)select(b)}
  return b
 }
-let sequence=0,excluded=null
+let sequence=0,excluded=null,practice
+data.practice??=previousPractice(data.history)
+function learn(v,result){
+ if(!battle)notePractice(data.practice,v,result)
+}
+function missed(a,b){
+ if(a.missRecorded)return
+ a.missRecorded=true
+ learn(a.v.lang?b.v:a.v,'expired')
+}
 const ages=()=>new Map(blocks.map(b=>[b.v,sequence-b.arrived]))
 function place(b,pos,init=false){
  excluded=init?null:excludeRecent(b.v)
  if(!init)sequence++
+ practice?.placed(b.v)
  b.arrived=sequence
  const v=b.v
  b.x=pos.x
@@ -206,7 +216,8 @@ function place(b,pos,init=false){
   partner.mate=b
  }
  const key=v.lang+v.label
- b.s=data.history[key]??={label:v.label,answers:[...v.links].map(a=>a.label).join(' / '),n:0,ok:0,ng:0,ms:0}
+ const history=battle?{}:data.history
+ b.s=history[key]??={label:v.label,answers:[...v.links].map(a=>a.label).join(' / '),n:0,ok:0,ng:0,ms:0}
  b.s.n++;b.s.last=Date.now()
  blocks.push(b);field.append(b.el)
  return true
@@ -256,7 +267,7 @@ function prepare(penalty=false,force=false){
  const board=blocks.map(a=>a.v)
  const urgent=force||danger()
  const word=urgent&&rescueWord(deck,board,next,ages(),excluded)
- const result=word?{word}:draw(deck[next],board,penalty,ages(),excluded)
+ const result=word?{word}:draw(deck[next],board,penalty,ages(),excluded,practice?options=>practice.choose(options,sequence,!penalty):undefined)
  if(!result.word)return null
  const b=make(result.word)
  b.urgent=urgent
@@ -308,6 +319,7 @@ function tickPairs(dt,factor){
     t.frozen=true
     t.el.classList.add('frozen')
    }
+   missed(a,b);save()
    record(groups.missed,a,b)
    burst+=C.freezePenalty
    const msg=document.createElement('div')
@@ -320,6 +332,7 @@ function tickPairs(dt,factor){
  }
  if(expired.size){
   for(const t of expired){
+   practice?.expired(t.v,sequence)
    t.s.expired=(t.s.expired||0)+1
    t.s.lastExpired=Date.now()
    t.el.remove()
@@ -345,7 +358,7 @@ function lastChance(){
    if(blocks.some(b=>b.frozen))return
    // No valid translation in either language: refresh the stack, preserving score.
    clear();blocks.forEach(b=>b.el.remove());blocks=[]
-   for(const v of initial(deck,true)){const b=make(v);place(b,landing(b.w,b.h,blocks),true)}
+   for(const v of initial(deck,true,practice?.choose)){const b=make(v);place(b,landing(b.w,b.h,blocks),true)}
   }else{
    const b=make(word),pos=landing(b.w,b.h,blocks)
    b.y=Math.min(0,pos.y)
@@ -479,6 +492,7 @@ function select(b){
   }
   const answeredAt=Date.now()
   const hinted=a.phase==='warning'||b.phase==='warning'
+  learn(a.v.lang?b.v:a.v,hinted?'hinted':'quick')
   record(hinted?groups.slow:groups.quick,a,b)
   deck=retirePair(deck,a.v,b.v)
   blocks=blocks.filter(t=>t!==a&&t!==b)
@@ -493,6 +507,7 @@ function select(b){
   if(!deck[0].length){
    if(battle){save();render();finish('ステージクリア！');return}
    deck=dictionary(rows,data.level,true)
+   practice=soloPicker(deck,data.practice)
    reserve()
   }
   if(!preview||!deck[preview.v.lang].includes(preview.v))reserve()
@@ -500,6 +515,7 @@ function select(b){
  }else{
   ng++
   for(const t of [a,b]){
+   learn(t.v,'ng')
    t.s.ng++;t.s.lastWrong=Date.now();t.el.classList.add('bad');setTimeout(()=>t.el.classList.remove('bad'),310)
    record(groups.wrong,t)
   }
@@ -684,7 +700,8 @@ function newBoard(pool){
  field.replaceChildren(rail,ghost);target=drag=null;blocks=[];groups=Object.fromEntries(Object.keys(categories).map(key=>[key,new Map()]))
  burst=sequence=elapsed=next=ok=ng=points=locked=pending=0;due=C.dropInterval
  deck=pool
- for(const v of initial(deck)){const b=make(v);place(b,landing(b.w,b.h,blocks),true)}
+ practice=battle?null:soloPicker(deck,data.practice)
+ for(const v of initial(deck,false,practice?.choose)){const b=make(v);place(b,landing(b.w,b.h,blocks),true)}
  reserve();save();render()
 }
 function passTo(side){
@@ -733,6 +750,8 @@ function home(){
 function resume(){modal.close();last=performance.now();active=true;syncScreen()}
 function finish(title='ゲームオーバー'){
  if(battle)return turnEnd(true)
+ for(const a of blocks)if(a.mate)missed(a,a.mate)
+ save()
  active=false;syncScreen();finalTitle=title
  popup(title,'<strong>'+points+' 点　'+clock(elapsed)+'</strong><p>正解 '+ok+' 回　誤答 '+ng+' 回　正答率 '+(ok+ng?Math.round(100*ok/(ok+ng))+'%':'—')+'</p>'+recap(groups,blocks),{'正解モード':review,'再挑戦':start,'タイトルへ':home})
 }

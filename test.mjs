@@ -258,3 +258,39 @@ for(const count of [16,30,40,50]){
   assert.equal(pairPhase(advancePair(a,b,t,100,crowdFactor(30))),t===end?'warning':'live')
  }
 }
+
+import {previousPractice,notePractice,soloPicker,studyWeight} from './engine.mjs'
+{
+ const now=1800000000000
+ const state=previousPractice(past)
+ assert.equal(state['0red'].result,'quick')
+ const sample=dictionary([{english:'red',japanese:'赤',meaningId:'r',level:1},{english:'blue',japanese:'青',meaningId:'b',level:1}])
+ const [red,blue]=sample[0]
+ assert.equal(studyWeight(undefined,now),1.5)
+ for(const [result,base] of [['quick',.7],['ng',3],['expired',4],['hinted',2]]){
+  const record={result,time:now,run:1}
+  assert.equal(studyWeight(record,now),base)
+  assert.ok(studyWeight(record,now+90*86400000)>studyWeight(record,now+7*86400000))
+ }
+ notePractice(state,sample[1][0],'quick',now)
+ assert.equal(studyWeight(state['0red'],now),.3)
+ notePractice(state,red,'ng',now)
+ notePractice(state,red,'ng',now)
+ assert.ok(studyWeight(state['0red'],now)>3)
+ notePractice(state,red,'expired',now)
+ notePractice(state,blue,'hinted',now)
+ let roll=.6
+ const sampler=soloPicker(sample,state,now,()=>roll)
+ for(const pool of sample)assert.equal(sampler.choose(pool),pool[0])
+ sampler.expired(red,10)
+ assert.equal(sampler.choose(sample[0],12),blue)
+ let replay=0
+ for(let i=0;i<1000;i++){
+  roll=(i+.5)/1000
+  if(sampler.choose(sample[0],13)===red)replay++
+ }
+ assert.equal(replay,150)
+ sampler.placed(red)
+ roll=.6
+ assert.equal(sampler.choose(sample[0],14),red)
+}
