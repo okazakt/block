@@ -332,3 +332,79 @@ for(const level of [1,2,3,4,5,6,7,8,9]){
   assert(match(get('iron'),get('鉄'))&&match(get('steel'),get('鋼'))&&!match(get('iron'),get('鋼')))
  }
 }
+
+import {senseDeck,migrateSenses} from './engine.mjs'
+const senses=JSON.parse(fs.readFileSync('senses.json'))
+const allRows=vocabulary(rows,seniorRows,9)
+for(let level=1;level<=9;level++){
+ const scope=vocabulary(rows,seniorRows,level)
+ const pool=senseDeck(scope,level,bans,senses)
+ const [en,jp]=pool
+ assert.equal(en.length,jp.length)
+ assert.equal(new Set(en.map(v=>v.sense)).size,en.length)
+ for(const v of pool.flat()){
+  const [mate]=v.links
+  assert.equal(v.links.size,1)
+  assert.equal(v.sense,mate.sense)
+  assert(!v.ban.has(mate))
+  assert(v.ban.has(v))
+  for(const w of v.ban)assert(w.ban.has(v))
+ }
+ const [left,right]=splitDeck(pool)
+ for(const lang of [0,1]){
+  const labels=new Set(left[lang].map(v=>v.label))
+  assert(!right[lang].some(v=>labels.has(v.label)))
+ }
+ for(const side of [pool,left,right]){
+  const board=initial(side)
+  for(let k=0;k<60;k++){
+   const {word}=draw(side[k%2],board,k%5===0)
+   if(!word)break
+   assert(!board.some(w=>w.ban.has(word)))
+   assert(!board.some(w=>w.lang===word.lang&&w.label===word.label))
+   board.push(word)
+   const mate=board.find(w=>match(w,word))
+   if(mate)board.splice(board.indexOf(mate),1),board.pop()
+  }
+ }
+ if(level!==9)continue
+ assert.equal(en.length,4276)
+ const pair=(e,j)=>en.find(v=>v.sense===JSON.stringify([e,j]))
+ const bank=pair('bank','銀行'),shore=pair('bank','川岸')
+ const [money]=bank.links,[river]=shore.links
+ assert(!match(bank,river)&&!match(shore,money))
+ for(const first of [bank,money])for(const second of [shore,river])assert(first.ban.has(second))
+ const rest=retirePair(pool,bank,money)
+ assert(rest[0].includes(shore)&&rest[1].includes(river)&&!rest[0].includes(bank))
+ const practice={}
+ notePractice(practice,bank,'quick')
+ notePractice(practice,river,'expired')
+ assert.equal(practice['0'+bank.sense].result,'quick')
+ assert.equal(practice['0'+shore.sense].result,'expired')
+ assert(pair('iron','鉄').ban.has(pair('steel','鋼')))
+ assert(pair('light','淡い').ban.has(pair('pale','青白い')))
+ assert(pair('bank','川岸').ban.has(pair('shore','岸')))
+ const previous=dictionary(allRows,9,true,bans)[0]
+ const activeByWord=new Map()
+ for(const v of en){
+  if(!activeByWord.has(v.label))activeByWord.set(v.label,[])
+  activeByWord.get(v.label).push(v)
+ }
+ for(const v of previous)for(const w of v.ban){
+  if(w.lang||v===w)continue
+  for(const x of activeByWord.get(v.label))for(const y of activeByWord.get(w.label))assert(x.ban.has(y))
+ }
+ const old={history:{
+ '0bank':{label:'bank',answers:'銀行',ok:3,success:12},
+ '0light':{label:'light',answers:'軽い / 光・明かり',ng:2,lastWrong:20},
+ '1軽い':{label:'軽い',answers:'light',ng:1,lastWrong:19}},
+ practice:{'0bank':{result:'quick',time:12,run:3},'0light':{result:'ng',time:20,run:2}}}
+ migrateSenses(old,allRows)
+ migrateSenses(old,allRows)
+ assert.equal(old.practice['0'+bank.sense].run,3)
+ assert(!old.practice['0'+shore.sense])
+ assert.equal(old.practice['0'+pair('light','軽い').sense].result,'ng')
+ assert(!old.practice['0'+pair('light','光・明かり').sense])
+ assert(old.history['0light'].legacy)
+ assert.equal(reviewList(studyRows(old.history),'ng').length,1)
+}

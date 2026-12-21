@@ -171,7 +171,7 @@ export function splitDeck(deck){
    if(seen.has(v)||!allowed.has(v))continue
    seen.add(v)
    team[v.lang].push(v)
-   queue.push(...v.links)
+   queue.push(...v.links,...(v.siblings||[]))
   }
  }
  return teams
@@ -230,7 +230,7 @@ export function studyRows(history){
 }
 export function reviewList(rows,key){
  if(key==='all')return rows
- return rows.filter(row=>row.result===key).sort((a,b)=>b.priority-a.priority||b.resultTime-a.resultTime)
+ return rows.filter(row=>row.result===key&&!row.stats.some(s=>s.legacy)).sort((a,b)=>b.priority-a.priority||b.resultTime-a.resultTime)
 }
 
 // Preserve actual answer times and run the frozen phase at normal speed.
@@ -260,7 +260,7 @@ export function previousPractice(history){
 const englishFaces=v=>v.lang?[...v.links]:[v]
 export function notePractice(records,v,result,time=Date.now()){
  for(const word of englishFaces(v)){
-  const key='0'+word.label,old=records[key]
+  const key='0'+(word.sense??word.label),old=records[key]
   records[key]={result,time,run:old?.result===result?old.run+1:1}
  }
 }
@@ -273,7 +273,7 @@ export function studyWeight(record,now){
  return base*repeat*(1+days/(days+60))
 }
 export function soloPicker(deck,records,now=Date.now(),random=Math.random){
- const weights=new Map(deck.flat().map(v=>[v,Math.max(...englishFaces(v).map(w=>studyWeight(records['0'+w.label],now)))]))
+ const weights=new Map(deck.flat().map(v=>[v,Math.max(...englishFaces(v).map(w=>studyWeight(records['0'+(w.sense??w.label)],now)))]))
  const retry=new Map()
  function choose(options,sequence=0,normal=true){
   const regular=[],ready=[]
@@ -319,4 +319,96 @@ function excludeConflicts(by,conflicts){
   for(const f of group)for(const g of group)if(f!==g)
    for(const a of f)for(const b of g)a.ban.add(b)
  }
+}
+
+// The two faces of a question share a key, not an object with other senses.
+const senseKey=(english,japanese)=>JSON.stringify([english,japanese])
+export function senseDeck(rows,level,conflicts,senses){
+ const deck=[[],[]],index=[new Map(),new Map()],known=new Set()
+ function add(english,japanese,grade){
+  const sense=senseKey(english,japanese)
+  if(known.has(sense))return
+  known.add(sense)
+  const pair=[english,japanese].map((label,lang)=>{
+   const tile={label,lang,sense,level:grade,links:new Set(),solved:new Set(),ban:new Set()}
+   deck[lang].push(tile)
+   return tile
+  })
+  for(const tile of pair){
+   tile.links.add(pair[1-tile.lang])
+   const map=index[tile.lang]
+   if(!map.has(tile.label))map.set(tile.label,[])
+   map.get(tile.label).push(pair)
+  }
+ }
+ for(const r of rows)if(r.level<=level)add(r.english,r.japanese,r.level)
+ for(const [word,translations] of Object.entries(senses.extra)){
+  const base=index[0].get(word)
+  if(base)for(const jp of translations)add(word,jp,base[0][0].level)
+ }
+ function separate(first,second){
+  if(first===second)return
+  for(const a of first)for(const b of second){a.ban.add(b);b.ban.add(a)}
+ }
+ function separateAll(group){
+  for(let i=0;i<group.length;i++)for(let j=0;j<i;j++)separate(group[i],group[j])
+ }
+ // Equal spellings or translations stay on the same side of a duel.
+ for(const map of index)for(const group of map.values()){
+  separateAll(group)
+  for(const pair of group)for(const v of pair){
+   if(!v.siblings)v.siblings=new Set()
+   for(const other of group)v.siblings.add(other[0])
+  }
+ }
+ // Preserve prior exclusions, including those inherited via a shared Japanese label.
+ const [original]=dictionary(rows.filter(r=>r.level<=level),level,true,conflicts)
+ for(const v of original)for(const w of v.ban){
+  if(w.lang||v.label>=w.label)continue
+  for(const a of index[0].get(v.label))for(const b of index[0].get(w.label))separate(a,b)
+ }
+ // A possible alternative translation in either direction is a board
+ // exclusion only. It must not silently become a correct answer.
+ for(const [word,pairs] of index[0]){
+  for(const jp of senses.avoid[word]||[]){
+   const others=index[1].get(jp)
+   if(others)for(const a of pairs)for(const b of others)separate(a,b)
+  }
+ }
+ for(const [word,rules] of Object.entries(senses.specific)){
+  for(const pair of index[0].get(word)||[]){
+   for(const other of rules[pair[1].label]||[]){
+    for(const b of index[0].get(other)||[])separate(pair,b)
+   }
+  }
+ }
+ for(const v of deck.flat())v.ban.add(v)
+ return deck
+}
+
+export function migrateSenses(data,original){
+ if(data.senseVersion)return
+ const byWord=new Map()
+ for(const {english,japanese} of original){
+  if(!byWord.has(english))byWord.set(english,new Set())
+  byWord.get(english).add(japanese)
+ }
+ const history={},practice={}
+ for(const [id,s] of Object.entries(data.history)){
+  const [word,jp]=id.startsWith('0')?[s.label,s.answers]:[s.answers,s.label]
+  if(byWord.get(word)?.has(jp))history[id[0]+senseKey(word,jp)]=s
+  else history[id]={...s,legacy:true}
+ }
+ for(const row of studyRows(history)){
+  if(!row.result||row.stats.some(s=>s.legacy))continue
+  const count=Math.max(...row.stats.map(s=>s[row.result==='quick'?'ok':row.result]||0))
+  practice['0'+senseKey(...row.labels)]={result:row.result,time:row.resultTime,run:row.result==='quick'?1:Math.max(1,count)}
+ }
+ for(const [word,meanings] of byWord){
+  const old=data.practice?.['0'+word]
+  if(old&&meanings.size===1)practice['0'+senseKey(word,[...meanings][0])]=old
+ }
+ data.history=history
+ data.practice=practice
+ data.senseVersion=1
 }

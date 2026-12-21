@@ -1,0 +1,8144 @@
+{
+ "licenses": [
+  "WordNet Release 3.0\n\nThis software and database is being provided to you, the LICENSEE, by\nPrinceton University under the following license.  By obtaining, using\nand/or copying this software and database, you agree that you have\nread, understood, and will comply with these terms and conditions.:\n\nPermission to use, copy, modify and distribute this software and\ndatabase and its documentation for any purpose and without fee or\nroyalty is hereby granted, provided that you agree to comply with\nthe following copyright notice and statements, including the disclaimer,\nand that the same appear on ALL copies of the software, database and\ndocumentation, including modifications that you make for internal\nuse or for distribution.\n\nWordNet 3.0 Copyright 2006 by Princeton University.  All rights reserved.\n\nTHIS SOFTWARE AND DATABASE IS PROVIDED \"AS IS\" AND PRINCETON\nUNIVERSITY MAKES NO REPRESENTATIONS OR WARRANTIES, EXPRESS OR\nIMPLIED.  BY WAY OF EXAMPLE, BUT NOT LIMITATION, PRINCETON\nUNIVERSITY MAKES NO REPRESENTATIONS OR WARRANTIES OF MERCHANT-\nABILITY OR FITNESS FOR ANY PARTICULAR PURPOSE OR THAT THE USE\nOF THE LICENSED SOFTWARE, DATABASE OR DOCUMENTATION WILL NOT\nINFRINGE ANY THIRD PARTY PATENTS, COPYRIGHTS, TRADEMARKS OR\nOTHER RIGHTS.\n\nThe name of Princeton University or Princeton may not be used in\nadvertising or publicity pertaining to distribution of the software\nand/or database.  Title to copyright in this software, database and\nany associated documentation shall at all times remain with\nPrinceton University and LICENSEE agrees to preserve same.",
+  "Copyright: 2009, 2010 NICT\n\nJapanese WordNet\n\nThis software and database is being provided to you, the LICENSEE, by\nthe National Institute of Information and Communications Technology\nunder the following license.  By obtaining, using and/or copying this\nsoftware and database, you agree that you have read, understood, and\nwill comply with these terms and conditions:\n\n  Permission to use, copy, modify and distribute this software and\n  database and its documentation for any purpose and without fee or\n  royalty is hereby granted, provided that you agree to comply with\n  the following copyright notice and statements, including the\n  disclaimer, and that the same appear on ALL copies of the software,\n  database and documentation, including modifications that you make\n  for internal use or for distribution.\n\nJapanese WordNet Copyright 2009 by the National Institute of\nInformation and Communications Technology (NICT).  All rights\nreserved.\n\nTHIS SOFTWARE AND DATABASE IS PROVIDED \"AS IS\" AND NICT MAKES NO\nREPRESENTATIONS OR WARRANTIES, EXPRESS OR IMPLIED.  BY WAY OF EXAMPLE,\nBUT NOT LIMITATION, NICT MAKES NO REPRESENTATIONS OR WARRANTIES OF\nMERCHANTABILITY OR FITNESS FOR ANY PARTICULAR PURPOSE OR THAT THE USE\nOF THE LICENSED SOFTWARE, DATABASE OR DOCUMENTATION WILL NOT INFRINGE\nANY THIRD PARTY PATENTS, COPYRIGHTS, TRADEMARKS OR OTHER RIGHTS.\n\nThe name of the National Institute of Information and Communications\nTechnology may not be used in advertising or publicity pertaining to\ndistribution of the software and/or database.  Title to copyright in\nthis software, database and any associated documentation shall at all\ntimes remain with National Institute of Information and Communications\nTechnology and LICENSEE agrees to preserve same."
+ ],
+ "extra": {
+  "bank": [
+   "川岸"
+  ],
+  "spring": [
+   "泉",
+   "ばね",
+   "跳び上がる"
+  ],
+  "bear": [
+   "耐える",
+   "実を結ぶ"
+  ],
+  "book": [
+   "予約する"
+  ],
+  "run": [
+   "経営する",
+   "作動する",
+   "流れる"
+  ],
+  "match": [
+   "一致する",
+   "マッチ棒"
+  ],
+  "bat": [
+   "野球のバット"
+  ],
+  "present": [
+   "贈り物",
+   "提示する",
+   "出席している"
+  ],
+  "mean": [
+   "平均",
+   "意地悪な",
+   "意図する"
+  ],
+  "light": [
+   "火をつける",
+   "淡い"
+  ],
+  "right": [
+   "右へ"
+  ],
+  "watch": [
+   "見張り"
+  ],
+  "play": [
+   "劇",
+   "競技をする"
+  ],
+  "fall": [
+   "秋",
+   "減少する"
+  ],
+  "fine": [
+   "元気な",
+   "晴れた",
+   "細かい"
+  ],
+  "kind": [
+   "種類"
+  ],
+  "train": [
+   "訓練する"
+  ],
+  "can": [
+   "缶"
+  ],
+  "letter": [
+   "文字"
+  ],
+  "fly": [
+   "ハエ"
+  ],
+  "date": [
+   "デート",
+   "年代を特定する"
+  ],
+  "state": [
+   "州",
+   "国家",
+   "述べる"
+  ],
+  "point": [
+   "点",
+   "指さす",
+   "得点"
+  ],
+  "issue": [
+   "発行する",
+   "雑誌の号"
+  ],
+  "subject": [
+   "主語",
+   "話題",
+   "被験者"
+  ],
+  "matter": [
+   "事柄",
+   "重要である"
+  ],
+  "object": [
+   "反対する",
+   "目的"
+  ],
+  "record": [
+   "記録する",
+   "レコード盤"
+  ],
+  "charge": [
+   "充電する",
+   "請求する",
+   "告発する",
+   "責任"
+  ],
+  "case": [
+   "箱",
+   "事件",
+   "症例"
+  ],
+  "sound": [
+   "〜に聞こえる",
+   "健全な"
+  ],
+  "fair": [
+   "見本市",
+   "かなりの"
+  ],
+  "current": [
+   "流れ",
+   "電流"
+  ],
+  "patient": [
+   "患者"
+  ],
+  "capital": [
+   "大文字",
+   "資本"
+  ],
+  "interest": [
+   "利子",
+   "利益"
+  ],
+  "plant": [
+   "工場",
+   "植える"
+  ],
+  "figure": [
+   "人物",
+   "図",
+   "計算する"
+  ],
+  "rest": [
+   "残り"
+  ],
+  "lie": [
+   "うそをつく",
+   "位置する"
+  ],
+  "face": [
+   "直面する"
+  ],
+  "mind": [
+   "気にする"
+  ],
+  "order": [
+   "注文する",
+   "順序",
+   "秩序"
+  ],
+  "serve": [
+   "料理を出す",
+   "役に立つ"
+  ],
+  "turn": [
+   "順番",
+   "曲がる",
+   "〜になる"
+  ],
+  "leave": [
+   "残す",
+   "休暇"
+  ],
+  "call": [
+   "電話する",
+   "訪問する"
+  ],
+  "check": [
+   "小切手",
+   "抑える"
+  ],
+  "draw": [
+   "引く",
+   "引き分け",
+   "引き出す"
+  ],
+  "hold": [
+   "開催する",
+   "収容する"
+  ],
+  "miss": [
+   "恋しく思う",
+   "乗り遅れる"
+  ],
+  "set": [
+   "一組",
+   "日が沈む",
+   "置く"
+  ],
+  "take": [
+   "時間がかかる",
+   "連れて行く",
+   "服用する"
+  ],
+  "break": [
+   "休憩",
+   "規則を破る"
+  ],
+  "pass": [
+   "合格する",
+   "手渡す"
+  ],
+  "change": [
+   "お釣り",
+   "着替える"
+  ],
+  "last": [
+   "続く"
+  ],
+  "well": [
+   "井戸",
+   "健康な"
+  ],
+  "race": [
+   "人種"
+  ],
+  "ring": [
+   "鳴る",
+   "輪"
+  ],
+  "field": [
+   "分野",
+   "競技場"
+  ],
+  "glass": [
+   "コップ"
+  ],
+  "board": [
+   "乗り込む",
+   "委員会"
+  ],
+  "key": [
+   "重要な",
+   "解決の鍵"
+  ],
+  "head": [
+   "向かう",
+   "責任者"
+  ],
+  "hand": [
+   "手渡す",
+   "時計の針"
+  ],
+  "room": [
+   "余地"
+  ],
+  "ship": [
+   "発送する"
+  ],
+  "lead": [
+   "鉛",
+   "先頭"
+  ],
+  "free": [
+   "無料の",
+   "自由な",
+   "解放する"
+  ],
+  "still": [
+   "静止した",
+   "それでも"
+  ],
+  "close": [
+   "近い",
+   "親しい"
+  ],
+  "open": [
+   "営業中の",
+   "公開の"
+  ],
+  "cover": [
+   "表紙",
+   "費用を賄う",
+   "報道する"
+  ],
+  "post": [
+   "郵便",
+   "役職",
+   "投稿する"
+  ],
+  "park": [
+   "駐車する"
+  ],
+  "rock": [
+   "揺れる",
+   "ロック音楽"
+  ],
+  "class": [
+   "授業",
+   "階級"
+  ],
+  "school": [
+   "魚の群れ",
+   "学派"
+  ],
+  "course": [
+   "講座",
+   "料理の一品"
+  ],
+  "count": [
+   "重要である",
+   "〜とみなす"
+  ],
+  "suit": [
+   "適する",
+   "訴訟"
+  ],
+  "address": [
+   "演説",
+   "対処する"
+  ],
+  "deal": [
+   "扱う",
+   "配る"
+  ],
+  "note": [
+   "音符",
+   "注意する"
+  ],
+  "minute": [
+   "微小な"
+  ],
+  "sign": [
+   "署名する",
+   "標識"
+  ],
+  "line": [
+   "行列",
+   "路線",
+   "せりふ"
+  ],
+  "power": [
+   "電力",
+   "権力"
+  ],
+  "raise": [
+   "育てる",
+   "募金する"
+  ],
+  "force": [
+   "強制する"
+  ],
+  "form": [
+   "用紙",
+   "形成する"
+  ],
+  "clear": [
+   "明らかな",
+   "片付ける"
+  ],
+  "ground": [
+   "根拠"
+  ],
+  "round": [
+   "一回戦"
+  ],
+  "major": [
+   "専攻する"
+  ],
+  "article": [
+   "品物",
+   "冠詞"
+  ],
+  "practice": [
+   "慣習",
+   "実行"
+  ],
+  "act": [
+   "演じる",
+   "法律"
+  ],
+  "work": [
+   "作品",
+   "機能する"
+  ],
+  "company": [
+   "仲間",
+   "同伴"
+  ],
+  "business": [
+   "用事"
+  ],
+  "bill": [
+   "請求書",
+   "法案"
+  ],
+  "report": [
+   "報告する"
+  ],
+  "value": [
+   "重んじる"
+  ],
+  "party": [
+   "政党",
+   "当事者"
+  ],
+  "fire": [
+   "解雇する",
+   "発砲する"
+  ],
+  "second": [
+   "二番目の"
+  ],
+  "table": [
+   "一覧表"
+  ],
+  "sentence": [
+   "判決"
+  ],
+  "court": [
+   "競技コート"
+  ],
+  "support": [
+   "支える"
+  ],
+  "view": [
+   "眺め",
+   "見なす"
+  ],
+  "scale": [
+   "はかり",
+   "うろこ",
+   "音階"
+  ],
+  "term": [
+   "学期",
+   "任期"
+  ],
+  "apply": [
+   "申し込む",
+   "塗る"
+  ],
+  "save": [
+   "節約する",
+   "保存する"
+  ],
+  "air": [
+   "放送する"
+  ],
+  "paper": [
+   "論文",
+   "新聞"
+  ],
+  "pick": [
+   "摘む"
+  ],
+  "return": [
+   "戻る",
+   "利益"
+  ],
+  "store": [
+   "蓄える"
+  ],
+  "show": [
+   "番組"
+  ],
+  "stand": [
+   "耐える",
+   "売店"
+  ],
+  "move": [
+   "感動させる",
+   "引っ越す"
+  ],
+  "drop": [
+   "しずく",
+   "下がる"
+  ],
+  "common": [
+   "よくある"
+  ],
+  "certain": [
+   "ある特定の"
+  ],
+  "poor": [
+   "下手な"
+  ],
+  "hard": [
+   "難しい",
+   "一生懸命に"
+  ],
+  "fast": [
+   "断食する",
+   "しっかりと"
+  ],
+  "safe": [
+   "金庫"
+  ],
+  "flat": [
+   "集合住宅の一室"
+  ],
+  "cold": [
+   "風邪"
+  ],
+  "bright": [
+   "頭のよい"
+  ],
+  "arm": [
+   "武装させる"
+  ],
+  "back": [
+   "支持する",
+   "後ろに"
+  ],
+  "way": [
+   "方法"
+  ],
+  "body": [
+   "団体",
+   "遺体"
+  ],
+  "account": [
+   "説明",
+   "占める"
+  ],
+  "base": [
+   "基地"
+  ],
+  "rate": [
+   "評価する"
+  ],
+  "character": [
+   "登場人物",
+   "文字"
+  ],
+  "cause": [
+   "引き起こす",
+   "大義"
+  ],
+  "goal": [
+   "目標"
+  ],
+  "rule": [
+   "支配する"
+  ],
+  "file": [
+   "やすり",
+   "提出する"
+  ],
+  "period": [
+   "授業時間",
+   "終止符"
+  ],
+  "cell": [
+   "独房",
+   "電池"
+  ],
+  "game": [
+   "試合",
+   "獲物"
+  ],
+  "ball": [
+   "舞踏会"
+  ],
+  "bound": [
+   "〜行きの",
+   "きっと〜する"
+  ],
+  "operation": [
+   "手術",
+   "操作"
+  ],
+  "range": [
+   "山脈",
+   "範囲に及ぶ"
+  ],
+  "reflect": [
+   "反映する",
+   "熟考する"
+  ],
+  "maintain": [
+   "主張する"
+  ],
+  "deliver": [
+   "演説する"
+  ],
+  "stress": [
+   "強調する",
+   "強勢"
+  ],
+  "correct": [
+   "訂正する"
+  ],
+  "decline": [
+   "減少する"
+  ],
+  "conduct": [
+   "指揮する",
+   "伝導する",
+   "行い"
+  ],
+  "produce": [
+   "農産物"
+  ],
+  "process": [
+   "処理する"
+  ],
+  "project": [
+   "投影する",
+   "予測する"
+  ],
+  "develop": [
+   "現像する"
+  ]
+ },
+ "avoid": {
+  "abandon": [
+   "振る",
+   "放す"
+  ],
+  "ability": [
+   "力",
+   "能力"
+  ],
+  "about": [
+   "おおよそ",
+   "およそ",
+   "ほとんど"
+  ],
+  "above": [
+   "上に",
+   "前に"
+  ],
+  "absolutely": [
+   "まったく",
+   "全く"
+  ],
+  "absorb": [
+   "取り入れる"
+  ],
+  "abstract": [
+   "要約"
+  ],
+  "accent": [
+   "強勢",
+   "強調"
+  ],
+  "accept": [
+   "使う",
+   "入れる",
+   "取る",
+   "受ける",
+   "受け取る",
+   "認める"
+  ],
+  "access": [
+   "入場許可"
+  ],
+  "accident": [
+   "間違い"
+  ],
+  "accommodation": [
+   "調整",
+   "適応"
+  ],
+  "accompany": [
+   "伴う"
+  ],
+  "accomplish": [
+   "成し遂げる",
+   "果たす",
+   "終える"
+  ],
+  "accord": [
+   "一致",
+   "与える",
+   "適する"
+  ],
+  "account": [
+   "伝説",
+   "歴史",
+   "物語",
+   "記事",
+   "記述",
+   "話",
+   "説明"
+  ],
+  "accumulate": [
+   "集める"
+  ],
+  "accurate": [
+   "正しい"
+  ],
+  "achievement": [
+   "成功",
+   "遂行"
+  ],
+  "acknowledge": [
+   "認める"
+  ],
+  "acquire": [
+   "得る"
+  ],
+  "act": [
+   "する",
+   "動く",
+   "活動",
+   "行い",
+   "行動"
+  ],
+  "action": [
+   "作用",
+   "働き",
+   "活動",
+   "行い",
+   "行動",
+   "訴える",
+   "訴訟"
+  ],
+  "activity": [
+   "作用",
+   "働き"
+  ],
+  "actually": [
+   "事実",
+   "事実上",
+   "本当に",
+   "現実"
+  ],
+  "acute": [
+   "激しい",
+   "鋭い"
+  ],
+  "ad": [
+   "広告"
+  ],
+  "add": [
+   "与える"
+  ],
+  "addition": [
+   "付録",
+   "補足"
+  ],
+  "address": [
+   "扱う",
+   "演説",
+   "話"
+  ],
+  "adequate": [
+   "適した"
+  ],
+  "adjustment": [
+   "調整",
+   "適応"
+  ],
+  "administration": [
+   "管理"
+  ],
+  "admire": [
+   "望む"
+  ],
+  "admission": [
+   "許可"
+  ],
+  "admit": [
+   "入れる"
+  ],
+  "adolescent": [
+   "少年"
+  ],
+  "adopt": [
+   "従う"
+  ],
+  "adult": [
+   "成熟した"
+  ],
+  "advance": [
+   "前進",
+   "発達",
+   "進歩"
+  ],
+  "advantage": [
+   "利益"
+  ],
+  "advertisement": [
+   "広告"
+  ],
+  "adviser": [
+   "相談役"
+  ],
+  "advocate": [
+   "弁護士"
+  ],
+  "affair": [
+   "でき事",
+   "事柄"
+  ],
+  "affect": [
+   "触る"
+  ],
+  "afford": [
+   "与える"
+  ],
+  "after": [
+   "後で"
+  ],
+  "afterward": [
+   "後で"
+  ],
+  "age": [
+   "年",
+   "時代"
+  ],
+  "agency": [
+   "機関"
+  ],
+  "agent": [
+   "代理店"
+  ],
+  "aggregate": [
+   "合計"
+  ],
+  "ago": [
+   "以前に"
+  ],
+  "agreement": [
+   "一致",
+   "契約",
+   "約束",
+   "賛成"
+  ],
+  "ahead": [
+   "前に"
+  ],
+  "aid": [
+   "手伝い",
+   "手伝う"
+  ],
+  "aim": [
+   "意図",
+   "目標",
+   "目的"
+  ],
+  "air": [
+   "大気"
+  ],
+  "aircraft": [
+   "飛行機"
+  ],
+  "airplane": [
+   "航空機",
+   "飛行機"
+  ],
+  "all": [
+   "およそ",
+   "まったく",
+   "全く"
+  ],
+  "alliance": [
+   "連盟"
+  ],
+  "allocate": [
+   "割り当てる"
+  ],
+  "allocation": [
+   "分け前",
+   "配分"
+  ],
+  "allow": [
+   "与える",
+   "許す",
+   "認める"
+  ],
+  "almost": [
+   "ほとんど"
+  ],
+  "alone": [
+   "単に"
+  ],
+  "along": [
+   "前へ"
+  ],
+  "also": [
+   "そのうえ",
+   "加えて",
+   "外に"
+  ],
+  "alter": [
+   "切り替える",
+   "変える"
+  ],
+  "alternative": [
+   "選択"
+  ],
+  "altitude": [
+   "高さ"
+  ],
+  "altogether": [
+   "およそ",
+   "全く"
+  ],
+  "always": [
+   "いつでも",
+   "必ず",
+   "永久に",
+   "絶えず"
+  ],
+  "amount": [
+   "なる",
+   "寸法",
+   "量"
+  ],
+  "analogy": [
+   "類似"
+  ],
+  "analysis": [
+   "解剖"
+  ],
+  "angle": [
+   "曲げる"
+  ],
+  "angry": [
+   "激しい"
+  ],
+  "animal": [
+   "生物"
+  ],
+  "announcement": [
+   "広告"
+  ],
+  "answer": [
+   "返事"
+  ],
+  "anti": [
+   "反対の"
+  ],
+  "anxiety": [
+   "心配",
+   "恐れ"
+  ],
+  "anywhere": [
+   "どこかに"
+  ],
+  "apart": [
+   "離れて"
+  ],
+  "appeal": [
+   "魅力"
+  ],
+  "appearance": [
+   "体裁",
+   "出現",
+   "表面",
+   "顔"
+  ],
+  "apply": [
+   "つける",
+   "使う"
+  ],
+  "appointment": [
+   "約束",
+   "設備"
+  ],
+  "approach": [
+   "取りかかる",
+   "接近"
+  ],
+  "appropriate": [
+   "残す",
+   "適した"
+  ],
+  "approval": [
+   "許可"
+  ],
+  "approve": [
+   "許す"
+  ],
+  "approximate": [
+   "近づく"
+  ],
+  "approximately": [
+   "おおよそ",
+   "およそ",
+   "ほとんど"
+  ],
+  "approximation": [
+   "予算"
+  ],
+  "architect": [
+   "設計者"
+  ],
+  "area": [
+   "地区",
+   "地域",
+   "地帯",
+   "範囲",
+   "領域"
+  ],
+  "argue": [
+   "示す"
+  ],
+  "argument": [
+   "対立",
+   "討論",
+   "論争",
+   "議論"
+  ],
+  "arise": [
+   "立ち上がる",
+   "起こる"
+  ],
+  "arm": [
+   "手",
+   "武器"
+  ],
+  "around": [
+   "およそ"
+  ],
+  "arrangement": [
+   "分類"
+  ],
+  "array": [
+   "列"
+  ],
+  "arrest": [
+   "捕える",
+   "止める"
+  ],
+  "arrive": [
+   "来る"
+  ],
+  "article": [
+   "物",
+   "論文"
+  ],
+  "artist": [
+   "作家"
+  ],
+  "as": [
+   "同等"
+  ],
+  "aside": [
+   "離れて"
+  ],
+  "ask": [
+   "頼む",
+   "願う"
+  ],
+  "aspect": [
+   "面"
+  ],
+  "assembly": [
+   "会議",
+   "組立て"
+  ],
+  "assess": [
+   "測る"
+  ],
+  "assessment": [
+   "判断",
+   "評価"
+  ],
+  "assign": [
+   "与える",
+   "振る",
+   "課する"
+  ],
+  "assignment": [
+   "割り当て"
+  ],
+  "assist": [
+   "手伝い",
+   "手伝う",
+   "援助"
+  ],
+  "assistance": [
+   "援助"
+  ],
+  "assistant": [
+   "手伝い"
+  ],
+  "associate": [
+   "仲間",
+   "同僚"
+  ],
+  "association": [
+   "団体",
+   "接触",
+   "関連"
+  ],
+  "assume": [
+   "つける",
+   "取る"
+  ],
+  "assumption": [
+   "前提"
+  ],
+  "atmosphere": [
+   "空気"
+  ],
+  "attempt": [
+   "努力",
+   "取りかかる"
+  ],
+  "attend": [
+   "行く"
+  ],
+  "attention": [
+   "興味",
+   "集中"
+  ],
+  "attitude": [
+   "態度"
+  ],
+  "attraction": [
+   "魅力"
+  ],
+  "attribute": [
+   "特徴",
+   "特性",
+   "特質"
+  ],
+  "audio": [
+   "音"
+  ],
+  "author": [
+   "作家"
+  ],
+  "authority": [
+   "委任",
+   "権力"
+  ],
+  "autonomy": [
+   "自由"
+  ],
+  "autumn": [
+   "秋"
+  ],
+  "average": [
+   "平均",
+   "標準"
+  ],
+  "award": [
+   "与える",
+   "賞"
+  ],
+  "awareness": [
+   "意識",
+   "認識"
+  ],
+  "away": [
+   "離れて"
+  ],
+  "awful": [
+   "ものすごい",
+   "恐ろしい"
+  ],
+  "baby": [
+   "乳児",
+   "子"
+  ],
+  "back": [
+   "前に",
+   "後ろに",
+   "背後",
+   "陰"
+  ],
+  "background": [
+   "範囲",
+   "背後",
+   "身元"
+  ],
+  "backward": [
+   "前に",
+   "後ろに"
+  ],
+  "bad": [
+   "危険",
+   "大いに"
+  ],
+  "badly": [
+   "大いに"
+  ],
+  "balance": [
+   "お釣り",
+   "安定",
+   "平均",
+   "残り",
+   "釣り合い"
+  ],
+  "ball": [
+   "弾丸",
+   "球"
+  ],
+  "ban": [
+   "禁止"
+  ],
+  "band": [
+   "仲間",
+   "群れ",
+   "集団"
+  ],
+  "bang": [
+   "打つ"
+  ],
+  "bank": [
+   "岸"
+  ],
+  "bar": [
+   "棒"
+  ],
+  "barely": [
+   "今"
+  ],
+  "bargain": [
+   "取引"
+  ],
+  "base": [
+   "基礎",
+   "本",
+   "根",
+   "根拠"
+  ],
+  "basically": [
+   "基本的に"
+  ],
+  "basket": [
+   "ゴール"
+  ],
+  "bath": [
+   "浴室"
+  ],
+  "bathroom": [
+   "バス"
+  ],
+  "battle": [
+   "戦う",
+   "衝突"
+  ],
+  "beam": [
+   "光線"
+  ],
+  "bear": [
+   "耐える",
+   "運ぶ"
+  ],
+  "beat": [
+   "かき混ぜる",
+   "たたく",
+   "打つ",
+   "混ぜる"
+  ],
+  "beautiful": [
+   "美しい",
+   "良い"
+  ],
+  "become": [
+   "変わる"
+  ],
+  "beef": [
+   "牛"
+  ],
+  "before": [
+   "かつて",
+   "以前に",
+   "前に"
+  ],
+  "begin": [
+   "取りかかる",
+   "始める"
+  ],
+  "behavior": [
+   "態度",
+   "行い",
+   "行動"
+  ],
+  "behind": [
+   "後ろに"
+  ],
+  "belief": [
+   "意見"
+  ],
+  "believe": [
+   "考える"
+  ],
+  "below": [
+   "下に"
+  ],
+  "belt": [
+   "帯"
+  ],
+  "bend": [
+   "曲がる"
+  ],
+  "beneath": [
+   "下に"
+  ],
+  "benefit": [
+   "得る"
+  ],
+  "besides": [
+   "そのうえ",
+   "加えて",
+   "外に"
+  ],
+  "bias": [
+   "偏見",
+   "傾向"
+  ],
+  "bicycle": [
+   "自転車"
+  ],
+  "bid": [
+   "出す",
+   "命令",
+   "申し出る"
+  ],
+  "big": [
+   "大きい",
+   "寛大",
+   "広い",
+   "成熟した",
+   "非常に",
+   "首尾よく"
+  ],
+  "bike": [
+   "自転車"
+  ],
+  "bill": [
+   "ポスター",
+   "番組"
+  ],
+  "biology": [
+   "生物"
+  ],
+  "bit": [
+   "破片"
+  ],
+  "bite": [
+   "刺す"
+  ],
+  "block": [
+   "塊",
+   "障害"
+  ],
+  "blow": [
+   "かむ",
+   "飛ぶ"
+  ],
+  "board": [
+   "厚板",
+   "委員会",
+   "食事"
+  ],
+  "bond": [
+   "結合",
+   "縁"
+  ],
+  "book": [
+   "シナリオ",
+   "教科書",
+   "記録"
+  ],
+  "boost": [
+   "上げる"
+  ],
+  "border": [
+   "へり",
+   "包む",
+   "囲む",
+   "境界",
+   "境界線",
+   "縁"
+  ],
+  "bore": [
+   "退屈させる"
+  ],
+  "boss": [
+   "雇い主"
+  ],
+  "bound": [
+   "へり",
+   "境界",
+   "境界線",
+   "縁",
+   "跳ぶ",
+   "限界"
+  ],
+  "boundary": [
+   "へり",
+   "境界",
+   "縁",
+   "限界"
+  ],
+  "bowl": [
+   "競技場"
+  ],
+  "box": [
+   "箱"
+  ],
+  "boy": [
+   "子"
+  ],
+  "branch": [
+   "部門"
+  ],
+  "brand": [
+   "型",
+   "斑点",
+   "目印",
+   "種類"
+  ],
+  "brave": [
+   "耐える"
+  ],
+  "break": [
+   "休息",
+   "休暇",
+   "切る",
+   "割る",
+   "止める",
+   "犯す"
+  ],
+  "breakdown": [
+   "混乱"
+  ],
+  "breast": [
+   "胸"
+  ],
+  "breed": [
+   "育てる"
+  ],
+  "brief": [
+   "短い"
+  ],
+  "brilliant": [
+   "すばらしい",
+   "明るい",
+   "良い"
+  ],
+  "broad": [
+   "広い"
+  ],
+  "broadcast": [
+   "番組"
+  ],
+  "broadly": [
+   "たいてい",
+   "広く"
+  ],
+  "brother": [
+   "仲間"
+  ],
+  "build": [
+   "作る",
+   "組み立てる"
+  ],
+  "building": [
+   "建造物"
+  ],
+  "bulk": [
+   "大多数"
+  ],
+  "bunch": [
+   "塊",
+   "群れ",
+   "集団"
+  ],
+  "bundle": [
+   "包み"
+  ],
+  "burden": [
+   "心配",
+   "荷"
+  ],
+  "business": [
+   "事業",
+   "仕事",
+   "会社",
+   "職業"
+  ],
+  "but": [
+   "単に"
+  ],
+  "buy": [
+   "買う"
+  ],
+  "cabbage": [
+   "盗む"
+  ],
+  "calculation": [
+   "計算"
+  ],
+  "call": [
+   "叫ぶ"
+  ],
+  "campaign": [
+   "運動"
+  ],
+  "cap": [
+   "帽子"
+  ],
+  "capability": [
+   "才能",
+   "能力"
+  ],
+  "capable": [
+   "できる"
+  ],
+  "capacity": [
+   "才能",
+   "能力"
+  ],
+  "capital": [
+   "資金"
+  ],
+  "capture": [
+   "抑える"
+  ],
+  "care": [
+   "好む",
+   "心配",
+   "恐れ",
+   "援助",
+   "注意"
+  ],
+  "carry": [
+   "伝える"
+  ],
+  "case": [
+   "例",
+   "箱",
+   "裁判",
+   "訴訟",
+   "革"
+  ],
+  "cash": [
+   "金"
+  ],
+  "cast": [
+   "投げる",
+   "捨てる"
+  ],
+  "catalog": [
+   "一覧表"
+  ],
+  "catch": [
+   "取る",
+   "抑える"
+  ],
+  "category": [
+   "分類",
+   "目",
+   "種",
+   "種類",
+   "部門",
+   "階級"
+  ],
+  "cause": [
+   "呼ぶ",
+   "引き起こす",
+   "訴訟"
+  ],
+  "celebration": [
+   "祭り"
+  ],
+  "cell": [
+   "部屋"
+  ],
+  "center": [
+   "中心"
+  ],
+  "ceremony": [
+   "祭り"
+  ],
+  "certain": [
+   "確信して"
+  ],
+  "certainly": [
+   "必ず",
+   "確かに"
+  ],
+  "chair": [
+   "教授",
+   "議長"
+  ],
+  "chamber": [
+   "寝室",
+   "部屋"
+  ],
+  "champion": [
+   "防ぐ"
+  ],
+  "chance": [
+   "冒険",
+   "危険",
+   "可能性",
+   "時",
+   "機会"
+  ],
+  "change": [
+   "切り替える",
+   "動く",
+   "取り替える",
+   "変える",
+   "変わる",
+   "変化",
+   "変形"
+  ],
+  "channel": [
+   "伝える"
+  ],
+  "character": [
+   "性",
+   "文字",
+   "本質",
+   "根",
+   "特徴",
+   "特性",
+   "特質",
+   "評判"
+  ],
+  "characteristic": [
+   "特徴",
+   "特性",
+   "特質"
+  ],
+  "characterization": [
+   "描写"
+  ],
+  "charge": [
+   "入れる",
+   "命令"
+  ],
+  "charm": [
+   "引きつける",
+   "魔法"
+  ],
+  "chart": [
+   "図"
+  ],
+  "chase": [
+   "追う"
+  ],
+  "check": [
+   "止める",
+   "調べる"
+  ],
+  "chest": [
+   "胸"
+  ],
+  "chicken": [
+   "鳥"
+  ],
+  "chief": [
+   "頭"
+  ],
+  "child": [
+   "子",
+   "子ども"
+  ],
+  "chip": [
+   "小片",
+   "破片"
+  ],
+  "choose": [
+   "選ぶ"
+  ],
+  "chunk": [
+   "塊"
+  ],
+  "cinema": [
+   "写真",
+   "映画",
+   "活動"
+  ],
+  "circle": [
+   "仲間",
+   "囲む",
+   "輪"
+  ],
+  "circulate": [
+   "広がる"
+  ],
+  "circumstance": [
+   "前後関係",
+   "環境",
+   "背景"
+  ],
+  "citizen": [
+   "国民"
+  ],
+  "civil": [
+   "礼儀正しい"
+  ],
+  "civilization": [
+   "文化"
+  ],
+  "claim": [
+   "権利"
+  ],
+  "class": [
+   "分ける",
+   "分類",
+   "目",
+   "種",
+   "種類",
+   "範疇",
+   "部門",
+   "階級"
+  ],
+  "classification": [
+   "区分",
+   "区別"
+  ],
+  "classify": [
+   "分ける"
+  ],
+  "clause": [
+   "節"
+  ],
+  "clean": [
+   "完全に",
+   "洗う"
+  ],
+  "clear": [
+   "明確に",
+   "透明"
+  ],
+  "clearly": [
+   "明らかに"
+  ],
+  "clever": [
+   "賢い"
+  ],
+  "client": [
+   "買い手"
+  ],
+  "clip": [
+   "切る"
+  ],
+  "close": [
+   "終える",
+   "終わり",
+   "閉める"
+  ],
+  "closure": [
+   "接近",
+   "障害"
+  ],
+  "clothes": [
+   "衣類"
+  ],
+  "clothing": [
+   "衣服"
+  ],
+  "cloud": [
+   "汚す"
+  ],
+  "club": [
+   "チーム",
+   "団体"
+  ],
+  "clue": [
+   "暗示",
+   "鍵"
+  ],
+  "cluster": [
+   "塊",
+   "群れ",
+   "集団"
+  ],
+  "coach": [
+   "バス",
+   "家庭教師"
+  ],
+  "code": [
+   "規則"
+  ],
+  "coherent": [
+   "道理にかなった"
+  ],
+  "collect": [
+   "取る",
+   "集める"
+  ],
+  "collection": [
+   "集団"
+  ],
+  "college": [
+   "大学"
+  ],
+  "column": [
+   "円柱",
+   "塔",
+   "柱"
+  ],
+  "combination": [
+   "結合"
+  ],
+  "come": [
+   "なる",
+   "着く",
+   "種",
+   "起こる"
+  ],
+  "command": [
+   "命令"
+  ],
+  "comment": [
+   "意見",
+   "批評",
+   "注解",
+   "解釈",
+   "評論"
+  ],
+  "commentary": [
+   "批評",
+   "解釈",
+   "評論",
+   "論評"
+  ],
+  "commission": [
+   "命令",
+   "委員会"
+  ],
+  "commit": [
+   "する"
+  ],
+  "committee": [
+   "委員会"
+  ],
+  "commodity": [
+   "品物",
+   "商品"
+  ],
+  "common": [
+   "公園",
+   "運動場"
+  ],
+  "commonly": [
+   "いつも",
+   "たいてい"
+  ],
+  "communication": [
+   "交通"
+  ],
+  "communist": [
+   "赤"
+  ],
+  "compact": [
+   "契約"
+  ],
+  "company": [
+   "交際",
+   "相手"
+  ],
+  "comparative": [
+   "比較的"
+  ],
+  "compare": [
+   "同等",
+   "比較"
+  ],
+  "comparison": [
+   "同等"
+  ],
+  "compensate": [
+   "支払う"
+  ],
+  "compensation": [
+   "報酬"
+  ],
+  "compete": [
+   "戦う"
+  ],
+  "competence": [
+   "才能",
+   "能力",
+   "腕"
+  ],
+  "competition": [
+   "争い",
+   "試合"
+  ],
+  "competitor": [
+   "敵",
+   "相手",
+   "競争相手"
+  ],
+  "complaint": [
+   "病気"
+  ],
+  "complement": [
+   "補足"
+  ],
+  "complete": [
+   "終える"
+  ],
+  "completely": [
+   "およそ",
+   "まったく",
+   "全く"
+  ],
+  "comply": [
+   "従う"
+  ],
+  "component": [
+   "一部分",
+   "要因",
+   "部分"
+  ],
+  "compose": [
+   "作る",
+   "書く"
+  ],
+  "composition": [
+   "構成",
+   "混合物",
+   "組立て"
+  ],
+  "compound": [
+   "混合物"
+  ],
+  "compulsory": [
+   "必要"
+  ],
+  "computation": [
+   "計算"
+  ],
+  "concept": [
+   "概念"
+  ],
+  "conception": [
+   "概念"
+  ],
+  "concern": [
+   "会社",
+   "心配",
+   "興味"
+  ],
+  "conclude": [
+   "終える"
+  ],
+  "conclusion": [
+   "判断",
+   "決定",
+   "決心",
+   "終わり"
+  ],
+  "condition": [
+   "状態",
+   "状況"
+  ],
+  "conduct": [
+   "導く",
+   "態度",
+   "行い",
+   "行動"
+  ],
+  "conference": [
+   "会議",
+   "協議",
+   "連盟"
+  ],
+  "confidence": [
+   "信用",
+   "信頼"
+  ],
+  "configuration": [
+   "構成"
+  ],
+  "confine": [
+   "抑える"
+  ],
+  "conflict": [
+   "争い",
+   "戦闘",
+   "摩擦",
+   "衝突",
+   "論争"
+  ],
+  "confuse": [
+   "混乱させる"
+  ],
+  "confusion": [
+   "混乱",
+   "無秩序"
+  ],
+  "connection": [
+   "つながり",
+   "関係",
+   "関連"
+  ],
+  "consciousness": [
+   "認識"
+  ],
+  "consensus": [
+   "一致"
+  ],
+  "consequence": [
+   "作用",
+   "影響",
+   "結果"
+  ],
+  "conservation": [
+   "保護",
+   "持続",
+   "維持"
+  ],
+  "consider": [
+   "考える"
+  ],
+  "consistent": [
+   "一貫した"
+  ],
+  "constantly": [
+   "いつでも",
+   "いつも",
+   "必ず"
+  ],
+  "constitution": [
+   "組立て",
+   "設立"
+  ],
+  "constrain": [
+   "抑える"
+  ],
+  "construct": [
+   "作る",
+   "建てる",
+   "概念"
+  ],
+  "construction": [
+   "建物",
+   "構成"
+  ],
+  "consultant": [
+   "助言者"
+  ],
+  "consultation": [
+   "協議",
+   "面接"
+  ],
+  "consumption": [
+   "消費"
+  ],
+  "contain": [
+   "取り入れる",
+   "含む",
+   "抑える",
+   "組み込む"
+  ],
+  "contest": [
+   "競争",
+   "試合"
+  ],
+  "context": [
+   "状況",
+   "環境",
+   "背景"
+  ],
+  "continue": [
+   "持ち続ける",
+   "続く"
+  ],
+  "contour": [
+   "輪郭"
+  ],
+  "contract": [
+   "契約"
+  ],
+  "contradictory": [
+   "矛盾"
+  ],
+  "contrary": [
+   "反対"
+  ],
+  "contribute": [
+   "与える",
+   "加える"
+  ],
+  "contribution": [
+   "役割"
+  ],
+  "control": [
+   "抑える",
+   "操作",
+   "支配",
+   "管理"
+  ],
+  "controversy": [
+   "対立",
+   "議論"
+  ],
+  "convention": [
+   "しきたり",
+   "会議",
+   "集会"
+  ],
+  "conversation": [
+   "対話",
+   "話"
+  ],
+  "convert": [
+   "切り替える",
+   "変える"
+  ],
+  "cool": [
+   "冷たい"
+  ],
+  "coordinate": [
+   "同等"
+  ],
+  "coordination": [
+   "統制",
+   "総合"
+  ],
+  "copy": [
+   "写し",
+   "書き写す"
+  ],
+  "cord": [
+   "ひも"
+  ],
+  "core": [
+   "軸"
+  ],
+  "corn": [
+   "小麦",
+   "豆"
+  ],
+  "corporation": [
+   "会社"
+  ],
+  "correct": [
+   "よい",
+   "公正",
+   "正しい",
+   "良い"
+  ],
+  "correction": [
+   "修正",
+   "改善"
+  ],
+  "correctly": [
+   "ちょうど"
+  ],
+  "correspondence": [
+   "一致"
+  ],
+  "corruption": [
+   "悪徳"
+  ],
+  "cost": [
+   "価格",
+   "費用"
+  ],
+  "counsel": [
+   "弁護士"
+  ],
+  "count": [
+   "数える",
+   "計算",
+   "読む"
+  ],
+  "counter": [
+   "反対"
+  ],
+  "country": [
+   "国家",
+   "国民",
+   "地域"
+  ],
+  "county": [
+   "州"
+  ],
+  "course": [
+   "教科課程",
+   "方向",
+   "方針",
+   "水路",
+   "流れ",
+   "流れる",
+   "路線",
+   "通った跡",
+   "道",
+   "道筋"
+  ],
+  "court": [
+   "コート",
+   "裁判官"
+  ],
+  "cover": [
+   "扱う",
+   "掛ける",
+   "育てる",
+   "隠す"
+  ],
+  "crack": [
+   "割れ目"
+  ],
+  "craft": [
+   "技巧",
+   "技能",
+   "職業"
+  ],
+  "create": [
+   "作る"
+  ],
+  "creation": [
+   "創作",
+   "発明",
+   "設立"
+  ],
+  "creature": [
+   "動物"
+  ],
+  "credit": [
+   "名誉"
+  ],
+  "crew": [
+   "仲間"
+  ],
+  "crime": [
+   "罪"
+  ],
+  "criticism": [
+   "評論",
+   "論評"
+  ],
+  "critique": [
+   "批評",
+   "論評"
+  ],
+  "crop": [
+   "切る",
+   "収穫"
+  ],
+  "crowd": [
+   "かたまり",
+   "塊",
+   "群れ",
+   "集団"
+  ],
+  "cry": [
+   "叫ぶ",
+   "呼ぶ"
+  ],
+  "culture": [
+   "文明"
+  ],
+  "cup": [
+   "コップ"
+  ],
+  "cure": [
+   "治療"
+  ],
+  "curious": [
+   "おかしい"
+  ],
+  "currently": [
+   "現在"
+  ],
+  "curve": [
+   "曲げる"
+  ],
+  "custom": [
+   "しきたり",
+   "性",
+   "慣習",
+   "習慣",
+   "風"
+  ],
+  "customer": [
+   "依頼人",
+   "買い手"
+  ],
+  "cut": [
+   "分け前",
+   "割る",
+   "減らす",
+   "薄める"
+  ],
+  "cycle": [
+   "自転車"
+  ],
+  "cylinder": [
+   "円柱"
+  ],
+  "damage": [
+   "傷つける",
+   "害"
+  ],
+  "dance": [
+   "舞踏会"
+  ],
+  "danger": [
+   "冒険",
+   "危険性",
+   "恐れ"
+  ],
+  "dangerous": [
+   "危険"
+  ],
+  "dare": [
+   "挑戦"
+  ],
+  "dark": [
+   "暗さ",
+   "黒い"
+  ],
+  "date": [
+   "日",
+   "約束"
+  ],
+  "day": [
+   "時代"
+  ],
+  "dead": [
+   "全く",
+   "完全な",
+   "突然"
+  ],
+  "deal": [
+   "分ける",
+   "売る",
+   "扱う"
+  ],
+  "death": [
+   "終わり"
+  ],
+  "debate": [
+   "論争",
+   "議論"
+  ],
+  "deceive": [
+   "だます"
+  ],
+  "decision": [
+   "判断",
+   "決心",
+   "結論"
+  ],
+  "decline": [
+   "振る",
+   "断る",
+   "衰える",
+   "蹴る"
+  ],
+  "decrease": [
+   "下がる",
+   "減らす"
+  ],
+  "deep": [
+   "深く"
+  ],
+  "deeply": [
+   "強く"
+  ],
+  "defeat": [
+   "勝つ",
+   "打ち勝つ"
+  ],
+  "defect": [
+   "傷",
+   "捨てる",
+   "欠点",
+   "穴",
+   "誤り",
+   "障害"
+  ],
+  "defend": [
+   "守る",
+   "支える",
+   "防ぐ"
+  ],
+  "deficit": [
+   "不足"
+  ],
+  "define": [
+   "決める"
+  ],
+  "definitely": [
+   "必ず",
+   "正しく",
+   "確かに"
+  ],
+  "degree": [
+   "段階",
+   "程度"
+  ],
+  "delay": [
+   "延ばす"
+  ],
+  "delight": [
+   "喜ばせる",
+   "喜び",
+   "楽しむ"
+  ],
+  "deliver": [
+   "加える",
+   "救う"
+  ],
+  "demand": [
+   "必要"
+  ],
+  "democracy": [
+   "共和国"
+  ],
+  "demonstrate": [
+   "示す"
+  ],
+  "denote": [
+   "意味する",
+   "示す",
+   "表す"
+  ],
+  "dense": [
+   "厚い",
+   "深い"
+  ],
+  "department": [
+   "部門"
+  ],
+  "depict": [
+   "描く"
+  ],
+  "deposit": [
+   "刺す",
+   "沈殿物"
+  ],
+  "descendant": [
+   "子孫"
+  ],
+  "descendent": [
+   "子孫"
+  ],
+  "describe": [
+   "描く",
+   "示す",
+   "述べる"
+  ],
+  "description": [
+   "描写",
+   "種類"
+  ],
+  "desert": [
+   "振る",
+   "捨てる"
+  ],
+  "design": [
+   "企てる",
+   "図",
+   "模様",
+   "目的",
+   "考える",
+   "計画",
+   "設計"
+  ],
+  "designer": [
+   "建築家"
+  ],
+  "desire": [
+   "望む",
+   "願う"
+  ],
+  "destination": [
+   "ゴール"
+  ],
+  "destroy": [
+   "壊す"
+  ],
+  "detail": [
+   "点",
+   "焦点",
+   "項目"
+  ],
+  "detect": [
+   "見つける"
+  ],
+  "detection": [
+   "発見"
+  ],
+  "determination": [
+   "判断",
+   "決定",
+   "結論"
+  ],
+  "determine": [
+   "見つける"
+  ],
+  "development": [
+   "成長",
+   "進化",
+   "進歩"
+  ],
+  "device": [
+   "器具",
+   "道具"
+  ],
+  "diagram": [
+   "図",
+   "描き表す"
+  ],
+  "dialog": [
+   "会話"
+  ],
+  "diary": [
+   "日誌"
+  ],
+  "dictate": [
+   "命令"
+  ],
+  "die": [
+   "消える"
+  ],
+  "difference": [
+   "距離"
+  ],
+  "differentiation": [
+   "区別",
+   "差別"
+  ],
+  "difficult": [
+   "難しい"
+  ],
+  "difficulty": [
+   "故障",
+   "災害",
+   "障害"
+  ],
+  "dilute": [
+   "割る"
+  ],
+  "dimension": [
+   "大きさ"
+  ],
+  "dinner": [
+   "昼食",
+   "食事"
+  ],
+  "direction": [
+   "命令",
+   "方針",
+   "管理",
+   "道筋"
+  ],
+  "directive": [
+   "命令"
+  ],
+  "director": [
+   "支配人"
+  ],
+  "dirty": [
+   "汚す"
+  ],
+  "disaster": [
+   "破滅"
+  ],
+  "discharge": [
+   "成し遂げる",
+   "果たす"
+  ],
+  "discipline": [
+   "分野",
+   "教科"
+  ],
+  "disconnect": [
+   "切る"
+  ],
+  "discourse": [
+   "話し合う",
+   "講義"
+  ],
+  "discover": [
+   "見つける"
+  ],
+  "discovery": [
+   "発見"
+  ],
+  "discrimination": [
+   "区別",
+   "識別"
+  ],
+  "discussion": [
+   "態度",
+   "討論",
+   "議論"
+  ],
+  "disease": [
+   "病気"
+  ],
+  "dish": [
+   "出す",
+   "皿"
+  ],
+  "disk": [
+   "レコード盤",
+   "皿"
+  ],
+  "disorder": [
+   "混乱",
+   "障害"
+  ],
+  "display": [
+   "示す",
+   "表す",
+   "見せる"
+  ],
+  "dispute": [
+   "対立",
+   "論争"
+  ],
+  "dissertation": [
+   "論文"
+  ],
+  "distance": [
+   "長さ",
+   "間隔"
+  ],
+  "distant": [
+   "遠い"
+  ],
+  "distinct": [
+   "異なった"
+  ],
+  "distinction": [
+   "差別",
+   "特徴"
+  ],
+  "distinguish": [
+   "見分ける"
+  ],
+  "distribute": [
+   "配る"
+  ],
+  "district": [
+   "地域"
+  ],
+  "disturbance": [
+   "障害"
+  ],
+  "diversity": [
+   "多様性"
+  ],
+  "divide": [
+   "分ける",
+   "切る",
+   "放す"
+  ],
+  "division": [
+   "分割",
+   "部分",
+   "部門"
+  ],
+  "do": [
+   "作る",
+   "成し遂げる"
+  ],
+  "doctor": [
+   "医者",
+   "開業医"
+  ],
+  "document": [
+   "記録",
+   "資料"
+  ],
+  "domain": [
+   "分野",
+   "範囲",
+   "領土"
+  ],
+  "domestic": [
+   "召使"
+  ],
+  "door": [
+   "入口",
+   "門"
+  ],
+  "doubt": [
+   "不安定",
+   "疑う"
+  ],
+  "down": [
+   "下に",
+   "羽毛"
+  ],
+  "downstairs": [
+   "下に"
+  ],
+  "draft": [
+   "切手",
+   "原稿"
+  ],
+  "drag": [
+   "引く",
+   "引っ張る"
+  ],
+  "drama": [
+   "劇"
+  ],
+  "draw": [
+   "引きつける",
+   "引き出す",
+   "引き抜く",
+   "引く",
+   "引っ張る",
+   "書く",
+   "示す",
+   "述べる"
+  ],
+  "dream": [
+   "理想"
+  ],
+  "dress": [
+   "衣服"
+  ],
+  "drift": [
+   "傾向",
+   "流れ"
+  ],
+  "drink": [
+   "取る"
+  ],
+  "drive": [
+   "運動"
+  ],
+  "drop": [
+   "粒"
+  ],
+  "duck": [
+   "避ける"
+  ],
+  "duration": [
+   "連続"
+  ],
+  "dust": [
+   "ごみ"
+  ],
+  "duty": [
+   "義務",
+   "責任"
+  ],
+  "earn": [
+   "得る"
+  ],
+  "earth": [
+   "世界",
+   "土",
+   "地面"
+  ],
+  "easily": [
+   "簡単に"
+  ],
+  "east": [
+   "イースト"
+  ],
+  "easy": [
+   "簡単に",
+   "軽い"
+  ],
+  "ecology": [
+   "環境"
+  ],
+  "economy": [
+   "財政"
+  ],
+  "edge": [
+   "へり",
+   "境界",
+   "境界線"
+  ],
+  "edition": [
+   "変形",
+   "版"
+  ],
+  "educate": [
+   "教える"
+  ],
+  "education": [
+   "教授",
+   "教育",
+   "知識",
+   "訓練"
+  ],
+  "effect": [
+   "作用",
+   "印象",
+   "影響",
+   "結果"
+  ],
+  "elasticity": [
+   "柔軟性"
+  ],
+  "elect": [
+   "選ぶ"
+  ],
+  "electricity": [
+   "電力"
+  ],
+  "element": [
+   "構成単位",
+   "要因"
+  ],
+  "elevate": [
+   "上げる",
+   "持ち上げる"
+  ],
+  "elevation": [
+   "高さ"
+  ],
+  "eliminate": [
+   "取り除く"
+  ],
+  "embed": [
+   "植える"
+  ],
+  "embrace": [
+   "含む"
+  ],
+  "emergence": [
+   "成長",
+   "発達",
+   "表れ"
+  ],
+  "emphasis": [
+   "アクセント",
+   "強勢"
+  ],
+  "employ": [
+   "使う",
+   "職",
+   "雇う",
+   "雇用"
+  ],
+  "employer": [
+   "主人",
+   "使用者"
+  ],
+  "employment": [
+   "仕事",
+   "労働",
+   "職"
+  ],
+  "empty": [
+   "空"
+  ],
+  "encounter": [
+   "会う"
+  ],
+  "end": [
+   "先",
+   "目標",
+   "目的",
+   "終える",
+   "結論"
+  ],
+  "energy": [
+   "力"
+  ],
+  "engage": [
+   "借りる",
+   "取る",
+   "雇う"
+  ],
+  "enjoy": [
+   "喜ばせる",
+   "好む"
+  ],
+  "enormous": [
+   "ものすごい",
+   "大きい",
+   "恐ろしい"
+  ],
+  "enough": [
+   "たくさん"
+  ],
+  "enterprise": [
+   "会社"
+  ],
+  "entertainment": [
+   "楽しみ"
+  ],
+  "entirely": [
+   "およそ",
+   "まったく",
+   "全く"
+  ],
+  "entrance": [
+   "入ること",
+   "引きつける"
+  ],
+  "epidemic": [
+   "流行"
+  ],
+  "equal": [
+   "仲間",
+   "同じ",
+   "同僚",
+   "同等",
+   "平等"
+  ],
+  "equality": [
+   "同等"
+  ],
+  "equally": [
+   "同等"
+  ],
+  "equilibrium": [
+   "均衡",
+   "安定",
+   "平均"
+  ],
+  "equipment": [
+   "装置",
+   "道具"
+  ],
+  "equivalence": [
+   "同等",
+   "平等"
+  ],
+  "equivalent": [
+   "同じ",
+   "同等",
+   "等しい"
+  ],
+  "era": [
+   "世紀"
+  ],
+  "error": [
+   "失敗",
+   "罪",
+   "間違い"
+  ],
+  "especially": [
+   "特に"
+  ],
+  "essay": [
+   "企てる",
+   "評論",
+   "論文"
+  ],
+  "essence": [
+   "心臓",
+   "要点",
+   "髄"
+  ],
+  "essential": [
+   "必要"
+  ],
+  "essentially": [
+   "基本的に"
+  ],
+  "establishment": [
+   "形成",
+   "施設",
+   "組織"
+  ],
+  "estate": [
+   "財産"
+  ],
+  "estimate": [
+   "予算",
+   "判断",
+   "評価"
+  ],
+  "estimation": [
+   "判断",
+   "意見",
+   "評価"
+  ],
+  "ethics": [
+   "道徳"
+  ],
+  "evaluate": [
+   "測る"
+  ],
+  "evaluation": [
+   "評価"
+  ],
+  "even": [
+   "なお",
+   "夕方"
+  ],
+  "event": [
+   "でき事",
+   "事",
+   "結果"
+  ],
+  "eventually": [
+   "ついに"
+  ],
+  "ever": [
+   "いつも",
+   "絶えず"
+  ],
+  "evidence": [
+   "根拠",
+   "理由",
+   "示す",
+   "証拠"
+  ],
+  "evil": [
+   "不正行為",
+   "悪い",
+   "悪徳"
+  ],
+  "evolution": [
+   "発達",
+   "進歩"
+  ],
+  "exactly": [
+   "ちょうど",
+   "正しく"
+  ],
+  "exam": [
+   "試験"
+  ],
+  "examination": [
+   "試験",
+   "調査"
+  ],
+  "examine": [
+   "調べる"
+  ],
+  "example": [
+   "事件",
+   "例",
+   "場合",
+   "見本"
+  ],
+  "exchange": [
+   "交換",
+   "切り替える",
+   "取り替える"
+  ],
+  "excitement": [
+   "刺激"
+  ],
+  "exclude": [
+   "出す",
+   "取り除く"
+  ],
+  "excursion": [
+   "観光旅行"
+  ],
+  "excuse": [
+   "許す"
+  ],
+  "execute": [
+   "する"
+  ],
+  "execution": [
+   "実施",
+   "実行",
+   "遂行"
+  ],
+  "executive": [
+   "支配人"
+  ],
+  "exercise": [
+   "練習",
+   "訓練",
+   "運動"
+  ],
+  "exhibit": [
+   "示す",
+   "表す",
+   "見せる"
+  ],
+  "exhibition": [
+   "見本市"
+  ],
+  "existence": [
+   "宇宙"
+  ],
+  "exit": [
+   "出口"
+  ],
+  "expand": [
+   "広がる"
+  ],
+  "expectation": [
+   "予測",
+   "見通し"
+  ],
+  "expenditure": [
+   "支出",
+   "消費",
+   "費用"
+  ],
+  "expense": [
+   "費用"
+  ],
+  "expert": [
+   "専門家"
+  ],
+  "explanation": [
+   "解釈",
+   "説明",
+   "講義"
+  ],
+  "explore": [
+   "調べる"
+  ],
+  "exposure": [
+   "写真"
+  ],
+  "express": [
+   "示す",
+   "表す",
+   "見せる"
+  ],
+  "expression": [
+   "表れ",
+   "顔"
+  ],
+  "extend": [
+   "広がる",
+   "引っ張る"
+  ],
+  "extension": [
+   "拡大"
+  ],
+  "extent": [
+   "程度",
+   "範囲"
+  ],
+  "extract": [
+   "引き出す",
+   "引く",
+   "摘む"
+  ],
+  "extreme": [
+   "恐ろしい"
+  ],
+  "extremely": [
+   "実に",
+   "非常に"
+  ],
+  "face": [
+   "向かう",
+   "表",
+   "表面",
+   "面"
+  ],
+  "facet": [
+   "面"
+  ],
+  "facility": [
+   "設備"
+  ],
+  "fact": [
+   "真実"
+  ],
+  "factor": [
+   "代理人"
+  ],
+  "factory": [
+   "工場"
+  ],
+  "failure": [
+   "間違い"
+  ],
+  "fair": [
+   "公平に",
+   "公正",
+   "平等",
+   "正しい"
+  ],
+  "faith": [
+   "信念",
+   "信用"
+  ],
+  "fall": [
+   "下がる",
+   "秋"
+  ],
+  "familiar": [
+   "親しい",
+   "近い"
+  ],
+  "family": [
+   "世帯",
+   "分類",
+   "家",
+   "親戚",
+   "門"
+  ],
+  "fancy": [
+   "好む",
+   "錯覚"
+  ],
+  "far": [
+   "遠い"
+  ],
+  "fare": [
+   "食物"
+  ],
+  "farm": [
+   "農場"
+  ],
+  "farmer": [
+   "農夫"
+  ],
+  "fascinate": [
+   "引きつける",
+   "捕える"
+  ],
+  "fashion": [
+   "手",
+   "方法",
+   "様式"
+  ],
+  "fast": [
+   "速い"
+  ],
+  "father": [
+   "お父さん"
+  ],
+  "fatigue": [
+   "疲れさせる"
+  ],
+  "fault": [
+   "欠点",
+   "誤り",
+   "間違い",
+   "障害"
+  ],
+  "favor": [
+   "好む",
+   "賛成"
+  ],
+  "fear": [
+   "心配"
+  ],
+  "feature": [
+   "特性",
+   "特質"
+  ],
+  "feed": [
+   "与える",
+   "出す",
+   "食べる"
+  ],
+  "feedback": [
+   "反応"
+  ],
+  "feel": [
+   "受ける",
+   "感覚",
+   "触る"
+  ],
+  "fellow": [
+   "仲間",
+   "同僚",
+   "少年",
+   "片方"
+  ],
+  "fence": [
+   "さく",
+   "囲む"
+  ],
+  "field": [
+   "教科",
+   "競技場",
+   "範囲",
+   "運動場",
+   "部門",
+   "領域"
+  ],
+  "fight": [
+   "戦闘",
+   "衝突",
+   "試合"
+  ],
+  "figure": [
+   "数",
+   "模様",
+   "見積る"
+  ],
+  "fill": [
+   "占める",
+   "埋める",
+   "注ぐ",
+   "満足させる"
+  ],
+  "film": [
+   "写真",
+   "映画",
+   "活動",
+   "膜"
+  ],
+  "finally": [
+   "最後に",
+   "最終的に"
+  ],
+  "find": [
+   "得る",
+   "発見"
+  ],
+  "fine": [
+   "よい",
+   "良い"
+  ],
+  "finish": [
+   "切る",
+   "成し遂げる",
+   "終わり"
+  ],
+  "fire": [
+   "撃つ",
+   "発射"
+  ],
+  "firm": [
+   "会社",
+   "強い",
+   "硬い"
+  ],
+  "fit": [
+   "健康",
+   "取り付ける",
+   "適する"
+  ],
+  "fix": [
+   "作る",
+   "決める"
+  ],
+  "flash": [
+   "瞬間"
+  ],
+  "flesh": [
+   "肉"
+  ],
+  "flexibility": [
+   "弾力"
+  ],
+  "flip": [
+   "投げる"
+  ],
+  "floor": [
+   "驚かせる"
+  ],
+  "flour": [
+   "粉"
+  ],
+  "flow": [
+   "流れ",
+   "流れる"
+  ],
+  "fluid": [
+   "液体"
+  ],
+  "flux": [
+   "流れる"
+  ],
+  "fly": [
+   "走る",
+   "逃げる"
+  ],
+  "focus": [
+   "中心"
+  ],
+  "folk": [
+   "人々",
+   "国民"
+  ],
+  "follow": [
+   "従う",
+   "続く",
+   "追う"
+  ],
+  "force": [
+   "力",
+   "強いる",
+   "暴力"
+  ],
+  "forecast": [
+   "予測",
+   "見通し"
+  ],
+  "forever": [
+   "絶えず"
+  ],
+  "form": [
+   "なる",
+   "体裁",
+   "作る",
+   "像",
+   "型",
+   "学年",
+   "形",
+   "形状",
+   "種類"
+  ],
+  "formal": [
+   "舞踏会"
+  ],
+  "formally": [
+   "公式"
+  ],
+  "formation": [
+   "構成",
+   "組織",
+   "設立"
+  ],
+  "former": [
+   "前の"
+  ],
+  "formula": [
+   "習慣"
+  ],
+  "forth": [
+   "離れて"
+  ],
+  "fortune": [
+   "財産",
+   "運"
+  ],
+  "forward": [
+   "前に"
+  ],
+  "foundation": [
+   "土台",
+   "根",
+   "根拠",
+   "設立"
+  ],
+  "fraction": [
+   "割る"
+  ],
+  "fragment": [
+   "小片"
+  ],
+  "frame": [
+   "骨組み"
+  ],
+  "framework": [
+   "理論",
+   "骨組み"
+  ],
+  "free": [
+   "取り除く",
+   "放す",
+   "自由",
+   "自由に"
+  ],
+  "frequently": [
+   "しばしば"
+  ],
+  "friction": [
+   "衝突"
+  ],
+  "friend": [
+   "仲間",
+   "支持者"
+  ],
+  "friendly": [
+   "親しい"
+  ],
+  "frightening": [
+   "ものすごい",
+   "恐ろしい"
+  ],
+  "fringe": [
+   "表面"
+  ],
+  "front": [
+   "表"
+  ],
+  "frozen": [
+   "冷たい"
+  ],
+  "fulfill": [
+   "成し遂げる",
+   "終える"
+  ],
+  "fun": [
+   "遊び"
+  ],
+  "function": [
+   "動く",
+   "役割",
+   "目的"
+  ],
+  "fundamentally": [
+   "基本的に"
+  ],
+  "further": [
+   "なお",
+   "もっと",
+   "加えて"
+  ],
+  "furthermore": [
+   "そのうえ",
+   "もっと"
+  ],
+  "future": [
+   "先"
+  ],
+  "gain": [
+   "利益",
+   "得る"
+  ],
+  "gallery": [
+   "縁"
+  ],
+  "game": [
+   "試合"
+  ],
+  "gap": [
+   "違い"
+  ],
+  "garden": [
+   "庭"
+  ],
+  "gather": [
+   "集まる",
+   "集める"
+  ],
+  "gauge": [
+   "測る",
+   "見積る"
+  ],
+  "gender": [
+   "性"
+  ],
+  "generally": [
+   "たいてい"
+  ],
+  "gentle": [
+   "柔らかい",
+   "軽い"
+  ],
+  "get": [
+   "なる",
+   "取る",
+   "受け取る",
+   "始める",
+   "得る",
+   "持ってくる",
+   "着く"
+  ],
+  "gift": [
+   "才能",
+   "贈り物",
+   "贈呈"
+  ],
+  "girl": [
+   "娘"
+  ],
+  "give": [
+   "する",
+   "上げる",
+   "手渡す",
+   "述べる"
+  ],
+  "glass": [
+   "はり"
+  ],
+  "go": [
+   "なる",
+   "動く",
+   "始める",
+   "死ぬ",
+   "立つ",
+   "順番"
+  ],
+  "goal": [
+   "目標",
+   "目的",
+   "目的地"
+  ],
+  "gold": [
+   "金"
+  ],
+  "good": [
+   "ため",
+   "健康",
+   "利益",
+   "正しい",
+   "良い"
+  ],
+  "government": [
+   "支配"
+  ],
+  "grade": [
+   "勾配",
+   "教室",
+   "階級"
+  ],
+  "gradually": [
+   "ゆっくり"
+  ],
+  "grain": [
+   "粒子"
+  ],
+  "grand": [
+   "すばらしい"
+  ],
+  "grant": [
+   "与える",
+   "許す",
+   "認める"
+  ],
+  "gravity": [
+   "引力",
+   "重要性"
+  ],
+  "great": [
+   "すばらしい",
+   "大きい"
+  ],
+  "greatly": [
+   "実に",
+   "非常に"
+  ],
+  "green": [
+   "若い",
+   "青い"
+  ],
+  "grin": [
+   "笑い"
+  ],
+  "ground": [
+   "土",
+   "地所",
+   "根拠",
+   "理由"
+  ],
+  "grow": [
+   "なる",
+   "変わる",
+   "育てる",
+   "起こる"
+  ],
+  "growth": [
+   "出現",
+   "発達",
+   "進化",
+   "進歩"
+  ],
+  "guard": [
+   "守る",
+   "見張り",
+   "防御"
+  ],
+  "guess": [
+   "予測",
+   "仮定",
+   "仮説",
+   "推量"
+  ],
+  "guide": [
+   "導く",
+   "手引き"
+  ],
+  "habit": [
+   "慣習",
+   "習慣"
+  ],
+  "half": [
+   "一部分",
+   "部分的に"
+  ],
+  "hand": [
+   "手渡す"
+  ],
+  "handle": [
+   "手",
+   "扱う"
+  ],
+  "hang": [
+   "つるす",
+   "掛ける",
+   "骨"
+  ],
+  "happen": [
+   "起こる"
+  ],
+  "happiness": [
+   "幸福"
+  ],
+  "happy": [
+   "うれしい",
+   "大喜び",
+   "幸福",
+   "明るい"
+  ],
+  "harbor": [
+   "港"
+  ],
+  "hard": [
+   "堅い",
+   "強い",
+   "激しい",
+   "難しい"
+  ],
+  "hardly": [],
+  "harm": [
+   "傷つける",
+   "外傷",
+   "損害"
+  ],
+  "harvest": [
+   "取り入れる"
+  ],
+  "hat": [
+   "帽子"
+  ],
+  "have": [
+   "占める",
+   "受ける",
+   "得る"
+  ],
+  "head": [
+   "先頭",
+   "心",
+   "精神",
+   "長",
+   "首"
+  ],
+  "healthy": [
+   "健康"
+  ],
+  "heart": [
+   "中心",
+   "勇気",
+   "心",
+   "本質",
+   "胸",
+   "要点",
+   "髄",
+   "魂"
+  ],
+  "heavily": [
+   "大いに"
+  ],
+  "heavy": [
+   "大きい"
+  ],
+  "hedge": [
+   "逃げる",
+   "避ける"
+  ],
+  "height": [
+   "背",
+   "高さ"
+  ],
+  "help": [
+   "手伝い",
+   "手伝う",
+   "援助"
+  ],
+  "hide": [
+   "包む",
+   "皮膚",
+   "覆う"
+  ],
+  "high": [
+   "大きい"
+  ],
+  "highly": [
+   "実に",
+   "非常に"
+  ],
+  "hint": [
+   "手がかり",
+   "鍵"
+  ],
+  "hire": [
+   "借りる",
+   "取る",
+   "雇う",
+   "雇用"
+  ],
+  "history": [
+   "伝説",
+   "物語",
+   "記事",
+   "記述",
+   "話",
+   "過去"
+  ],
+  "hit": [
+   "たたく",
+   "衝突"
+  ],
+  "hold": [
+   "する",
+   "守る",
+   "持っている",
+   "支える",
+   "続ける",
+   "考える",
+   "耐える"
+  ],
+  "hole": [
+   "空"
+  ],
+  "holiday": [
+   "休暇",
+   "暇",
+   "節",
+   "記念日"
+  ],
+  "home": [
+   "世帯",
+   "家",
+   "家族",
+   "門"
+  ],
+  "honor": [
+   "尊敬"
+  ],
+  "hope": [
+   "祈る",
+   "願う"
+  ],
+  "horrible": [
+   "ものすごい",
+   "恐ろしい"
+  ],
+  "host": [
+   "主人"
+  ],
+  "hot": [
+   "激しい"
+  ],
+  "hour": [
+   "時間"
+  ],
+  "house": [
+   "世帯",
+   "会社",
+   "劇場",
+   "家",
+   "家族",
+   "門"
+  ],
+  "household": [
+   "家",
+   "家族",
+   "門"
+  ],
+  "human": [
+   "人"
+  ],
+  "hurry": [
+   "急ぐ"
+  ],
+  "hurt": [
+   "傷つける",
+   "外傷",
+   "損害",
+   "痛み",
+   "苦しむ"
+  ],
+  "husband": [
+   "主人"
+  ],
+  "hypothesis": [
+   "予測",
+   "仮定",
+   "推量"
+  ],
+  "idea": [
+   "考え"
+  ],
+  "identical": [
+   "同じ"
+  ],
+  "identification": [
+   "認識"
+  ],
+  "identity": [
+   "個性"
+  ],
+  "ill": [
+   "悪い",
+   "病気"
+  ],
+  "illness": [
+   "病気"
+  ],
+  "illusion": [
+   "空想"
+  ],
+  "illustration": [
+   "例"
+  ],
+  "image": [
+   "写真"
+  ],
+  "imagination": [
+   "空想"
+  ],
+  "imagine": [
+   "考える"
+  ],
+  "immigration": [
+   "移住"
+  ],
+  "impact": [
+   "影響",
+   "衝動",
+   "衝撃",
+   "衝突"
+  ],
+  "implement": [
+   "器具",
+   "工具",
+   "果たす",
+   "道具"
+  ],
+  "implementation": [
+   "実施",
+   "実行",
+   "遂行"
+  ],
+  "implication": [
+   "暗示",
+   "言外の意味"
+  ],
+  "imply": [
+   "含む"
+  ],
+  "importance": [
+   "重さ",
+   "重要性"
+  ],
+  "important": [
+   "重い"
+  ],
+  "impose": [
+   "与える",
+   "加える"
+  ],
+  "impression": [
+   "感情",
+   "気分"
+  ],
+  "impressive": [
+   "すばらしい"
+  ],
+  "improvement": [
+   "前進",
+   "発達",
+   "進歩"
+  ],
+  "impulse": [
+   "衝撃"
+  ],
+  "in": [
+   "インチ",
+   "中へ"
+  ],
+  "incentive": [
+   "刺激"
+  ],
+  "incidence": [
+   "頻度"
+  ],
+  "incident": [
+   "事",
+   "事件"
+  ],
+  "incline": [
+   "傾向がある",
+   "勾配",
+   "流れる"
+  ],
+  "include": [
+   "入れる",
+   "含む"
+  ],
+  "incorporate": [
+   "取り入れる",
+   "含む"
+  ],
+  "increasingly": [
+   "加えて"
+  ],
+  "indeed": [
+   "まったく",
+   "余り",
+   "全く",
+   "実際に"
+  ],
+  "independent": [
+   "独立"
+  ],
+  "index": [
+   "指標",
+   "指針",
+   "目録"
+  ],
+  "indicate": [
+   "示す",
+   "表す",
+   "見せる"
+  ],
+  "indication": [
+   "徴候",
+   "暗示",
+   "表れ"
+  ],
+  "individual": [
+   "人"
+  ],
+  "induce": [
+   "引き起こす"
+  ],
+  "industry": [
+   "事業"
+  ],
+  "inevitably": [
+   "必ず"
+  ],
+  "infant": [
+   "赤ちゃん"
+  ],
+  "infect": [
+   "移す"
+  ],
+  "influence": [
+   "作用",
+   "力",
+   "影響",
+   "権威"
+  ],
+  "inform": [
+   "伝える",
+   "教える"
+  ],
+  "informal": [
+   "軽い"
+  ],
+  "information": [
+   "ニュース",
+   "伝言",
+   "報道",
+   "知識"
+  ],
+  "inhibition": [
+   "禁止"
+  ],
+  "initiate": [
+   "初心者",
+   "取りかかる",
+   "始める"
+  ],
+  "initiation": [
+   "引き金",
+   "開始"
+  ],
+  "injury": [
+   "外傷"
+  ],
+  "innovation": [
+   "発明"
+  ],
+  "inquiry": [
+   "調査",
+   "質問"
+  ],
+  "insert": [
+   "入れる",
+   "組み込む"
+  ],
+  "inside": [
+   "中へ",
+   "内部",
+   "屋内で"
+  ],
+  "instance": [
+   "事件",
+   "例",
+   "場合"
+  ],
+  "institution": [
+   "施設",
+   "設立"
+  ],
+  "instruct": [
+   "伝える",
+   "教える"
+  ],
+  "instruction": [
+   "命令",
+   "教授",
+   "教育"
+  ],
+  "instrument": [
+   "機械"
+  ],
+  "integrate": [
+   "取り入れる",
+   "含む",
+   "組み込む"
+  ],
+  "integration": [
+   "統制",
+   "総合"
+  ],
+  "intelligence": [
+   "情報"
+  ],
+  "intend": [
+   "企てる",
+   "考える"
+  ],
+  "intense": [
+   "厳しい",
+   "強い"
+  ],
+  "intention": [
+   "目標",
+   "目的",
+   "考え"
+  ],
+  "interest": [
+   "ため",
+   "利益",
+   "娯楽",
+   "目的"
+  ],
+  "interpret": [
+   "受け取る"
+  ],
+  "interval": [
+   "時間",
+   "距離"
+  ],
+  "intervention": [
+   "調停"
+  ],
+  "introduce": [
+   "入れる",
+   "取り入れる",
+   "差し込む"
+  ],
+  "investigate": [
+   "調べる"
+  ],
+  "investigation": [
+   "調査"
+  ],
+  "invite": [
+   "招待"
+  ],
+  "involve": [
+   "含む"
+  ],
+  "involvement": [
+   "参加"
+  ],
+  "issue": [
+   "出す",
+   "問題",
+   "子孫",
+   "結果"
+  ],
+  "item": [
+   "点",
+   "焦点",
+   "細部"
+  ],
+  "jail": [
+   "刑務所"
+  ],
+  "job": [
+   "仕事",
+   "職業"
+  ],
+  "join": [
+   "節",
+   "結合"
+  ],
+  "journal": [
+   "日記",
+   "雑誌"
+  ],
+  "joy": [
+   "喜び"
+  ],
+  "judgment": [
+   "刑罰",
+   "判断",
+   "判決",
+   "意見",
+   "洞察力",
+   "裁判",
+   "見解",
+   "評価"
+  ],
+  "just": [
+   "今",
+   "公正",
+   "単に",
+   "正しい",
+   "正しく",
+   "良い"
+  ],
+  "justice": [
+   "裁判",
+   "裁判官"
+  ],
+  "justification": [
+   "理由"
+  ],
+  "keen": [
+   "鋭い"
+  ],
+  "keep": [
+   "守る",
+   "従う",
+   "続ける"
+  ],
+  "key": [
+   "手がかり"
+  ],
+  "kick": [
+   "興奮"
+  ],
+  "kid": [
+   "子",
+   "子ども"
+  ],
+  "kill": [
+   "殺人",
+   "片付ける"
+  ],
+  "kind": [
+   "優しい",
+   "厚い",
+   "型",
+   "様式",
+   "種",
+   "種類"
+  ],
+  "knife": [
+   "刀",
+   "刺す"
+  ],
+  "knock": [
+   "たたく",
+   "打つ"
+  ],
+  "know": [
+   "知っている"
+  ],
+  "knowledge": [
+   "認識"
+  ],
+  "lab": [
+   "実験室"
+  ],
+  "labor": [
+   "労働者"
+  ],
+  "laboratory": [
+   "実験室"
+  ],
+  "lack": [
+   "不足"
+  ],
+  "land": [
+   "国民",
+   "地所"
+  ],
+  "language": [
+   "舌",
+   "術語"
+  ],
+  "large": [
+   "大きい",
+   "寛大",
+   "広い"
+  ],
+  "largely": [
+   "たいてい",
+   "ほとんど",
+   "大部分は"
+  ],
+  "last": [
+   "最後に",
+   "最近",
+   "終わり",
+   "耐える"
+  ],
+  "late": [
+   "最近",
+   "遅い"
+  ],
+  "laugh": [
+   "冗談",
+   "笑い"
+  ],
+  "launch": [
+   "発射"
+  ],
+  "law": [
+   "法典",
+   "法律",
+   "警察"
+  ],
+  "lay": [
+   "置く"
+  ],
+  "lead": [
+   "手がかり"
+  ],
+  "leader": [
+   "指導者"
+  ],
+  "league": [
+   "同盟"
+  ],
+  "lean": [
+   "曲げる",
+   "薄い"
+  ],
+  "leap": [
+   "跳ぶ"
+  ],
+  "leave": [
+   "暇",
+   "止める",
+   "許可",
+   "認める"
+  ],
+  "lecturer": [
+   "読者"
+  ],
+  "legend": [
+   "物語",
+   "神話"
+  ],
+  "lend": [
+   "与える",
+   "加える"
+  ],
+  "length": [
+   "距離",
+   "間隔"
+  ],
+  "lesson": [
+   "授業",
+   "講座",
+   "講義"
+  ],
+  "let": [
+   "許す",
+   "貸す"
+  ],
+  "letter": [
+   "アルファベット",
+   "文",
+   "文字",
+   "郵便"
+  ],
+  "lettuce": [
+   "金"
+  ],
+  "level": [
+   "位置",
+   "地位",
+   "標準",
+   "段階",
+   "程度",
+   "立場",
+   "階段",
+   "階級",
+   "高さ"
+  ],
+  "liability": [
+   "傾向"
+  ],
+  "liberal": [
+   "自由"
+  ],
+  "license": [
+   "許可",
+   "認可"
+  ],
+  "life": [
+   "生涯",
+   "生物"
+  ],
+  "lifetime": [
+   "生涯"
+  ],
+  "lift": [
+   "上げる"
+  ],
+  "light": [
+   "光線",
+   "明るい"
+  ],
+  "like": [
+   "仲間",
+   "似ている",
+   "同じ",
+   "望む",
+   "等しい",
+   "近い",
+   "願う"
+  ],
+  "likelihood": [
+   "可能性"
+  ],
+  "likely": [
+   "おそらく",
+   "たぶん"
+  ],
+  "limb": [
+   "脚"
+  ],
+  "limit": [
+   "区分",
+   "境界",
+   "境界線",
+   "抑える"
+  ],
+  "limitation": [
+   "限界"
+  ],
+  "line": [
+   "列",
+   "境界線",
+   "引く",
+   "方向",
+   "方針",
+   "筋",
+   "行列",
+   "過程"
+  ],
+  "link": [
+   "関係",
+   "関連"
+  ],
+  "list": [
+   "一覧表",
+   "目録"
+  ],
+  "listen": [
+   "入れる"
+  ],
+  "little": [
+   "小さい"
+  ],
+  "live": [
+   "生きている"
+  ],
+  "load": [
+   "心配",
+   "荷物"
+  ],
+  "loan": [
+   "貸す"
+  ],
+  "locate": [
+   "置く",
+   "見つける"
+  ],
+  "location": [
+   "位置",
+   "場所"
+  ],
+  "look": [
+   "顔"
+  ],
+  "loop": [
+   "輪"
+  ],
+  "loose": [
+   "放す",
+   "自由",
+   "自由に"
+  ],
+  "lose": [
+   "落とす",
+   "逃す"
+  ],
+  "lot": [
+   "地所",
+   "洪水"
+  ],
+  "love": [
+   "好む"
+  ],
+  "lovely": [
+   "美しい"
+  ],
+  "low": [
+   "小さい"
+  ],
+  "luck": [
+   "運"
+  ],
+  "lump": [
+   "かたまり"
+  ],
+  "lung": [
+   "胸"
+  ],
+  "machine": [
+   "機械",
+   "機関",
+   "自動車"
+  ],
+  "machinery": [
+   "機械"
+  ],
+  "magnitude": [
+   "大きさ",
+   "規模"
+  ],
+  "mail": [
+   "郵便"
+  ],
+  "mainly": [
+   "主として"
+  ],
+  "maintain": [
+   "守る",
+   "続ける"
+  ],
+  "maintenance": [
+   "持続",
+   "管理"
+  ],
+  "major": [
+   "大きい"
+  ],
+  "majority": [
+   "大部分"
+  ],
+  "make": [
+   "する",
+   "なる",
+   "型",
+   "引き起こす",
+   "得る",
+   "着く",
+   "種類",
+   "組み立てる",
+   "行く",
+   "銘柄"
+  ],
+  "maker": [
+   "製造業者"
+  ],
+  "man": [
+   "乗り込む",
+   "兵士",
+   "男",
+   "男の人",
+   "紳士"
+  ],
+  "manage": [
+   "扱う"
+  ],
+  "manipulation": [
+   "操作"
+  ],
+  "manner": [
+   "手",
+   "方法",
+   "様式",
+   "種類"
+  ],
+  "manual": [
+   "手引き"
+  ],
+  "manufacture": [
+   "事業",
+   "作る",
+   "産業",
+   "組み立てる"
+  ],
+  "manufacturer": [
+   "生産者",
+   "製作者"
+  ],
+  "march": [
+   "進歩"
+  ],
+  "margin": [
+   "余地",
+   "境界",
+   "境界線",
+   "縁"
+  ],
+  "mark": [
+   "徴候",
+   "標的",
+   "点",
+   "特徴づける",
+   "目印",
+   "示す",
+   "評価"
+  ],
+  "marker": [
+   "標識"
+  ],
+  "marrow": [
+   "心臓",
+   "本質",
+   "要点"
+  ],
+  "mass": [
+   "かたまり",
+   "塊",
+   "群衆",
+   "集団"
+  ],
+  "massive": [
+   "大きい",
+   "重い"
+  ],
+  "master": [
+   "優勝者",
+   "勝利者",
+   "抑える",
+   "雇い主"
+  ],
+  "match": [
+   "試合"
+  ],
+  "mate": [
+   "仲間"
+  ],
+  "material": [
+   "材料",
+   "種"
+  ],
+  "math": [
+   "数学"
+  ],
+  "mathematics": [
+   "数学"
+  ],
+  "matrix": [
+   "基質",
+   "行列"
+  ],
+  "matter": [
+   "でき事",
+   "事",
+   "問題",
+   "物質"
+  ],
+  "mature": [
+   "なる",
+   "成り立つ",
+   "熟した"
+  ],
+  "maybe": [
+   "ひょっとしたら",
+   "ひょっとすると"
+  ],
+  "mean": [
+   "平均",
+   "表す"
+  ],
+  "meanwhile": [
+   "同時に"
+  ],
+  "measure": [
+   "寸法",
+   "法案",
+   "測定"
+  ],
+  "meat": [
+   "肉"
+  ],
+  "medicine": [
+   "薬"
+  ],
+  "medium": [
+   "メディア",
+   "環境"
+  ],
+  "meet": [
+   "集まる"
+  ],
+  "membership": [
+   "仲間"
+  ],
+  "metal": [
+   "金"
+  ],
+  "method": [
+   "手",
+   "方法"
+  ],
+  "middle": [
+   "中心"
+  ],
+  "might": [
+   "力"
+  ],
+  "mind": [
+   "意見",
+   "精神",
+   "記憶",
+   "頭"
+  ],
+  "mine": [
+   "山"
+  ],
+  "minor": [
+   "子",
+   "子ども",
+   "小さい"
+  ],
+  "minute": [
+   "時間",
+   "瞬間"
+  ],
+  "miss": [
+   "娘",
+   "少女",
+   "欠く",
+   "落とす"
+  ],
+  "missile": [
+   "弾丸"
+  ],
+  "mistake": [
+   "誤り"
+  ],
+  "mix": [
+   "かき混ぜる",
+   "切る",
+   "混ぜ合わせる"
+  ],
+  "mode": [
+   "手",
+   "方法",
+   "様式"
+  ],
+  "model": [
+   "理論",
+   "見本"
+  ],
+  "moderate": [
+   "導く"
+  ],
+  "modification": [
+   "修正",
+   "変形",
+   "調整"
+  ],
+  "money": [
+   "硬貨",
+   "通貨",
+   "金"
+  ],
+  "monkey": [
+   "だます"
+  ],
+  "month": [
+   "月"
+  ],
+  "moreover": [
+   "もっと"
+  ],
+  "most": [
+   "ほとんど"
+  ],
+  "mostly": [
+   "たいてい",
+   "ほとんど",
+   "主として"
+  ],
+  "mother": [
+   "お母さん"
+  ],
+  "motif": [
+   "主題",
+   "動機"
+  ],
+  "motion": [
+   "身ぶり",
+   "運動"
+  ],
+  "motivation": [
+   "動機"
+  ],
+  "motive": [
+   "モチーフ",
+   "動機"
+  ],
+  "mouth": [
+   "入口",
+   "言う",
+   "話す"
+  ],
+  "move": [
+   "手",
+   "行く",
+   "行動"
+  ],
+  "movement": [
+   "動くこと",
+   "運動"
+  ],
+  "movie": [
+   "写真",
+   "映画",
+   "活動"
+  ],
+  "much": [
+   "たくさん",
+   "大いに"
+  ],
+  "multiply": [
+   "掛ける"
+  ],
+  "murder": [
+   "殺す"
+  ],
+  "muscle": [
+   "筋"
+  ],
+  "myth": [
+   "伝説"
+  ],
+  "name": [
+   "呼ぶ",
+   "題名"
+  ],
+  "narrative": [
+   "物語",
+   "話"
+  ],
+  "nation": [
+   "国",
+   "国家"
+  ],
+  "national": [
+   "国民",
+   "市民"
+  ],
+  "natural": [
+   "自然"
+  ],
+  "naturally": [
+   "自然"
+  ],
+  "nature": [
+   "個性",
+   "性格",
+   "本質"
+  ],
+  "near": [
+   "ほとんど",
+   "近い",
+   "近づく"
+  ],
+  "nearby": [
+   "近い"
+  ],
+  "nearly": [
+   "ほとんど"
+  ],
+  "neat": [
+   "すばらしい"
+  ],
+  "necessarily": [
+   "必要"
+  ],
+  "necessary": [
+   "必要"
+  ],
+  "need": [
+   "必要",
+   "必要なもの"
+  ],
+  "neglect": [
+   "落とす"
+  ],
+  "negotiation": [
+   "協議",
+   "対話"
+  ],
+  "nerve": [
+   "勇気"
+  ],
+  "nervous": [
+   "心配"
+  ],
+  "nest": [
+   "巣"
+  ],
+  "net": [
+   "網"
+  ],
+  "network": [
+   "網"
+  ],
+  "new": [
+   "新しい"
+  ],
+  "news": [
+   "報道",
+   "情報",
+   "記事"
+  ],
+  "newspaper": [
+   "新聞"
+  ],
+  "nice": [
+   "よい",
+   "礼儀正しい"
+  ],
+  "nicely": [
+   "上手に"
+  ],
+  "node": [
+   "節"
+  ],
+  "noise": [
+   "音"
+  ],
+  "norm": [
+   "平均",
+   "標準"
+  ],
+  "normal": [
+   "しきたり",
+   "慣習",
+   "習慣"
+  ],
+  "normally": [
+   "いつも",
+   "たいてい"
+  ],
+  "north": [
+   "子"
+  ],
+  "notice": [
+   "見つける"
+  ],
+  "notion": [
+   "印象",
+   "感情",
+   "概念",
+   "気分",
+   "考え"
+  ],
+  "novel": [
+   "新しい"
+  ],
+  "now": [
+   "ただちに",
+   "現在"
+  ],
+  "nowadays": [
+   "今",
+   "今日",
+   "最近",
+   "現在"
+  ],
+  "number": [
+   "なる",
+   "数える",
+   "数字"
+  ],
+  "obey": [
+   "従う"
+  ],
+  "object": [
+   "意図",
+   "物",
+   "目標",
+   "目的"
+  ],
+  "objection": [
+   "反対",
+   "抗議"
+  ],
+  "objective": [
+   "意図",
+   "目標",
+   "目的"
+  ],
+  "obligation": [
+   "義務",
+   "責任"
+  ],
+  "obscure": [
+   "覆う",
+   "隠す"
+  ],
+  "observe": [
+   "守る",
+   "祝う",
+   "見つける"
+  ],
+  "obtain": [
+   "受ける",
+   "得る",
+   "手に入れる"
+  ],
+  "obviously": [
+   "正しく"
+  ],
+  "occasion": [
+   "場合",
+   "機会",
+   "節"
+  ],
+  "occasionally": [
+   "ときどき"
+  ],
+  "occupation": [
+   "仕事",
+   "職"
+  ],
+  "occupy": [
+   "占める",
+   "埋める",
+   "満たす"
+  ],
+  "occur": [
+   "起こる"
+  ],
+  "occurrence": [
+   "でき事"
+  ],
+  "ocean": [
+   "海"
+  ],
+  "off": [
+   "殺す",
+   "離れて"
+  ],
+  "offer": [
+   "出す",
+   "提案",
+   "述べる"
+  ],
+  "offspring": [
+   "子孫"
+  ],
+  "often": [
+   "しばしば",
+   "たくさん",
+   "大いに"
+  ],
+  "okay": [
+   "よい",
+   "良い",
+   "許す"
+  ],
+  "on": [
+   "前へ"
+  ],
+  "once": [
+   "いつか",
+   "かつて"
+  ],
+  "only": [
+   "単に"
+  ],
+  "onwards": [
+   "前に",
+   "前方へ"
+  ],
+  "open": [
+   "始める"
+  ],
+  "operate": [
+   "動く"
+  ],
+  "operation": [
+   "働き"
+  ],
+  "opinion": [
+   "考え",
+   "見解",
+   "評価"
+  ],
+  "opponent": [
+   "敵",
+   "相手",
+   "競争相手"
+  ],
+  "opportunity": [
+   "時"
+  ],
+  "opposite": [
+   "反対"
+  ],
+  "opposition": [
+   "反対",
+   "対立"
+  ],
+  "option": [
+   "選択"
+  ],
+  "order": [
+   "判決",
+   "指令",
+   "順番"
+  ],
+  "organ": [
+   "機関"
+  ],
+  "organism": [
+   "生物"
+  ],
+  "organization": [
+   "体系",
+   "団体",
+   "形成",
+   "構成",
+   "秩序",
+   "組織",
+   "設立"
+  ],
+  "orient": [
+   "適応させる"
+  ],
+  "origin": [
+   "源"
+  ],
+  "outcome": [
+   "作用",
+   "影響",
+   "結果"
+  ],
+  "outdoors": [
+   "表"
+  ],
+  "outlet": [
+   "小売店"
+  ],
+  "outline": [
+   "図",
+   "筋書き",
+   "要約",
+   "輪郭"
+  ],
+  "outside": [
+   "外へ",
+   "屋外で"
+  ],
+  "overcome": [
+   "勝つ",
+   "負かす"
+  ],
+  "overlap": [
+   "収束"
+  ],
+  "own": [
+   "占める",
+   "持っている"
+  ],
+  "ownership": [
+   "所有"
+  ],
+  "pace": [
+   "速さ",
+   "速度"
+  ],
+  "pack": [
+   "包む",
+   "群れ"
+  ],
+  "package": [
+   "包み",
+   "束"
+  ],
+  "painful": [
+   "悲しい",
+   "苦い"
+  ],
+  "paint": [
+   "塗る",
+   "描く"
+  ],
+  "pair": [
+   "対"
+  ],
+  "pale": [
+   "淡い",
+   "青い"
+  ],
+  "panic": [
+   "恐れ"
+  ],
+  "paper": [
+   "主題",
+   "報告書",
+   "文書",
+   "新聞",
+   "用紙",
+   "論文"
+  ],
+  "par": [
+   "平等"
+  ],
+  "paragraph": [
+   "段",
+   "節"
+  ],
+  "parcel": [
+   "包み",
+   "束"
+  ],
+  "pardon": [
+   "許す"
+  ],
+  "parent": [
+   "育てる"
+  ],
+  "park": [
+   "運動場"
+  ],
+  "part": [
+   "一部分",
+   "分",
+   "分ける",
+   "分野",
+   "割合",
+   "区分",
+   "地域",
+   "役割",
+   "構成要素",
+   "部分",
+   "部門"
+  ],
+  "participant": [
+   "参加者"
+  ],
+  "particularly": [
+   "特に"
+  ],
+  "partition": [
+   "分野",
+   "区分",
+   "節",
+   "部分",
+   "部門"
+  ],
+  "partner": [
+   "仲間"
+  ],
+  "partnership": [
+   "協力"
+  ],
+  "pass": [
+   "与える",
+   "伝える",
+   "手渡す",
+   "死ぬ",
+   "起こる",
+   "越える"
+  ],
+  "passage": [
+   "移行"
+  ],
+  "path": [
+   "進路",
+   "道"
+  ],
+  "pathway": [
+   "小道"
+  ],
+  "pattern": [
+   "型"
+  ],
+  "pause": [
+   "切る"
+  ],
+  "pay": [
+   "報酬",
+   "注ぐ",
+   "給与",
+   "賃金"
+  ],
+  "peer": [
+   "じっと見る",
+   "仲間",
+   "同僚"
+  ],
+  "pen": [
+   "刑務所",
+   "書く"
+  ],
+  "penalty": [
+   "罰",
+   "罰金"
+  ],
+  "people": [
+   "人々",
+   "国民",
+   "家族"
+  ],
+  "perceive": [
+   "捕える",
+   "気づく",
+   "気付く"
+  ],
+  "percent": [
+   "百分率"
+  ],
+  "percentage": [
+   "パーセント",
+   "割合"
+  ],
+  "perception": [
+   "認識"
+  ],
+  "perfectly": [
+   "まったく",
+   "全く"
+  ],
+  "perform": [
+   "する",
+   "成し遂げる"
+  ],
+  "performance": [
+   "実行",
+   "舞台"
+  ],
+  "perhaps": [
+   "ひょっとしたら"
+  ],
+  "period": [
+   "スパン",
+   "時代",
+   "時間"
+  ],
+  "permission": [
+   "免許",
+   "認可"
+  ],
+  "permit": [
+   "許す",
+   "許可",
+   "認める",
+   "認可"
+  ],
+  "person": [
+   "個人"
+  ],
+  "personality": [
+   "人",
+   "人物",
+   "性格"
+  ],
+  "personnel": [
+   "職員"
+  ],
+  "perspective": [
+   "態度",
+   "立場"
+  ],
+  "persuade": [
+   "納得させる"
+  ],
+  "phone": [
+   "電話"
+  ],
+  "photo": [
+   "写真"
+  ],
+  "photograph": [
+   "写す",
+   "写真"
+  ],
+  "phrase": [
+   "表す",
+   "言う",
+   "話す",
+   "述べる"
+  ],
+  "physician": [
+   "医師",
+   "開業医"
+  ],
+  "pick": [
+   "取る",
+   "選ぶ",
+   "選択"
+  ],
+  "picture": [
+   "像",
+   "写真",
+   "描く",
+   "描写",
+   "映画",
+   "風景"
+  ],
+  "piece": [
+   "作品",
+   "分",
+   "部分"
+  ],
+  "pile": [
+   "山"
+  ],
+  "pink": [
+   "打つ",
+   "桃"
+  ],
+  "pipe": [
+   "管"
+  ],
+  "pitch": [
+   "投げる"
+  ],
+  "place": [
+   "位置",
+   "地位",
+   "場所",
+   "座席",
+   "点",
+   "立場",
+   "置く"
+  ],
+  "plain": [
+   "正しく"
+  ],
+  "plan": [
+   "プログラム",
+   "企てる",
+   "考える",
+   "計画",
+   "設計"
+  ],
+  "plane": [
+   "航空機",
+   "飛行機"
+  ],
+  "plant": [
+   "工場",
+   "植物"
+  ],
+  "plantation": [
+   "農場"
+  ],
+  "play": [
+   "冗談",
+   "引く",
+   "戯曲",
+   "掛ける",
+   "演じる",
+   "遊び"
+  ],
+  "player": [
+   "俳優"
+  ],
+  "playground": [
+   "保養地"
+  ],
+  "pleasant": [
+   "よい",
+   "良い"
+  ],
+  "pleasure": [
+   "喜び",
+   "大喜び",
+   "楽しみ"
+  ],
+  "plenty": [
+   "たくさん"
+  ],
+  "plot": [
+   "企てる",
+   "筋"
+  ],
+  "poem": [
+   "詩"
+  ],
+  "poetry": [
+   "詩"
+  ],
+  "point": [
+   "場所",
+   "得点",
+   "焦点",
+   "特徴",
+   "特質",
+   "示す",
+   "細部",
+   "見せる",
+   "項目"
+  ],
+  "polar": [
+   "反対"
+  ],
+  "pole": [
+   "柱",
+   "棒"
+  ],
+  "policy": [
+   "保険"
+  ],
+  "poor": [
+   "不足",
+   "貧困"
+  ],
+  "pork": [
+   "豚"
+  ],
+  "port": [
+   "港"
+  ],
+  "portion": [
+   "一部分",
+   "分け前",
+   "割り当て",
+   "割り当てる",
+   "振る",
+   "構成要素",
+   "部分"
+  ],
+  "portrait": [
+   "描写"
+  ],
+  "portray": [
+   "写す",
+   "描く"
+  ],
+  "position": [
+   "位置",
+   "地位",
+   "場所",
+   "態度",
+   "立場",
+   "置く",
+   "見解"
+  ],
+  "positively": [
+   "全く",
+   "本当に"
+  ],
+  "possess": [
+   "持っている"
+  ],
+  "possession": [
+   "財産"
+  ],
+  "possible": [
+   "可能性"
+  ],
+  "possibly": [
+   "ひょっとすると"
+  ],
+  "post": [
+   "出す",
+   "地位",
+   "立場",
+   "送る",
+   "郵便"
+  ],
+  "poster": [
+   "広告"
+  ],
+  "potential": [
+   "可能性"
+  ],
+  "power": [
+   "力",
+   "能力"
+  ],
+  "powerful": [
+   "強い",
+   "強勢",
+   "非常に"
+  ],
+  "practical": [
+   "事実上"
+  ],
+  "practice": [
+   "する",
+   "定規",
+   "実行",
+   "習慣",
+   "訓練"
+  ],
+  "precipitate": [
+   "沈殿物"
+  ],
+  "precise": [
+   "正しい"
+  ],
+  "precisely": [
+   "ちょうど",
+   "正しく"
+  ],
+  "prediction": [
+   "見通し"
+  ],
+  "prefer": [
+   "好む",
+   "選ぶ"
+  ],
+  "prejudice": [
+   "傾向"
+  ],
+  "preparation": [
+   "宿題"
+  ],
+  "presence": [
+   "出席",
+   "存在"
+  ],
+  "present": [
+   "今",
+   "今日",
+   "最近",
+   "現在の",
+   "示す",
+   "贈り物",
+   "贈呈"
+  ],
+  "presentation": [
+   "発表"
+  ],
+  "preserve": [
+   "続ける"
+  ],
+  "president": [
+   "議長"
+  ],
+  "press": [
+   "押す"
+  ],
+  "pressure": [
+   "強いる"
+  ],
+  "presumably": [
+   "おそらく"
+  ],
+  "pretty": [
+   "美しい"
+  ],
+  "prevent": [
+   "止める"
+  ],
+  "previous": [
+   "古い"
+  ],
+  "previously": [
+   "前に"
+  ],
+  "prey": [
+   "標的",
+   "獲物"
+  ],
+  "price": [
+   "費用"
+  ],
+  "primarily": [
+   "おもに",
+   "主として"
+  ],
+  "prison": [
+   "刑務所"
+  ],
+  "private": [
+   "兵士"
+  ],
+  "privilege": [
+   "権利"
+  ],
+  "prize": [
+   "賞",
+   "重んじる"
+  ],
+  "probably": [
+   "たぶん"
+  ],
+  "probe": [
+   "調べる",
+   "調査"
+  ],
+  "problem": [
+   "宿題"
+  ],
+  "procedure": [
+   "手順",
+   "過程",
+   "順序"
+  ],
+  "proceed": [
+   "続ける"
+  ],
+  "process": [
+   "手順"
+  ],
+  "produce": [
+   "作物",
+   "出す",
+   "引き起こす"
+  ],
+  "producer": [
+   "製作者",
+   "製造業者"
+  ],
+  "production": [
+   "生産高",
+   "製品",
+   "製造"
+  ],
+  "profession": [
+   "専門"
+  ],
+  "profile": [
+   "側面",
+   "輪郭"
+  ],
+  "profit": [
+   "利益",
+   "得る"
+  ],
+  "profound": [
+   "深い"
+  ],
+  "program": [
+   "番組",
+   "計画"
+  ],
+  "progress": [
+   "前進",
+   "改善"
+  ],
+  "progression": [
+   "進歩"
+  ],
+  "project": [
+   "事業"
+  ],
+  "promise": [
+   "契約",
+   "約束"
+  ],
+  "promotion": [
+   "広告"
+  ],
+  "prompt": [
+   "動機づける"
+  ],
+  "pronounce": [
+   "言う"
+  ],
+  "proof": [
+   "証拠"
+  ],
+  "proper": [
+   "正しい",
+   "適した"
+  ],
+  "property": [
+   "所有",
+   "資産"
+  ],
+  "proportion": [
+   "割合",
+   "均衡",
+   "大きさ"
+  ],
+  "proposal": [
+   "提案"
+  ],
+  "propose": [
+   "企てる"
+  ],
+  "proposition": [
+   "提案"
+  ],
+  "prospect": [
+   "予測",
+   "可能性",
+   "眺め"
+  ],
+  "protect": [
+   "守る",
+   "防ぐ"
+  ],
+  "protection": [
+   "保護",
+   "防御"
+  ],
+  "protest": [
+   "反対"
+  ],
+  "prove": [
+   "表す"
+  ],
+  "province": [
+   "州"
+  ],
+  "provision": [
+   "給与"
+  ],
+  "publication": [
+   "発表"
+  ],
+  "pull": [
+   "引きつける",
+   "引き出す",
+   "引き抜く",
+   "引く",
+   "引っ張る",
+   "引力",
+   "摘む"
+  ],
+  "punishment": [
+   "刑罰"
+  ],
+  "pupil": [
+   "生徒"
+  ],
+  "purchase": [
+   "買う"
+  ],
+  "purely": [
+   "単に"
+  ],
+  "purpose": [
+   "企てる",
+   "働き",
+   "役割",
+   "意図",
+   "目標",
+   "目的"
+  ],
+  "push": [
+   "押す"
+  ],
+  "put": [
+   "与える",
+   "置く"
+  ],
+  "puzzle": [
+   "悩ます"
+  ],
+  "qualification": [
+   "能力"
+  ],
+  "quality": [
+   "性格",
+   "特徴",
+   "特性"
+  ],
+  "quantity": [
+   "寸法",
+   "数",
+   "量"
+  ],
+  "quarter": [
+   "地区"
+  ],
+  "question": [
+   "疑う",
+   "質問"
+  ],
+  "quick": [
+   "速い"
+  ],
+  "quickly": [
+   "速く"
+  ],
+  "quiet": [
+   "落ち着いた"
+  ],
+  "quite": [
+   "まったく",
+   "全く",
+   "完全に",
+   "実に",
+   "実際に"
+  ],
+  "race": [
+   "急ぐ",
+   "比",
+   "競争",
+   "走る"
+  ],
+  "rack": [
+   "破滅"
+  ],
+  "radiation": [
+   "放射"
+  ],
+  "rain": [
+   "降雨"
+  ],
+  "rainfall": [
+   "雨"
+  ],
+  "raise": [
+   "上げる",
+   "作る",
+   "建てる",
+   "持ち上げる"
+  ],
+  "range": [
+   "範囲",
+   "領域"
+  ],
+  "rank": [
+   "位置",
+   "列",
+   "占める",
+   "地位",
+   "階級"
+  ],
+  "rapid": [
+   "速い"
+  ],
+  "rare": [
+   "珍しい"
+  ],
+  "rarely": [
+   "たまに"
+  ],
+  "rate": [
+   "割合",
+   "速度"
+  ],
+  "rather": [
+   "割合"
+  ],
+  "reach": [
+   "来る",
+   "着く",
+   "範囲",
+   "行く"
+  ],
+  "reaction": [
+   "フィードバック"
+  ],
+  "read": [
+   "取る",
+   "受け取る",
+   "学ぶ",
+   "示す"
+  ],
+  "ready": [
+   "作る"
+  ],
+  "real": [
+   "事実",
+   "余り",
+   "大いに",
+   "実に",
+   "実際に",
+   "本当に",
+   "正しく",
+   "真実",
+   "非常に"
+  ],
+  "realism": [
+   "現実"
+  ],
+  "reality": [
+   "世界",
+   "事実"
+  ],
+  "really": [
+   "まったく",
+   "事実",
+   "事実上",
+   "余り",
+   "全く",
+   "大いに",
+   "実に",
+   "実際に",
+   "正しく",
+   "現実",
+   "真実",
+   "非常に"
+  ],
+  "realm": [
+   "世界",
+   "分野",
+   "国",
+   "領域"
+  ],
+  "rear": [
+   "建てる",
+   "育てる",
+   "背",
+   "陰"
+  ],
+  "reason": [
+   "根拠"
+  ],
+  "recall": [
+   "思い出す"
+  ],
+  "receive": [
+   "受ける",
+   "受け取る",
+   "得る",
+   "来る"
+  ],
+  "recent": [
+   "新しい"
+  ],
+  "recently": [
+   "最近"
+  ],
+  "reckon": [
+   "考える"
+  ],
+  "recognition": [
+   "認識",
+   "識別"
+  ],
+  "recognize": [
+   "認める"
+  ],
+  "record": [
+   "円盤",
+   "文書",
+   "示す",
+   "記録"
+  ],
+  "recover": [
+   "取り戻す"
+  ],
+  "reduce": [
+   "抑える"
+  ],
+  "reflect": [
+   "示す",
+   "考える",
+   "表す"
+  ],
+  "reflection": [
+   "表れ"
+  ],
+  "reform": [
+   "改善"
+  ],
+  "refuse": [
+   "振る",
+   "断る",
+   "蹴る"
+  ],
+  "regard": [
+   "尊敬",
+   "考える",
+   "考慮"
+  ],
+  "regime": [
+   "政府"
+  ],
+  "region": [
+   "地帯",
+   "領域"
+  ],
+  "register": [
+   "示す",
+   "表す"
+  ],
+  "registration": [
+   "登録"
+  ],
+  "regular": [
+   "いつもの",
+   "普通の",
+   "通常の"
+  ],
+  "regulation": [
+   "定規",
+   "規則"
+  ],
+  "reject": [
+   "断る"
+  ],
+  "relation": [
+   "縁",
+   "親戚",
+   "関係",
+   "関連"
+  ],
+  "relationship": [
+   "縁",
+   "関係",
+   "関連"
+  ],
+  "relative": [
+   "比較的",
+   "親"
+  ],
+  "relatively": [
+   "割合"
+  ],
+  "religion": [
+   "教会"
+  ],
+  "rely": [
+   "頼む",
+   "頼る"
+  ],
+  "remark": [
+   "意見"
+  ],
+  "remember": [
+   "思い出す"
+  ],
+  "remote": [
+   "遠い"
+  ],
+  "remove": [
+   "出す",
+   "取り除く",
+   "取る",
+   "移す"
+  ],
+  "render": [
+   "返す"
+  ],
+  "rent": [
+   "貸す"
+  ],
+  "repair": [
+   "修正"
+  ],
+  "replace": [
+   "切り替える",
+   "取り替える"
+  ],
+  "replacement": [
+   "交換"
+  ],
+  "replicate": [
+   "繰り返す"
+  ],
+  "reply": [
+   "反応",
+   "答える",
+   "返事"
+  ],
+  "report": [
+   "主題",
+   "報道",
+   "評判",
+   "論文",
+   "述べる"
+  ],
+  "represent": [
+   "写す",
+   "表す"
+  ],
+  "representation": [
+   "描写",
+   "表現"
+  ],
+  "representative": [
+   "代理人"
+  ],
+  "reproduce": [
+   "写す"
+  ],
+  "republic": [
+   "民主政治"
+  ],
+  "reputation": [
+   "名誉"
+  ],
+  "request": [
+   "願う"
+  ],
+  "requirement": [
+   "必要"
+  ],
+  "rescue": [
+   "救う"
+  ],
+  "research": [
+   "調査"
+  ],
+  "resemble": [
+   "似ている"
+  ],
+  "reserve": [
+   "残す"
+  ],
+  "resident": [
+   "市民"
+  ],
+  "residual": [
+   "余り",
+   "残り"
+  ],
+  "residue": [
+   "余り",
+   "残り"
+  ],
+  "resist": [
+   "耐える"
+  ],
+  "resistance": [
+   "反対"
+  ],
+  "resolution": [
+   "決定",
+   "決心",
+   "解決"
+  ],
+  "resolve": [
+   "片付ける"
+  ],
+  "resort": [
+   "頼る"
+  ],
+  "respect": [
+   "重んじる"
+  ],
+  "respond": [
+   "答える"
+  ],
+  "response": [
+   "反応",
+   "返事"
+  ],
+  "responsibility": [
+   "義務",
+   "責任"
+  ],
+  "rest": [
+   "休憩",
+   "余り",
+   "残り"
+  ],
+  "restore": [
+   "返す"
+  ],
+  "restriction": [
+   "限界"
+  ],
+  "result": [
+   "作用",
+   "影響",
+   "結果"
+  ],
+  "retain": [
+   "続ける"
+  ],
+  "return": [
+   "利益"
+  ],
+  "revenue": [
+   "収入"
+  ],
+  "review": [
+   "批評",
+   "評論",
+   "論評",
+   "雑誌"
+  ],
+  "revise": [
+   "変える"
+  ],
+  "revolution": [
+   "回転"
+  ],
+  "reward": [
+   "利益"
+  ],
+  "rid": [
+   "取り除く"
+  ],
+  "right": [
+   "ただちに",
+   "ちょうど",
+   "よい",
+   "公正",
+   "正しい",
+   "正しく",
+   "良い",
+   "適切に",
+   "非常に"
+  ],
+  "ring": [
+   "なる",
+   "囲む",
+   "輪"
+  ],
+  "rise": [
+   "登る",
+   "立つ"
+  ],
+  "risk": [
+   "冒険",
+   "危険",
+   "恐れ"
+  ],
+  "ritual": [
+   "儀式",
+   "祭り"
+  ],
+  "rival": [
+   "敵",
+   "相手"
+  ],
+  "road": [
+   "小道",
+   "街路",
+   "道"
+  ],
+  "rock": [
+   "揺れる",
+   "石"
+  ],
+  "role": [
+   "働き",
+   "目的"
+  ],
+  "roll": [
+   "巻物"
+  ],
+  "roof": [
+   "天井"
+  ],
+  "room": [
+   "部屋"
+  ],
+  "roughly": [
+   "おおよそ",
+   "およそ",
+   "ほとんど"
+  ],
+  "route": [
+   "路線",
+   "進路",
+   "道",
+   "道路"
+  ],
+  "rub": [
+   "故障"
+  ],
+  "rubber": [
+   "消しゴム"
+  ],
+  "ruin": [
+   "壊す",
+   "敵",
+   "破壊"
+  ],
+  "rule": [
+   "定規",
+   "慣習",
+   "支配",
+   "約束",
+   "規則"
+  ],
+  "run": [
+   "傾向がある",
+   "動く",
+   "広がる",
+   "流れ",
+   "流れる",
+   "競走",
+   "逃げる",
+   "連続"
+  ],
+  "rush": [
+   "急ぐ",
+   "走る"
+  ],
+  "safe": [
+   "安全"
+  ],
+  "safety": [
+   "安全"
+  ],
+  "sake": [
+   "利益",
+   "目的"
+  ],
+  "salary": [
+   "報酬",
+   "賃金"
+  ],
+  "sale": [
+   "取引"
+  ],
+  "same": [
+   "等しい"
+  ],
+  "sample": [
+   "見本"
+  ],
+  "sanction": [
+   "免許",
+   "許す"
+  ],
+  "satisfy": [
+   "満たす"
+  ],
+  "say": [
+   "意見",
+   "話す",
+   "述べる"
+  ],
+  "scan": [
+   "読む"
+  ],
+  "scenario": [
+   "筋書き"
+  ],
+  "scene": [
+   "背景",
+   "舞台",
+   "風景"
+  ],
+  "scheme": [
+   "戦略",
+   "計画"
+  ],
+  "scholar": [
+   "生徒",
+   "研究者"
+  ],
+  "school": [
+   "授業",
+   "授業時間",
+   "群れ"
+  ],
+  "scope": [
+   "範囲",
+   "背景",
+   "領域"
+  ],
+  "score": [
+   "得点",
+   "点",
+   "評価"
+  ],
+  "scream": [
+   "叫ぶ",
+   "呼ぶ"
+  ],
+  "screen": [
+   "分ける",
+   "映画"
+  ],
+  "search": [
+   "尋ねる",
+   "捜し求める",
+   "調査"
+  ],
+  "seat": [
+   "せき",
+   "椅子"
+  ],
+  "second": [
+   "瞬間",
+   "認める",
+   "賛成"
+  ],
+  "secretary": [
+   "机"
+  ],
+  "section": [
+   "一部分",
+   "分野",
+   "区分",
+   "地区",
+   "節",
+   "部分",
+   "部門"
+  ],
+  "sector": [
+   "部門"
+  ],
+  "secure": [
+   "安全"
+  ],
+  "security": [
+   "保証",
+   "安全"
+  ],
+  "see": [
+   "会う",
+   "調べる"
+  ],
+  "seed": [
+   "種"
+  ],
+  "seek": [
+   "尋ねる",
+   "追う"
+  ],
+  "segment": [
+   "一部分",
+   "部分"
+  ],
+  "select": [
+   "選ぶ"
+  ],
+  "selection": [
+   "選択"
+  ],
+  "sell": [
+   "扱う",
+   "販売"
+  ],
+  "send": [
+   "入れる",
+   "出す",
+   "送る"
+  ],
+  "sensation": [
+   "感覚",
+   "知覚"
+  ],
+  "sense": [
+   "意識",
+   "感覚",
+   "知覚"
+  ],
+  "sensitive": [
+   "感じやすい"
+  ],
+  "sensitivity": [
+   "感覚"
+  ],
+  "separate": [
+   "切る",
+   "割る",
+   "放す"
+  ],
+  "separately": [
+   "個々に"
+  ],
+  "separation": [
+   "分散"
+  ],
+  "sequence": [
+   "連続",
+   "順序",
+   "順番"
+  ],
+  "series": [
+   "連続"
+  ],
+  "serve": [
+   "出す",
+   "奉仕",
+   "満たす"
+  ],
+  "session": [
+   "会議",
+   "学期"
+  ],
+  "set": [
+   "一組",
+   "仲間",
+   "沈む",
+   "組",
+   "置く"
+  ],
+  "settle": [
+   "沈む"
+  ],
+  "settlement": [
+   "植民地",
+   "決定"
+  ],
+  "several": [
+   "いくらかの"
+  ],
+  "severe": [
+   "危険",
+   "厳しい",
+   "大きい",
+   "恐ろしい",
+   "激しい"
+  ],
+  "sex": [
+   "性"
+  ],
+  "sexuality": [
+   "性"
+  ],
+  "shade": [
+   "幽霊",
+   "影"
+  ],
+  "shake": [
+   "かき乱す",
+   "振る",
+   "揺れる"
+  ],
+  "shape": [
+   "体裁",
+   "像",
+   "型",
+   "形",
+   "形状",
+   "決める"
+  ],
+  "share": [
+   "割り当て",
+   "割合",
+   "役割",
+   "配分"
+  ],
+  "sharp": [
+   "賢い",
+   "鋭い"
+  ],
+  "shell": [
+   "弾丸"
+  ],
+  "shelter": [
+   "防御"
+  ],
+  "shift": [
+   "切り替える",
+   "変わる"
+  ],
+  "shine": [
+   "光り輝く"
+  ],
+  "ship": [
+   "船",
+   "運ぶ"
+  ],
+  "shock": [
+   "地震",
+   "驚かせる"
+  ],
+  "shoot": [
+   "投げる"
+  ],
+  "shop": [
+   "仕事場",
+   "売店",
+   "店"
+  ],
+  "shore": [
+   "支える"
+  ],
+  "short": [
+   "不足",
+   "小さい",
+   "突然"
+  ],
+  "shortly": [
+   "まもなく"
+  ],
+  "shot": [
+   "弾丸",
+   "注射"
+  ],
+  "shout": [
+   "呼ぶ"
+  ],
+  "show": [
+   "発表",
+   "示す",
+   "表す"
+  ],
+  "shut": [
+   "閉める"
+  ],
+  "sick": [
+   "上げる"
+  ],
+  "side": [
+   "側面",
+   "片方",
+   "面"
+  ],
+  "sight": [
+   "眺め",
+   "視力"
+  ],
+  "sign": [
+   "影",
+   "徴候",
+   "身ぶり"
+  ],
+  "significant": [
+   "重い"
+  ],
+  "similar": [
+   "似ている",
+   "同じ",
+   "等しい",
+   "近い"
+  ],
+  "similarity": [
+   "類似"
+  ],
+  "similarly": [
+   "同様に"
+  ],
+  "simply": [
+   "単に"
+  ],
+  "sin": [
+   "犯す"
+  ],
+  "sit": [
+   "掛ける"
+  ],
+  "site": [
+   "場所",
+   "置く"
+  ],
+  "situate": [
+   "見つける"
+  ],
+  "situation": [
+   "地位",
+   "役職",
+   "状態",
+   "状況"
+  ],
+  "size": [
+   "大きさ"
+  ],
+  "sketch": [
+   "下書き",
+   "描く"
+  ],
+  "ski": [
+   "スキー"
+  ],
+  "skiing": [
+   "スキー"
+  ],
+  "skill": [
+   "技能",
+   "腕"
+  ],
+  "skin": [
+   "よじ登る"
+  ],
+  "skip": [
+   "飛ぶ"
+  ],
+  "skirt": [
+   "逃げる",
+   "避ける"
+  ],
+  "sky": [
+   "投げる"
+  ],
+  "slice": [
+   "分け前",
+   "切る"
+  ],
+  "slide": [
+   "滑る"
+  ],
+  "slip": [
+   "下がる"
+  ],
+  "slope": [
+   "勾配"
+  ],
+  "slow": [
+   "ゆっくり"
+  ],
+  "small": [
+   "薄い"
+  ],
+  "smart": [
+   "苦しむ",
+   "賢い"
+  ],
+  "smile": [
+   "笑い"
+  ],
+  "so": [
+   "実に"
+  ],
+  "soccer": [
+   "フットボール"
+  ],
+  "society": [
+   "クラブ",
+   "世界",
+   "交際"
+  ],
+  "soft": [
+   "優しい",
+   "細かい"
+  ],
+  "soil": [
+   "地面",
+   "汚す"
+  ],
+  "solution": [
+   "解決"
+  ],
+  "solvent": [
+   "解決",
+   "解決策"
+  ],
+  "some": [
+   "おおよそ",
+   "およそ",
+   "ほとんど"
+  ],
+  "somebody": [
+   "人",
+   "個人"
+  ],
+  "someone": [
+   "人",
+   "個人"
+  ],
+  "sometime": [
+   "かつての"
+  ],
+  "somewhere": [
+   "どこかへ"
+  ],
+  "son": [
+   "息"
+  ],
+  "soon": [
+   "まもなく"
+  ],
+  "sorry": [
+   "悪い"
+  ],
+  "sort": [
+   "分ける",
+   "型",
+   "様式",
+   "種",
+   "種類"
+  ],
+  "soul": [
+   "心",
+   "精神"
+  ],
+  "sound": [
+   "健康",
+   "声",
+   "深い",
+   "音",
+   "鳴る"
+  ],
+  "sour": [
+   "回す"
+  ],
+  "source": [
+   "起源"
+  ],
+  "space": [
+   "余地",
+   "宇宙",
+   "間隔"
+  ],
+  "span": [
+   "広がる",
+   "時間",
+   "横たわる"
+  ],
+  "speak": [
+   "言う",
+   "話す"
+  ],
+  "speaker": [
+   "議長"
+  ],
+  "specialist": [
+   "専門家"
+  ],
+  "specialty": [
+   "特性"
+  ],
+  "species": [
+   "種",
+   "種類"
+  ],
+  "specific": [
+   "特定の"
+  ],
+  "specifically": [
+   "特に"
+  ],
+  "specimen": [
+   "見本"
+  ],
+  "spectrum": [
+   "範囲"
+  ],
+  "speech": [
+   "演説",
+   "話"
+  ],
+  "speed": [
+   "急ぐ",
+   "走る",
+   "速度"
+  ],
+  "spell": [
+   "書く",
+   "魔法"
+  ],
+  "spend": [
+   "使う"
+  ],
+  "sphere": [
+   "分野",
+   "球",
+   "範囲",
+   "領域"
+  ],
+  "spin": [
+   "回転"
+  ],
+  "spirit": [
+   "心",
+   "気分",
+   "神",
+   "魂"
+  ],
+  "split": [
+   "分ける",
+   "分け前",
+   "切る",
+   "割る"
+  ],
+  "sport": [
+   "運動"
+  ],
+  "spot": [
+   "場所",
+   "点",
+   "立場"
+  ],
+  "spring": [
+   "跳ぶ"
+  ],
+  "square": [
+   "正しい"
+  ],
+  "stable": [
+   "安定",
+   "安定した"
+  ],
+  "stadium": [
+   "競技場"
+  ],
+  "stage": [
+   "板",
+   "段階"
+  ],
+  "stamp": [
+   "型"
+  ],
+  "stance": [
+   "態度",
+   "立場",
+   "見解",
+   "視点"
+  ],
+  "stand": [
+   "位置",
+   "土台",
+   "基礎",
+   "立ち上がる",
+   "立場",
+   "耐える"
+  ],
+  "standard": [
+   "標準"
+  ],
+  "start": [
+   "入口",
+   "取りかかる",
+   "始める",
+   "開始"
+  ],
+  "state": [
+   "国",
+   "州",
+   "状態",
+   "状況",
+   "申し出る",
+   "言う",
+   "話す"
+  ],
+  "statement": [
+   "話"
+  ],
+  "static": [
+   "静止した"
+  ],
+  "station": [
+   "地位"
+  ],
+  "statistic": [
+   "統計"
+  ],
+  "status": [
+   "状態"
+  ],
+  "stay": [
+   "止める"
+  ],
+  "steady": [
+   "安定させる",
+   "安定した"
+  ],
+  "stem": [
+   "止める"
+  ],
+  "step": [
+   "段階"
+  ],
+  "stick": [
+   "棒"
+  ],
+  "still": [
+   "なお",
+   "まだ",
+   "静かに",
+   "静けさ"
+  ],
+  "stir": [
+   "混ぜる"
+  ],
+  "stone": [
+   "岩"
+  ],
+  "stop": [
+   "切る",
+   "抑える",
+   "終える",
+   "終止符",
+   "置く",
+   "閉鎖"
+  ],
+  "storage": [
+   "保存",
+   "倉庫"
+  ],
+  "store": [
+   "倉庫",
+   "売店"
+  ],
+  "storm": [
+   "荒れ狂う"
+  ],
+  "story": [
+   "伝説",
+   "歴史",
+   "物語",
+   "記事",
+   "記述",
+   "話"
+  ],
+  "strategy": [
+   "計画"
+  ],
+  "stream": [
+   "流れ",
+   "流れる"
+  ],
+  "strength": [
+   "力"
+  ],
+  "stress": [
+   "アクセント",
+   "圧力",
+   "強調",
+   "緊張"
+  ],
+  "stretch": [
+   "広がり",
+   "広がる",
+   "延ばす",
+   "引っ張る",
+   "続く"
+  ],
+  "strict": [
+   "厳しい"
+  ],
+  "strictly": [
+   "単に"
+  ],
+  "strike": [
+   "たたく",
+   "打つ"
+  ],
+  "string": [
+   "糸"
+  ],
+  "strong": [
+   "堅い",
+   "安全",
+   "強勢",
+   "激しい"
+  ],
+  "structure": [
+   "建物",
+   "構成",
+   "組織"
+  ],
+  "struggle": [
+   "戦う"
+  ],
+  "student": [
+   "学者",
+   "生徒",
+   "研究者"
+  ],
+  "study": [
+   "スケッチ",
+   "学ぶ",
+   "研究",
+   "調査"
+  ],
+  "stuff": [
+   "材料"
+  ],
+  "style": [
+   "体裁",
+   "型",
+   "手",
+   "方法",
+   "流行"
+  ],
+  "subject": [
+   "主題",
+   "分野",
+   "問題",
+   "国民",
+   "話題"
+  ],
+  "submit": [
+   "述べる"
+  ],
+  "substance": [
+   "中身",
+   "物",
+   "物質",
+   "資産"
+  ],
+  "substitute": [
+   "代理人",
+   "取り替える"
+  ],
+  "substitution": [
+   "交換",
+   "新陳代謝"
+  ],
+  "success": [
+   "達成"
+  ],
+  "such": [
+   "実に"
+  ],
+  "sudden": [
+   "突然"
+  ],
+  "suffer": [
+   "受ける"
+  ],
+  "suggestion": [
+   "提案",
+   "暗示"
+  ],
+  "suit": [
+   "裁判"
+  ],
+  "sum": [
+   "合計"
+  ],
+  "summarize": [
+   "摘む"
+  ],
+  "summary": [
+   "概観"
+  ],
+  "sun": [
+   "日"
+  ],
+  "super": [
+   "大いに",
+   "非常に"
+  ],
+  "supplement": [
+   "付録"
+  ],
+  "supply": [
+   "供給"
+  ],
+  "support": [
+   "援助",
+   "耐える"
+  ],
+  "supporter": [
+   "友人"
+  ],
+  "suppose": [
+   "見なす"
+  ],
+  "supposedly": [
+   "おそらく",
+   "たぶん"
+  ],
+  "sure": [
+   "必ず",
+   "確かに"
+  ],
+  "surely": [
+   "必ず",
+   "確かに"
+  ],
+  "surface": [
+   "表",
+   "面"
+  ],
+  "surgery": [
+   "手術"
+  ],
+  "surprise": [
+   "驚かせる"
+  ],
+  "surprising": [
+   "驚くべき"
+  ],
+  "surround": [
+   "包む",
+   "環境"
+  ],
+  "survey": [
+   "概観",
+   "調査"
+  ],
+  "survive": [
+   "残る",
+   "耐える"
+  ],
+  "suspect": [
+   "疑う"
+  ],
+  "sustain": [
+   "延ばす",
+   "引きずる",
+   "支える",
+   "続ける"
+  ],
+  "swap": [
+   "切り替える",
+   "取り替える"
+  ],
+  "sweep": [
+   "広がり"
+  ],
+  "sweet": [
+   "優しく"
+  ],
+  "swell": [
+   "すばらしい",
+   "良い"
+  ],
+  "swim": [
+   "水泳"
+  ],
+  "swing": [
+   "振る",
+   "揺れる"
+  ],
+  "switch": [
+   "交換",
+   "取り替える"
+  ],
+  "syllabus": [
+   "教科課程"
+  ],
+  "symbol": [
+   "信号",
+   "章"
+  ],
+  "symptom": [
+   "症候"
+  ],
+  "system": [
+   "構成",
+   "機関",
+   "組織",
+   "身体"
+  ],
+  "table": [
+   "延ばす",
+   "机",
+   "表",
+   "食事"
+  ],
+  "take": [
+   "なる",
+   "使う",
+   "借りる",
+   "出す",
+   "利益",
+   "占める",
+   "取り入れる",
+   "取り除く",
+   "受ける",
+   "受け取る",
+   "導く",
+   "得る",
+   "見せる",
+   "読む",
+   "選ぶ",
+   "雇う"
+  ],
+  "tale": [
+   "物語"
+  ],
+  "talent": [
+   "才能"
+  ],
+  "talk": [
+   "会話",
+   "言う",
+   "話す",
+   "談話"
+  ],
+  "tall": [
+   "大きい"
+  ],
+  "tap": [
+   "打つ"
+  ],
+  "target": [
+   "えじき",
+   "獲物",
+   "目標"
+  ],
+  "task": [
+   "事業"
+  ],
+  "taste": [
+   "好み"
+  ],
+  "teach": [
+   "伝える"
+  ],
+  "team": [
+   "組"
+  ],
+  "technique": [
+   "方法"
+  ],
+  "technology": [
+   "科学技術"
+  ],
+  "teenager": [
+   "少年"
+  ],
+  "telephone": [
+   "電話"
+  ],
+  "tell": [
+   "伝える",
+   "言う",
+   "話す",
+   "述べる"
+  ],
+  "tempt": [
+   "引きつける"
+  ],
+  "tend": [
+   "流れる"
+  ],
+  "tendency": [
+   "傾向",
+   "好み"
+  ],
+  "tender": [
+   "優しい",
+   "入札",
+   "出す",
+   "暖かい",
+   "柔らかい",
+   "申し出る",
+   "痛い"
+  ],
+  "tension": [
+   "緊張"
+  ],
+  "term": [
+   "言う"
+  ],
+  "terminology": [
+   "専門用語"
+  ],
+  "terrible": [
+   "ものすごい",
+   "厳しい",
+   "恐ろしい",
+   "激しい"
+  ],
+  "territory": [
+   "地区",
+   "地域"
+  ],
+  "test": [
+   "試験"
+  ],
+  "text": [
+   "文"
+  ],
+  "theme": [
+   "モチーフ",
+   "報告書",
+   "話題",
+   "論文"
+  ],
+  "theory": [
+   "体系",
+   "原理",
+   "定理"
+  ],
+  "thereby": [
+   "それによって"
+  ],
+  "thesis": [
+   "学位論文",
+   "論文"
+  ],
+  "thick": [
+   "深い"
+  ],
+  "thing": [
+   "でき事",
+   "事",
+   "事柄",
+   "品物",
+   "物"
+  ],
+  "think": [
+   "企てる",
+   "考え"
+  ],
+  "through": [
+   "から"
+  ],
+  "throw": [
+   "投げる",
+   "振る"
+  ],
+  "tie": [
+   "引き分け"
+  ],
+  "tight": [
+   "厳しい"
+  ],
+  "time": [
+   "時",
+   "時代"
+  ],
+  "tiny": [
+   "小さい"
+  ],
+  "tissue": [
+   "組織"
+  ],
+  "title": [
+   "権利",
+   "目"
+  ],
+  "today": [
+   "今",
+   "最近",
+   "現在"
+  ],
+  "together": [
+   "同時に"
+  ],
+  "tone": [
+   "アクセント",
+   "緊張",
+   "音"
+  ],
+  "too": [
+   "余り"
+  ],
+  "tool": [
+   "道具"
+  ],
+  "top": [
+   "越える",
+   "頭"
+  ],
+  "topic": [
+   "主題",
+   "話題"
+  ],
+  "total": [
+   "なる",
+   "合計"
+  ],
+  "totally": [
+   "およそ",
+   "まったく",
+   "全く"
+  ],
+  "touch": [
+   "感動させる",
+   "接触"
+  ],
+  "tough": [
+   "堅い",
+   "強い"
+  ],
+  "tower": [
+   "円柱",
+   "柱"
+  ],
+  "toy": [
+   "引く",
+   "掛ける",
+   "演じる"
+  ],
+  "trace": [
+   "描く",
+   "書く",
+   "跡",
+   "追う"
+  ],
+  "track": [
+   "トラック",
+   "水路",
+   "路線",
+   "進路",
+   "道",
+   "道筋"
+  ],
+  "trade": [
+   "交換",
+   "取引",
+   "売る",
+   "職業"
+  ],
+  "tradition": [
+   "性",
+   "慣習",
+   "習慣",
+   "風"
+  ],
+  "traffic": [
+   "交渉"
+  ],
+  "trail": [
+   "小道",
+   "跡"
+  ],
+  "train": [
+   "教える",
+   "育てる"
+  ],
+  "trait": [
+   "特徴",
+   "特質"
+  ],
+  "transaction": [
+   "交渉",
+   "取引"
+  ],
+  "transcribe": [
+   "写す"
+  ],
+  "transcription": [
+   "写し"
+  ],
+  "transfer": [
+   "伝える",
+   "輸送"
+  ],
+  "transform": [
+   "変える"
+  ],
+  "transformation": [
+   "変化",
+   "移行"
+  ],
+  "transition": [
+   "変化"
+  ],
+  "transmission": [
+   "伝達"
+  ],
+  "transmit": [
+   "伝える"
+  ],
+  "transport": [
+   "交通",
+   "輸送",
+   "運ぶ"
+  ],
+  "transportation": [
+   "交通"
+  ],
+  "trap": [
+   "網"
+  ],
+  "travel": [
+   "動く",
+   "行く"
+  ],
+  "treat": [
+   "扱う"
+  ],
+  "tremendous": [
+   "すばらしい",
+   "大きい",
+   "恐ろしい"
+  ],
+  "trend": [
+   "傾向",
+   "流れ",
+   "流行"
+  ],
+  "trial": [
+   "苦難",
+   "試験"
+  ],
+  "trigger": [
+   "開始"
+  ],
+  "trip": [
+   "旅行"
+  ],
+  "trivial": [
+   "小さい",
+   "細かい"
+  ],
+  "trouble": [
+   "かき乱す",
+   "問題",
+   "心配",
+   "悩ます",
+   "故障"
+  ],
+  "true": [
+   "明らかに",
+   "正しい",
+   "真実",
+   "確かに"
+  ],
+  "truly": [
+   "まったく",
+   "事実",
+   "全く",
+   "実に",
+   "実際に",
+   "本当に",
+   "正しく",
+   "現実",
+   "真実"
+  ],
+  "trust": [
+   "信用",
+   "信頼",
+   "頼む",
+   "頼る"
+  ],
+  "truth": [
+   "事実"
+  ],
+  "try": [
+   "企てる",
+   "努力"
+  ],
+  "tube": [
+   "管"
+  ],
+  "tune": [
+   "主題",
+   "節"
+  ],
+  "turn": [
+   "なる",
+   "回転",
+   "回転させる",
+   "変える",
+   "変わる",
+   "変化",
+   "曲げる"
+  ],
+  "tutor": [
+   "教える"
+  ],
+  "twice": [
+   "再び"
+  ],
+  "twist": [
+   "曲げる"
+  ],
+  "type": [
+   "種類"
+  ],
+  "ultimately": [
+   "ついに",
+   "最終的に"
+  ],
+  "understand": [
+   "知っている"
+  ],
+  "undertake": [
+   "企てる",
+   "取りかかる"
+  ],
+  "union": [
+   "同盟",
+   "結合",
+   "統合",
+   "連盟"
+  ],
+  "universe": [
+   "存在",
+   "宇宙"
+  ],
+  "university": [
+   "大学"
+  ],
+  "unstable": [
+   "不安定"
+  ],
+  "upset": [
+   "かき乱す",
+   "心配"
+  ],
+  "urge": [
+   "衝動"
+  ],
+  "use": [
+   "消費",
+   "目的"
+  ],
+  "usually": [
+   "いつも"
+  ],
+  "utilize": [
+   "使う"
+  ],
+  "validity": [
+   "有効性"
+  ],
+  "value": [
+   "価格"
+  ],
+  "vapor": [
+   "気体"
+  ],
+  "variation": [
+   "変形"
+  ],
+  "variety": [
+   "変化",
+   "多様性",
+   "種類"
+  ],
+  "vary": [
+   "動く",
+   "違う"
+  ],
+  "velocity": [
+   "速さ"
+  ],
+  "venture": [
+   "冒険"
+  ],
+  "version": [
+   "変形",
+   "版",
+   "解釈"
+  ],
+  "very": [
+   "ちょうど",
+   "まったく",
+   "事実",
+   "余り",
+   "大いに",
+   "実に",
+   "実際に",
+   "本当に",
+   "正しく",
+   "真実",
+   "非常に"
+  ],
+  "vessel": [
+   "容器",
+   "管",
+   "船"
+  ],
+  "video": [
+   "テレビ",
+   "絵"
+  ],
+  "view": [
+   "意見",
+   "態度",
+   "立場",
+   "考え",
+   "考える",
+   "観察",
+   "評価"
+  ],
+  "village": [
+   "町"
+  ],
+  "violent": [
+   "激しい"
+  ],
+  "virtue": [
+   "道徳"
+  ],
+  "vision": [
+   "空想",
+   "視力"
+  ],
+  "visitor": [
+   "観光客"
+  ],
+  "vital": [
+   "必要"
+  ],
+  "voice": [
+   "言う"
+  ],
+  "volition": [
+   "決心"
+  ],
+  "volume": [
+   "大きさ",
+   "量"
+  ],
+  "volunteer": [
+   "申し出る"
+  ],
+  "vote": [
+   "投票"
+  ],
+  "voyage": [
+   "旅行"
+  ],
+  "wage": [
+   "報酬",
+   "給与"
+  ],
+  "wake": [
+   "結果"
+  ],
+  "walk": [
+   "職業"
+  ],
+  "wall": [
+   "囲む"
+  ],
+  "want": [
+   "不足",
+   "必要なもの",
+   "望む",
+   "貧困",
+   "願う"
+  ],
+  "warm": [
+   "優しい",
+   "厚い",
+   "新しい"
+  ],
+  "watch": [
+   "見張り"
+  ],
+  "water": [
+   "注ぐ"
+  ],
+  "wave": [
+   "振る"
+  ],
+  "way": [
+   "手",
+   "方向",
+   "方法",
+   "様式",
+   "道",
+   "道筋",
+   "部分"
+  ],
+  "weak": [
+   "淡い",
+   "薄い"
+  ],
+  "weakness": [
+   "傷",
+   "欠点"
+  ],
+  "wear": [
+   "つける",
+   "衣類"
+  ],
+  "weather": [
+   "耐える"
+  ],
+  "web": [
+   "巣",
+   "織物"
+  ],
+  "welfare": [
+   "幸福"
+  ],
+  "well": [
+   "よい",
+   "健康",
+   "十分に",
+   "確かに",
+   "良い"
+  ],
+  "wet": [
+   "湿気"
+  ],
+  "whale": [
+   "大男"
+  ],
+  "wheel": [
+   "輪"
+  ],
+  "while": [
+   "時",
+   "時間"
+  ],
+  "white": [
+   "青白い"
+  ],
+  "whole": [
+   "およそ",
+   "まったく",
+   "全く"
+  ],
+  "why": [
+   "理由"
+  ],
+  "wide": [
+   "広い",
+   "広く"
+  ],
+  "widely": [
+   "大いに",
+   "広く"
+  ],
+  "wife": [
+   "女"
+  ],
+  "wild": [
+   "激しい",
+   "自然"
+  ],
+  "will": [
+   "意志"
+  ],
+  "win": [
+   "得る"
+  ],
+  "wing": [
+   "側面",
+   "飛ぶ"
+  ],
+  "winner": [
+   "優勝者"
+  ],
+  "wisdom": [
+   "知識"
+  ],
+  "wise": [
+   "賢い"
+  ],
+  "wish": [
+   "夢",
+   "好む",
+   "望む",
+   "祈る"
+  ],
+  "withdraw": [
+   "下がる",
+   "出す",
+   "引き出す"
+  ],
+  "within": [
+   "中へ"
+  ],
+  "wonder": [
+   "疑う"
+  ],
+  "wonderful": [
+   "すばらしい"
+  ],
+  "word": [
+   "表す",
+   "言う",
+   "話す",
+   "述べる"
+  ],
+  "work": [
+   "仕事",
+   "創作",
+   "労働",
+   "動く",
+   "本"
+  ],
+  "workshop": [
+   "仕事場",
+   "工場"
+  ],
+  "world": [
+   "地球",
+   "存在",
+   "宇宙",
+   "現実",
+   "社会"
+  ],
+  "worried": [
+   "心配"
+  ],
+  "worry": [
+   "心配"
+  ],
+  "worth": [
+   "価値"
+  ],
+  "wound": [
+   "傷つける"
+  ],
+  "wrap": [
+   "覆う"
+  ],
+  "write": [
+   "作る",
+   "認める"
+  ],
+  "writer": [
+   "著者"
+  ],
+  "yard": [
+   "庭"
+  ],
+  "yet": [
+   "なお"
+  ],
+  "yield": [
+   "与える",
+   "利益",
+   "収穫"
+  ],
+  "young": [
+   "子",
+   "小さい",
+   "新しい"
+  ],
+  "zone": [
+   "地区",
+   "地域"
+  ]
+ },
+ "specific": {
+  "light": {
+   "淡い": [
+    "pale",
+    "thin"
+   ],
+   "火をつける": [
+    "fire",
+    "burn"
+   ]
+  },
+  "bank": {
+   "川岸": [
+    "shore",
+    "coast"
+   ]
+  },
+  "run": {
+   "経営する": [
+    "manage",
+    "control"
+   ],
+   "作動する": [
+    "operate",
+    "activate"
+   ],
+   "流れる": [
+    "stream"
+   ]
+  },
+  "book": {
+   "予約する": [
+    "reserve"
+   ]
+  },
+  "match": {
+   "一致する": [
+    "fit",
+    "agree",
+    "equal"
+   ]
+  },
+  "spring": {
+   "泉": [
+    "stream"
+   ]
+  },
+  "bear": {
+   "耐える": [
+    "stand"
+   ]
+  }
+ }
+}

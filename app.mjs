@@ -1,4 +1,4 @@
-import {vocabulary,previousPractice,notePractice,soloPicker,config as C,dictionary,initial,draw,step,match,W,H,line,rescueWord,landing,pairPhase,excludeRecent,retirePair,difficulties,setDifficulty,splitDeck,pairAge,advancePair,pace,pairScore,crowdFactor,studyRows,reviewList} from './engine.mjs'
+import {senseDeck,migrateSenses,vocabulary,previousPractice,notePractice,soloPicker,config as C,dictionary,initial,draw,step,match,W,H,line,rescueWord,landing,pairPhase,excludeRecent,retirePair,difficulties,setDifficulty,splitDeck,pairAge,advancePair,pace,pairScore,crowdFactor,studyRows,reviewList} from './engine.mjs'
 const $=id=>document.getElementById(id)
 const modal=$('modal'),field=$('field')
 // Storage stays independent of the service worker's release-specific caches.
@@ -103,7 +103,7 @@ $('records').onclick=()=>{
  modal.prepend(modal.querySelector('button'))
  modal.firstChild.className='backRecords'
 }
-$('help').onclick=()=>popup('遊び方',`<span class="sample">apple</span> ＋ <span class="sample jp">りんご</span><ol><li>ひとりでは苦手な単語や長く解いていない単語を優先します。対戦は学習履歴を使わず、個人の履歴にも残りません。</li><li>ひとりの時間制は、指定時間まで生き残ればクリアです。10問正解するごとに落下が速くなります。盤面が20個を超えると、通常の落下間隔と、警告・凍結までの時間が少しずつ延びます（40個で最大25％）。</li><li>最初はペアがありません。開始時は英語から交互に${C.dropInterval/1000}秒ごとに落ちてきます。</li><li>上の白い形は空きの大きい場所に自動で並びます。上の帯をタップかドラッグすると落下位置を変更できます。点線の枠は着地予想です。</li><li>同じ意味の青と赤を順にタップ。どちらが先でもOK！ ペアが揃ったときの落下中は100点。着地後はペアが揃ってから凍結までの残り時間に応じて、最低2点まで下がります。同じペアは再挑戦まで出ません。</li><li>選択中は黄色の枠が付きます。同じ色で選び直し、もう一度タップか背景で解除できます。</li><li>通常は両方を選べるようになってから${C.warnAfter/1000}秒で片方がオレンジ色に点滅。${C.freezeAfter/1000}秒で両方が灰色になり、3個追加されます。凍結中は選べず、10秒後に得点なしで消えます。凍結で消えたペアは再登場します。</li><li>間違えると1個自動で追加され、予告の形が更新されます。積み上がるほどペアが出やすくなります。赤線を越えて止まると、ペアを選べる状態から${C.dropInterval/1000}秒間が最後のチャンス。ペアがなければ終了しません。</li></ol>`)
+$('help').onclick=()=>popup('遊び方',`<span class="sample">apple</span> ＋ <span class="sample jp">りんご</span><ol><li>ひとりでは苦手な単語や長く解いていない単語を優先します。対戦は学習履歴を使わず、個人の履歴にも残りません。</li><li>ひとりの時間制は、指定時間まで生き残ればクリアです。10問正解するごとに落下が速くなります。盤面が20個を超えると、通常の落下間隔と、警告・凍結までの時間が少しずつ延びます（40個で最大25％）。</li><li>最初はペアがありません。開始時は英語から交互に${C.dropInterval/1000}秒ごとに落ちてきます。</li><li>上の白い形は空きの大きい場所に自動で並びます。上の帯をタップかドラッグすると落下位置を変更できます。点線の枠は着地予想です。</li><li>同じ意味の青と赤を順にタップ。どちらが先でもOK！ ペアが揃ったときの落下中は100点。着地後はペアが揃ってから凍結までの残り時間に応じて、最低2点まで下がります。同じ英単語でも意味が違えば別の問題です。同じつづりの問題は同時には出ません。</li><li>選択中は黄色の枠が付きます。同じ色で選び直し、もう一度タップか背景で解除できます。</li><li>通常は両方を選べるようになってから${C.warnAfter/1000}秒で片方がオレンジ色に点滅。${C.freezeAfter/1000}秒で両方が灰色になり、3個追加されます。凍結中は選べず、10秒後に得点なしで消えます。凍結で消えたペアは再登場します。</li><li>間違えると1個自動で追加され、予告の形が更新されます。積み上がるほどペアが出やすくなります。赤線を越えて止まると、ペアを選べる状態から${C.dropInterval/1000}秒間が最後のチャンス。ペアがなければ終了しません。</li></ol>`)
 function settings(){
  popup('設定','<div id="settingRow"></div><small id="timing"></small><small>盤面が20個を超えると、落下間隔と警告・凍結までの時間が最大25％延びます。</small><small><a href="SOURCES.txt" target="_blank" rel="noopener">教材の出典・ライセンス</a></small>')
  const row=document.createElement('button')
@@ -129,7 +129,7 @@ function historyDetail({labels,stats,result}){
  }
  detail.append(summary)
  const status=document.createElement('small')
- status.textContent='直近の結果　'+({quick:'即答',hinted:'ヒント後',expired:'時間切れ',ng:'誤答'}[result]||'未回答')
+ status.textContent=(stats.some(s=>s.legacy)?'旧版の合算記録　':'直近の結果　')+({quick:'即答',hinted:'ヒント後',expired:'時間切れ',ng:'誤答'}[result]||'未回答')
  detail.append(status)
  for(const s of stats){
   const info=document.createElement('small')
@@ -256,7 +256,7 @@ function place(b,pos,init=false){
   // Only the older tile owns the timer, even after gravity reorders the board.
   partner.mate=b
  }
- const key=v.lang+v.label
+ const key=v.lang+v.sense
  const history=battle?{}:data.history
  b.s=history[key]??={label:v.label,answers:[...v.links].map(a=>a.label).join(' / '),n:0,ok:0,ng:0,ms:0}
  b.s.n++;b.s.last=Date.now()
@@ -360,7 +360,13 @@ function tickPairs(dt,factor){
     t.frozen=true
     t.el.classList.add('frozen')
    }
-   missed(a,b);save()
+   missed(a,b)
+   const frozenAt=Date.now()
+   for(const t of [a,b]){
+    t.s.expired=(t.s.expired||0)+1
+    t.s.lastExpired=frozenAt
+   }
+   save()
    record(groups.missed,a,b)
    burst+=C.freezePenalty
    const msg=document.createElement('div')
@@ -374,8 +380,6 @@ function tickPairs(dt,factor){
  if(expired.size){
   for(const t of expired){
    practice?.expired(t.v,sequence)
-   t.s.expired=(t.s.expired||0)+1
-   t.s.lastExpired=Date.now()
    t.el.remove()
   }
   save()
@@ -858,10 +862,13 @@ if('serviceWorker' in navigator&&location.protocol!=='file:'){
   window.addEventListener('online',refresh)
  }).catch(()=>{})
 }
-let senior,conflicts
+let senior,conflicts,senses
 function makeDeck(){
- return dictionary(vocabulary(rows,senior,data.level),data.level,true,conflicts)
+ return senseDeck(vocabulary(rows,senior,data.level),data.level,conflicts,senses)
 }
-Promise.all(['words.json','senior.json','conflicts.json'].map(path=>fetch(path).then(r=>r.json()))).then(d=>{
- ;[rows,senior,conflicts]=d;$('start').disabled=false;$('start').onclick=start;requestAnimationFrame(loop)
+Promise.all(['words.json','senior.json','conflicts.json','senses.json'].map(path=>fetch(path).then(r=>r.json()))).then(d=>{
+ ;[rows,senior,conflicts,senses]=d
+ migrateSenses(data,vocabulary(rows,senior,9))
+ save()
+ $('start').disabled=false;$('start').onclick=start;requestAnimationFrame(loop)
 }).catch(()=>popup('教材を読み込めません','通信を確認し、再読み込みしてください。'))
