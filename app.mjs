@@ -491,13 +491,13 @@ for(const type of ['pointerdown','pointermove','keydown','click']){
  document.addEventListener(type,e=>{
   if(!active||(!battle&&!Number.isFinite(durationLimit)))return
   advance(performance.now())
-  if(!active||(battle?.settling&&!e.target.closest('#pause'))){e.stopImmediatePropagation();e.preventDefault()}
+  if(!active){e.stopImmediatePropagation();e.preventDefault()}
  },true)
 }
 field.onpointerdown=clear
 function select(b){
  if(reviewing)return reveal(b)
- if(!active||battle?.settling||b.frozen||elapsed<locked||!blocks.includes(b))return
+ if(!active||b.frozen||elapsed<locked||!blocks.includes(b))return
  const a=chosen;clear()
  if(a===b)return
  if(!a||a.v.lang===b.v.lang){chosen=b;b.el.classList.add('chosen');return}
@@ -628,21 +628,11 @@ function advance(now){
   return
  }
  if(!active)return
- if(battle?.settling){
-  step(blocks,Math.max(0,now-last)/1000,600)
-  last=now
-  render()
-  if(blocks.every(b=>b.rest)){
-   battle.settling=false
-   turnEnd(battle.pendingEnd)
-  }
-  return
- }
  const limit=battle?battle.round*TURN:durationLimit
  const until=Math.min(limit,elapsed+Math.max(0,now-last))
  last=now
  // Substep long frames without letting the outgoing player exceed the turn limit.
- while(active&&!battle?.settling&&elapsed<until){
+ while(active&&elapsed<until){
   const dt=Math.min(100,until-elapsed)
   elapsed=Math.min(until,elapsed+dt)
   if(!battle&&elapsed>=limit){
@@ -652,7 +642,7 @@ function advance(now){
  }
  if(!active)return
  render()
- if(battle&&!battle.settling&&elapsed>=limit)settleTurn()
+ if(battle&&elapsed>=limit)turnEnd()
 }
 function simulate(dt){
   // Keep the existing fraction of the countdown when the board changes.
@@ -721,7 +711,7 @@ function statusBar(){
 function start(){
  if(battle){battle=null;statusBar()}
  if(!versus){begin();return}
- popup('ふたり対戦',`<p>先攻は青、後攻はオレンジ。各30秒、着地後に4秒で交代します。</p>
+ popup('ふたり対戦',`<p>先攻は青、後攻はオレンジ。各30秒で落下中でも停止し、4秒で交代します。次の自分の番で同じ位置から再開します。</p>
  <fieldset id="seating"><legend>交代方法</legend>
  <label><input type="radio" name="seat" value="pass"><span>手渡し<small>画面の向きを変えずに端末を渡す</small></span></label>
  <label><input type="radio" name="seat" value="face"><span>向かい合う<small>端末を置いたまま交代時に180°回転</small></span></label>
@@ -768,14 +758,6 @@ function playTurn(){
  else newBoard(battle.decks[battle.side])
  resume()
 }
-// At zero, advance gravity alone. Neither player gains extra playing time.
-function settleTurn(ended=false){
- if(blocks.every(b=>b.rest))return turnEnd(ended)
- battle.settling=true
- battle.pendingEnd=ended
- drag=null
- $('timeTitle').textContent='着地中'
-}
 function turnEnd(ended=false){
  active=false
  battle.ended ||= ended
@@ -812,7 +794,7 @@ function home(){
 }
 function resume(){modal.close();last=performance.now();active=true;syncScreen()}
 function finish(title='ゲームオーバー'){
- if(battle)return settleTurn(true)
+ if(battle)return turnEnd(true)
  for(const a of blocks)if(a.mate)missed(a,a.mate)
  save()
  active=false;syncScreen();finalTitle=title
