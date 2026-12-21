@@ -72,7 +72,7 @@ function recordKey(mode,level=data.level,difficulty=data.difficulty){
 function award(score,player=''){
  const key=recordKey(battle?data.duelMode:data.duration)
  const old=data.bests[key]
- if(old&&score<=old.score)return '<small>最高得点　'+old.score+' 点</small>'
+ if(old&&score<=old.score)return ''
  data.bests[key]={score,player,time:Date.now()}
  save()
  if(!score)return ''
