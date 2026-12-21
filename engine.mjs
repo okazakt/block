@@ -147,6 +147,7 @@ export function landing(width,height,board,target=null){
 }
 
 export function pairPhase(age){
+ age=Math.round(age*1000)/1000 // Ignore sub-microsecond drift from fractional frame times.
  if(age>=config.freezeAfter+config.frozenDuration)return 'expired'
  if(age>=config.freezeAfter)return 'frozen'
  if(age>=config.warnAfter)return 'warning'
@@ -179,7 +180,7 @@ export function pairAge(a,b,now,allowFalling){
   if(!allowFalling&&(!a.rest||!b.rest))return null
   a.since=b.since=now
  }
- return now-a.since
+ return now-a.since-(a.relief||0)
 }
 
 // Preserve warning timers while moving through the three difficulty speeds.
@@ -199,7 +200,7 @@ export function pairScore(age,falling){
  return 2+Math.floor((config.correctScore-2)*remaining)
 }
 
-// Apply only to the ordinary spawn clock, never to movement or pair timers.
+// Shared by normal drops and the countdown before freezing.
 export const crowdFactor=count=>1+Math.min(20,Math.max(0,count-20))/80
 
 export function studyRows(history){
@@ -229,4 +230,13 @@ export function studyRows(history){
 export function reviewList(rows,key){
  if(key==='all')return rows
  return rows.filter(row=>row.result===key).sort((a,b)=>b.priority-a.priority||b.resultTime-a.resultTime)
+}
+
+// Preserve actual answer times and run the frozen phase at normal speed.
+export function advancePair(a,b,now,dt,factor){
+ const age=pairAge(a,b,now,true)
+ const remaining=Math.max(0,config.freezeAfter-(age-dt))
+ const extra=Math.min(dt/factor,remaining)*(factor-1)
+ a.relief=b.relief=(a.relief||0)+extra
+ return age-extra
 }

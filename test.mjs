@@ -230,3 +230,31 @@ assert.deepEqual(filtered('hinted'),[])
 past['1赤'].success=5000
 assert.deepEqual(filtered('ng'),['blue'])
 assert.equal(filtered('all').length,2)
+
+import {advancePair} from './engine.mjs'
+for(const count of [16,30,40,50]){
+ const a={},b={},factor=crowdFactor(count)
+ pairAge(a,b,0,true)
+ let now=0
+ for(const [base,phase] of [[scoring.warnAfter,'warning'],[scoring.freezeAfter,'frozen'],[scoring.freezeAfter+10000,'expired']]){
+  const end=base+(factor-1)*Math.min(scoring.freezeAfter,base)
+  assert.equal(pairPhase(advancePair(a,b,end,end-now,factor)),phase)
+  assert.equal(pairAge(b,a,end,true),base)
+  now=end
+ }
+}
+{
+ const a={},b={}
+ pairAge(a,b,0,true)
+ assert.equal(advancePair(a,b,5000,5000,1.25),4000)
+ assert.equal(advancePair(a,b,8000,3000,1),7000)
+ assert.equal(a.since,0)
+}
+{
+ const a={},b={}
+ pairAge(a,b,0,true)
+ const end=scoring.warnAfter*crowdFactor(30)
+ for(let t=100;t<=end;t+=100){
+  assert.equal(pairPhase(advancePair(a,b,t,100,crowdFactor(30))),t===end?'warning':'live')
+ }
+}
