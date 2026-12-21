@@ -10,7 +10,7 @@ export function setDifficulty(key){
 }
 export const pick=a=>a[Math.floor(Math.random()*a.length)]
 export const match=(a,b)=>a.lang!==b.lang&&a.links.has(b)
-export function dictionary(rows,level=3,restrict=true){
+export function dictionary(rows,level=3,restrict=true,conflicts=null){
  const by=[new Map(),new Map()], groups=new Map(), meanings=new Map()
  for(const r of rows){
   const pair=[r.english,r.japanese].map((label,lang)=>{
@@ -31,6 +31,7 @@ export function dictionary(rows,level=3,restrict=true){
    (a.lang===b.lang?a.ban:a.links).add(b)
  for(const group of groups.values())for(const p of group)for(const q of group)
    if(p[0]!==q[0])for(const a of p)for(const b of q)if(!match(a,b))a.ban.add(b)
+ if(conflicts)excludeConflicts(by,conflicts)
  return by.map(map=>[...map.values()].filter(v=>v.level<=level))
 }
 // Roll once per actual drop. Reuse the exclusion if a preview is recalculated.
@@ -290,4 +291,32 @@ export function soloPicker(deck,records,now=Date.now(),random=Math.random){
   retry.delete(v)
   for(const w of v.links)retry.delete(w)
  }}
+}
+// Resolve references to the original junior entries without duplicating spellings.
+export function vocabulary(junior,senior,level){
+ if(level<=3)return junior
+ const selected=senior.filter(row=>level>=8||row.band===level-3)
+ const names=new Set(selected.map(row=>row.english))
+ return junior.filter(row=>level===9||names.has(row.english)).concat(
+  selected.filter(row=>row.japanese).map(row=>({...row,meaningId:row.japanese,level:row.band+3})))
+}
+function excludeConflicts(by,conflicts){
+ // Both faces of each card must have the same exclusions. Include every
+ // spelling sharing a translation, but never suppress an actual answer.
+ const families=new Map()
+ for(const word of by[0].values()){
+  if(families.has(word))continue
+  const family=new Set([word])
+  for(const tile of family){
+   families.set(tile,family)
+   for(const answer of tile.links)family.add(answer)
+  }
+  for(const a of family)for(const b of family)if(!match(a,b))a.ban.add(b)
+ }
+ for(const names of Object.values(conflicts)){
+  const group=new Set(names.map(name=>families.get(by[0].get(name))).filter(Boolean))
+  if(group.size<2)continue
+  for(const f of group)for(const g of group)if(f!==g)
+   for(const a of f)for(const b of g)a.ban.add(b)
+ }
 }

@@ -1,4 +1,4 @@
-import {previousPractice,notePractice,soloPicker,config as C,dictionary,initial,draw,step,match,W,H,line,rescueWord,landing,pairPhase,excludeRecent,retirePair,difficulties,setDifficulty,splitDeck,pairAge,advancePair,pace,pairScore,crowdFactor,studyRows,reviewList} from './engine.mjs'
+import {vocabulary,previousPractice,notePractice,soloPicker,config as C,dictionary,initial,draw,step,match,W,H,line,rescueWord,landing,pairPhase,excludeRecent,retirePair,difficulties,setDifficulty,splitDeck,pairAge,advancePair,pace,pairScore,crowdFactor,studyRows,reviewList} from './engine.mjs'
 const $=id=>document.getElementById(id)
 const modal=$('modal'),field=$('field')
 // Storage stays independent of the service worker's release-specific caches.
@@ -23,7 +23,7 @@ if(![0,5,10].includes(data.duration))data.duration=0
 data.duelMode??='fixed'
 const choices={
  duelMode:['対戦形式',[['fixed','5ラウンド'],['survival','エンドレス']]],
- level:['学習レベル',[[1,'中1'],[2,'中1〜中2'],[3,'中1〜中3']]],
+ level:['学習レベル',[[1,'中1'],[2,'中1〜中2'],[3,'中1〜中3'],[4,'高校 Lv.1 基礎'],[5,'高校 Lv.2 標準'],[6,'高校 Lv.3 中上級'],[7,'高校 Lv.4 発展・学術'],[8,'高校 全範囲'],[9,'中高 全範囲']]],
  difficulty:['難易度',Object.entries(difficulties).map(([key,d])=>[key,d.label])],
  duration:['モード',[[0,'エンドレス'],[5,'5分間'],[10,'10分間']]]
 }
@@ -36,6 +36,11 @@ function bindChoice(button,key,back=()=>modal.close()){
   for(const [value,label] of options){
    const option=document.createElement('button')
    option.textContent=label
+   if(key==='level'&&value>3){
+    const desc=document.createElement('small')
+    desc.textContent=['NGSL 1〜1,000位','NGSL 1,001〜2,000位','NGSL 2,001〜2,800位','NAWL 全957語','Lv.1〜4・3,757語','重複を除く3,976語'][value-4]
+    option.append(desc)
+   }
    option.setAttribute('aria-pressed',value===data[key])
    option.onclick=()=>{
     data[key]=value
@@ -46,7 +51,12 @@ function bindChoice(button,key,back=()=>modal.close()){
    }
    $('options').append(option)
   }
-  $('options').querySelector('[aria-pressed=true]').focus({preventScroll:true})
+  const selected=$('options').querySelector('[aria-pressed=true]')
+  selected.focus({preventScroll:true})
+  if(key==='level'){
+   $('options').className='ranges'
+   selected.scrollIntoView({block:'nearest'})
+  }
  }
 }
 for(const key of Object.keys(choices))bindChoice($(key),key)
@@ -95,7 +105,7 @@ $('records').onclick=()=>{
 }
 $('help').onclick=()=>popup('遊び方',`<span class="sample">apple</span> ＋ <span class="sample jp">りんご</span><ol><li>ひとりでは苦手な単語や長く解いていない単語を優先します。対戦は学習履歴を使わず、個人の履歴にも残りません。</li><li>ひとりの時間制は、指定時間まで生き残ればクリアです。10問正解するごとに落下が速くなります。盤面が20個を超えると、通常の落下間隔と、警告・凍結までの時間が少しずつ延びます（40個で最大25％）。</li><li>最初はペアがありません。開始時は英語から交互に${C.dropInterval/1000}秒ごとに落ちてきます。</li><li>上の白い形は空きの大きい場所に自動で並びます。上の帯をタップかドラッグすると落下位置を変更できます。点線の枠は着地予想です。</li><li>同じ意味の青と赤を順にタップ。どちらが先でもOK！ ペアが揃ったときの落下中は100点。着地後はペアが揃ってから凍結までの残り時間に応じて、最低2点まで下がります。同じペアは再挑戦まで出ません。</li><li>選択中は黄色の枠が付きます。同じ色で選び直し、もう一度タップか背景で解除できます。</li><li>通常は両方を選べるようになってから${C.warnAfter/1000}秒で片方がオレンジ色に点滅。${C.freezeAfter/1000}秒で両方が灰色になり、3個追加されます。凍結中は選べず、10秒後に得点なしで消えます。凍結で消えたペアは再登場します。</li><li>間違えると1個自動で追加され、予告の形が更新されます。積み上がるほどペアが出やすくなります。赤線を越えて止まると、ペアを選べる状態から${C.dropInterval/1000}秒間が最後のチャンス。ペアがなければ終了しません。</li></ol>`)
 function settings(){
- popup('設定','<div id="settingRow"></div><small id="timing"></small><small>盤面が20個を超えると、落下間隔と警告・凍結までの時間が最大25％延びます。</small>')
+ popup('設定','<div id="settingRow"></div><small id="timing"></small><small>盤面が20個を超えると、落下間隔と警告・凍結までの時間が最大25％延びます。</small><small><a href="SOURCES.txt" target="_blank" rel="noopener">教材の出典・ライセンス</a></small>')
  const row=document.createElement('button')
  row.className='level'
  bindChoice(row,'difficulty',settings)
@@ -436,7 +446,8 @@ function record(group,a,b){
  group.set(JSON.stringify(words),words)
 }
 function translation(tile){
- const {label,answers}=tile.s
+ const {label}=tile.v
+ const answers=[...tile.v.links].map(v=>v.label).join(' / ')
  return tile.v.lang?[answers,label]:[label,answers]
 }
 function wordRow(words){
@@ -540,7 +551,7 @@ function select(b){
     deck=battle.decks[battle.side]
     for(const v of deck.flat())v.solved.clear()
    }else{
-    deck=dictionary(rows,data.level,true)
+    deck=makeDeck()
     practice=soloPicker(deck,data.practice)
    }
    reserve()
@@ -725,7 +736,7 @@ function begin(){
  modal.close()
  active=false;waiting=false
  $('home').hidden=true;$('play').hidden=false
- const all=dictionary(rows,data.level,true)
+ const all=makeDeck()
  battle=versus?{survival:data.duelMode==='survival',side:0,round:1,states:[],decks:splitDeck(all),ended:false}:null
  statusBar()
  if(battle)passTo(0)
@@ -847,6 +858,10 @@ if('serviceWorker' in navigator&&location.protocol!=='file:'){
   window.addEventListener('online',refresh)
  }).catch(()=>{})
 }
-fetch('words.json').then(r=>r.json()).then(d=>{
- rows=d;$('start').disabled=false;$('start').onclick=start;requestAnimationFrame(loop)
+let senior,conflicts
+function makeDeck(){
+ return dictionary(vocabulary(rows,senior,data.level),data.level,true,conflicts)
+}
+Promise.all(['words.json','senior.json','conflicts.json'].map(path=>fetch(path).then(r=>r.json()))).then(d=>{
+ ;[rows,senior,conflicts]=d;$('start').disabled=false;$('start').onclick=start;requestAnimationFrame(loop)
 }).catch(()=>popup('教材を読み込めません','通信を確認し、再読み込みしてください。'))

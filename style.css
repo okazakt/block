@@ -162,3 +162,14 @@ dialog .backRecords{position:sticky;top:0;margin:0 0 12px;padding:6px;background
 .homeBar{display:flex;align-items:center;justify-content:space-between;width:100%;padding:0 14px;flex:none;margin-bottom:12px;z-index:1}
 #home #logo{min-height:0;object-fit:contain}
 #home .menu,#home .tag{flex:none}
+#home #level .value{font-size:clamp(12px,3.5vw,15px)}
+#options.ranges{gap:9px}
+#options.ranges button{padding:6px 0 9px;font-size:15px}
+#options.ranges small{font-size:11px}
+#options.ranges{grid-template-columns:1fr 1fr;gap:10px 8px}
+#options.ranges button{font-size:clamp(12px,3.4vw,15px);padding:9px 0 12px}
+#options.ranges button:nth-child(-n+3){grid-column:1/-1}
+#options.ranges button[aria-pressed=true]:before{left:2px;top:-7px;background:var(--ink);padding:0 4px;border-radius:50%;font-size:11px}
+#options.ranges small{font-size:clamp(9px,2.6vw,11px)}
+#level{white-space:nowrap}
+@media(max-width:360px){#home #level{padding-inline:6px;font-size:11px}#level .value:after{margin-left:4px}}

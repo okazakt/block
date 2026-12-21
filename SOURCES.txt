@@ -1,0 +1,57 @@
+WORD DROP — 教材の出典と利用条件
+
+中学教材 words.json
+okazakt/study の中学英語教材から抽出・短縮。
+https://github.com/okazakt/study
+
+高校教材 senior.json
+New General Service List Project (2013), Charles Browne, Brent Culligan, Joseph Phillips
+NGSL 1.2 — https://www.newgeneralservicelist.com/new-general-service-list
+NAWL 1.2 — https://www.newgeneralservicelist.com/new-academic-word-list
+取得した順位表の配布元
+https://github.com/henulibo/NGSL_NAWL/tree/31f0ec7b0ec692b64f9a00abcf55a15af5ebc2cf/vocab-data
+ngsl-official.csv の SFI Rank 1〜2800 と nawl-stats.csv の Rank 全957件を採用。
+表記の正規化、順位帯への区分、和訳の追加、中学教材への参照、JSON化を実施。
+Lv.1〜4 はこのゲーム独自の区分です。原著者の推奨を意味しません。
+高校教材の加工データは原資料と同じ CC BY-SA 4.0 で提供します。
+https://creativecommons.org/licenses/by-sa/4.0/
+
+新規の和訳と同時出現禁止グループ conflicts.json
+EJDict（CC0 1.0）の訳語を抽出、短縮、修正し、独自訳を追加。
+https://github.com/kujirahand/EJDict/tree/40e7c642b89b9331e5fda2d3727b93f8e68df85c
+https://creativecommons.org/publicdomain/zero/1.0/
+WordNet 3.0 の同義語集合と英和辞書の共通訳を照合し、手動指定を追加。
+https://wordnet.princeton.edu/
+同時出現禁止データの独自加工部分も CC BY-SA 4.0。WordNet の条件は下記参照。
+
+WordNet Release 3.0
+
+This software and database is being provided to you, the LICENSEE, by
+Princeton University under the following license.  By obtaining, using
+and/or copying this software and database, you agree that you have
+read, understood, and will comply with these terms and conditions.:
+
+Permission to use, copy, modify and distribute this software and
+database and its documentation for any purpose and without fee or
+royalty is hereby granted, provided that you agree to comply with
+the following copyright notice and statements, including the disclaimer,
+and that the same appear on ALL copies of the software, database and
+documentation, including modifications that you make for internal
+use or for distribution.
+
+WordNet 3.0 Copyright 2006 by Princeton University.  All rights reserved.
+
+THIS SOFTWARE AND DATABASE IS PROVIDED "AS IS" AND PRINCETON
+UNIVERSITY MAKES NO REPRESENTATIONS OR WARRANTIES, EXPRESS OR
+IMPLIED.  BY WAY OF EXAMPLE, BUT NOT LIMITATION, PRINCETON
+UNIVERSITY MAKES NO REPRESENTATIONS OR WARRANTIES OF MERCHANT-
+ABILITY OR FITNESS FOR ANY PARTICULAR PURPOSE OR THAT THE USE
+OF THE LICENSED SOFTWARE, DATABASE OR DOCUMENTATION WILL NOT
+INFRINGE ANY THIRD PARTY PATENTS, COPYRIGHTS, TRADEMARKS OR
+OTHER RIGHTS.
+
+The name of Princeton University or Princeton may not be used in
+advertising or publicity pertaining to distribution of the software
+and/or database.  Title to copyright in this software, database and
+any associated documentation shall at all times remain with
+Princeton University and LICENSEE agrees to preserve same.

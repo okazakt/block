@@ -294,3 +294,41 @@ import {previousPractice,notePractice,soloPicker,studyWeight} from './engine.mjs
  roll=.6
  assert.equal(sampler.choose(sample[0],14),red)
 }
+
+import {vocabulary} from './engine.mjs'
+const seniorRows=JSON.parse(fs.readFileSync('senior.json'))
+const bans=JSON.parse(fs.readFileSync('conflicts.json'))
+assert.equal(new Set(seniorRows.map(r=>r.english)).size,3757)
+for(const band of [1,2,3,4]){
+ const ranked=seniorRows.filter(r=>r.band===band)
+ assert(ranked.every((r,i)=>r.rank===i+1+(band===4?0:(band-1)*1000)))
+}
+for(const level of [1,2,3,4,5,6,7,8,9]){
+ const selected=vocabulary(rows,seniorRows,level)
+ const pool=dictionary(selected,level,true,bans)
+ const [en,ja]=pool
+ assert.equal(en.length,[0,326,784,1090,1000,1000,800,957,3757,3976][level])
+ for(const a of pool.flat()){
+  assert(a.links.size)
+  for(const b of a.links)assert(!a.ban.has(b))
+ }
+ for(let iter=0;iter<10;iter++){
+  const board=initial(pool)
+  for(let k=0;k<32;k++){
+   const {word}=draw(pool[k%2],board,k%6===0)
+   if(!word)break
+   assert(!board.some(a=>a.ban.has(word)||word.ban.has(a)))
+   board.push(word)
+  }
+ }
+ if(level===9){
+  const get=s=>pool.flat().find(v=>v.label===s)
+  for(const [x,y] of [['iron','steel'],['steel','steal'],['right','light'],['light','flash'],['May','may'],['write','right'],['big','large']]){
+   const a=get(x),b=get(y)
+   for(const u of [a,...a.links])for(const v of [b,...b.links]){
+    if(!match(u,v))assert(!candidates(pool[v.lang],[u]).flat().includes(v),x+' '+y)
+   }
+  }
+  assert(match(get('iron'),get('鉄'))&&match(get('steel'),get('鋼'))&&!match(get('iron'),get('鋼')))
+ }
+}
