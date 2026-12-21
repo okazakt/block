@@ -151,3 +151,10 @@ dialog{max-width:var(--lw)}
 #seating input{appearance:none;-webkit-appearance:none;background:white;border:2px solid var(--ink);border-radius:50%;margin:0}
 #seating input:checked{background:#224480;box-shadow:inset 0 0 0 3px #ffdf47}
 button:focus-visible,#seating input:focus-visible{outline:3px solid #368eed;outline-offset:3px}
+#records{position:absolute;left:12px;top:8px;padding:5px 10px 8px;font-size:14px;background:#ffdf47;box-shadow:inset 0 -4px #ffa320,0 3px var(--ink)}
+.award{margin:8px 0 14px;color:var(--ink);background:#ffe569;border:2px solid var(--ink);border-radius:12px;box-shadow:0 3px var(--ink);padding:8px;font-size:18px}
+.award small{font-size:15px}
+.bestGroup{text-align:left;background:#e2edff;padding:4px 9px;border-radius:8px;margin:12px 0 4px;font-size:15px}
+.bestLine{display:grid;text-align:left;grid-template-columns:1fr auto;font-size:13px;padding:5px;border-bottom:1px solid #cedbf1}
+.bestLine small{grid-column:1/-1;color:#425879}
+dialog .backRecords{position:sticky;top:0;margin:0 0 12px;padding:6px;background:#ffdf47;font-size:14px}
