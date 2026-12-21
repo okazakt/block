@@ -60,7 +60,7 @@ function bindChoice(button,key,back=()=>modal.close()){
  }
 }
 for(const key of Object.keys(choices))bindChoice($(key),key)
-const timingSummary=()=>`落下間隔 ${C.dropInterval/1000}秒　警告 ${C.warnAfter/1000}秒　凍結 ${C.freezeAfter/1000}秒`
+const timingSummary=()=>`落下間隔 ${C.dropInterval/1000}秒　警告 ${C.warnAfter/1000}秒　凍結 ${C.freezeAfter/1000}秒（＋${C.freezePenalty}個）`
 
 const date=t=>t?new Date(t).toLocaleString('ja-JP'):'—'
 const clock=t=>[Math.floor(t/60000),Math.floor(t/1000)%60].map(v=>String(v).padStart(2,'0')).join(':')
@@ -103,7 +103,7 @@ $('records').onclick=()=>{
  modal.prepend(modal.querySelector('button'))
  modal.firstChild.className='backRecords'
 }
-$('help').onclick=()=>popup('遊び方',`<span class="sample">apple</span> ＋ <span class="sample jp">りんご</span><ol><li>ひとりでは苦手な単語や長く解いていない単語を優先します。対戦は学習履歴を使わず、個人の履歴にも残りません。</li><li>ひとりの時間制は、指定時間まで生き残ればクリアです。10問正解するごとに落下が速くなります。盤面が20個を超えると、通常の落下間隔と、警告・凍結までの時間が少しずつ延びます（40個で最大25％）。</li><li>最初はペアがありません。開始時は英語から交互に${C.dropInterval/1000}秒ごとに落ちてきます。</li><li>上の白い形は空きの大きい場所に自動で並びます。上の帯をタップかドラッグすると落下位置を変更できます。点線の枠は着地予想です。</li><li>同じ意味の青と赤を順にタップ。どちらが先でもOK！ ペアが揃ったときの落下中は100点。着地後はペアが揃ってから凍結までの残り時間に応じて、最低2点まで下がります。同じ英単語でも意味が違えば別の問題です。同じつづりの問題は同時には出ません。</li><li>選択中は盤面の枠が黄色になります。同じ色で選び直し、違う色で回答します。選択したブロック、上の「選択中 ×」、盤面内外の背景のどれかをタップすると解除できます。</li><li>通常は両方を選べるようになってから${C.warnAfter/1000}秒で片方がオレンジ色に点滅し、凍結が近づくほど速くなります。${C.freezeAfter/1000}秒で両方が灰色になり、${C.freezePenalty}個追加されます。凍結中は選べず、10秒後に得点なしで消えます。凍結で消えたペアは再登場します。</li><li>間違えると1個自動で追加され、予告の形が更新されます。積み上がるほどペアが出やすくなります。赤線を越えて止まると、ペアを選べる状態から${C.dropInterval/1000}秒間が最後のチャンス。ペアがなければ終了しません。</li></ol>`)
+$('help').onclick=()=>popup('遊び方',`<span class="sample">apple</span> ＋ <span class="sample jp">りんご</span><ol><li>ひとりでは苦手な単語や長く解いていない単語を優先します。対戦は学習履歴を使わず、個人の履歴にも残りません。</li><li>ひとりの時間制は、指定時間まで生き残ればクリアです。10問正解するごとに落下が速くなります。盤面が20個を超えると、通常の落下間隔と、警告・凍結までの時間が少しずつ延びます（40個で最大25％）。</li><li>最初はペアがありません。開始時は英語から交互に${C.dropInterval/1000}秒ごとに落ちてきます。</li><li>上の白い形は空きの大きい場所に自動で並びます。上の帯をタップかドラッグすると落下位置を変更できます。点線の枠は着地予想です。</li><li>同じ意味の青と赤を順にタップ。どちらが先でもOK！ ペアが揃ったときの落下中は100点。着地後はペアが揃ってから凍結までの残り時間に応じて、最低2点まで下がります。同じ英単語でも意味が違えば別の問題です。同じつづりの問題は同時には出ません。</li><li>選択中は盤面の枠が黄色になります。同じ色で選び直し、違う色で回答します。選択したブロック、上の「選択中 ×」、盤面内外の背景のどれかをタップすると解除できます。</li><li>通常は両方を選べるようになってから${C.warnAfter/1000}秒で片方がオレンジ色に点滅し、凍結が近づくほど速くなります。${C.freezeAfter/1000}秒で両方が灰色になり、${C.freezePenalty}個追加されます。凍結中は選べず、10秒後に得点なしで消えます。凍結で消えたペアは再登場します。</li><li>間違えると、選んだ2枚はそれぞれ誤答1回ごとに正解時の得点が半分になります（小数点以下切り捨て、最低2点）。ブロックが1個自動で追加され、予告の形が更新されます。積み上がるほどペアが出やすくなります。赤線を越えて止まると、ペアを選べる状態から${C.dropInterval/1000}秒間が最後のチャンス。ペアがなければ終了しません。</li></ol>`)
 function settings(){
  popup('設定','<div id="settingRow"></div><small id="timing"></small><small>盤面が20個を超えると、落下間隔と警告・凍結までの時間が最大25％延びます。</small><small><a href="SOURCES.txt" target="_blank" rel="noopener">教材の出典・ライセンス</a></small>')
  const row=document.createElement('button')
@@ -226,7 +226,7 @@ function make(v){
  if(v.label==='environment')lines=['environ','ment']
  const w=Math.max(52,Math.ceil(Math.max(...lines.map(s=>ctx.measureText(s).width)))+20),h=46+20*(lines.length-1)
  el.textContent=lines.join('\n');el.style.width=w-2+'px';el.style.height=h-2+'px'
- const b={el,v,w,h,y:0,rest:false}
+ const b={el,v,w,h,y:0,rest:false,mistakes:0}
  el.onpointerdown=e=>{if(e.isPrimary&&e.button===0){e.stopPropagation();select(b)}}
  el.onclick=e=>{e.stopPropagation();if(e.detail===0)select(b)}
  return b
@@ -537,7 +537,7 @@ function select(b){
  locked=elapsed+240
  const good=match(a.v,b.v)
  const incoming=a.mate===b?b:a
- const gained=good?pairScore(pairAge(a,b,elapsed,true),!incoming.rest&&!incoming.landed):C.incorrectScore
+ const gained=good?pairScore(pairAge(a,b,elapsed,true),!incoming.rest&&!incoming.landed,a.mistakes+b.mistakes):C.incorrectScore
  points+=gained
  const msg=document.createElement('div')
  msg.className='pop';msg.textContent=good?'+'+gained:'×  1個追加'
@@ -584,6 +584,7 @@ function select(b){
   ng++
   for(const t of [a,b]){
    learn(t.v,'ng')
+   t.mistakes++
    t.s.ng++;t.s.lastWrong=Date.now();t.el.classList.add('bad');setTimeout(()=>t.el.classList.remove('bad'),310)
    record(groups.wrong,t)
   }

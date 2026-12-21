@@ -174,8 +174,6 @@ dialog .backRecords{position:sticky;top:0;margin:0 0 12px;padding:6px;background
 #level{white-space:nowrap}
 @media(max-width:360px){#home #level{padding-inline:6px;font-size:11px}#level .value:after{margin-left:4px}}
 #frame:has(.chosen){border-color:#ffdc23;box-shadow:0 0 0 3px var(--ink),0 5px var(--ink),inset 0 0 0 2px #ffdc23}
-#field:has(.chosen.jp) .tile.jp:not(.chosen,.warning,.frozen),
-#field:has(.chosen:not(.jp)) .tile:not(.jp,.chosen,.warning,.frozen){filter:saturate(.55)}
 #cancelSelection{display:none;position:absolute;top:-62px;right:12px;height:44px;padding:0 13px;font-size:16px;background:#ffe04a;box-shadow:inset 0 -4px #ffa320,0 3px var(--ink);z-index:4}
 #field:has(.chosen) #rail:not([hidden])~#cancelSelection{display:block}
 #rail:not(.critical)~#cancelSelection.left{right:auto;left:12px}

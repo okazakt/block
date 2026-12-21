@@ -415,3 +415,11 @@ for(const mode of ['easy','normal','hard']){
  const {warnAfter,freezeAfter}=scoring
  assert.deepEqual([0,.4,.65,.85,.99].map(p=>warningPeriod(warnAfter+(freezeAfter-warnAfter)*p)),[1600,1000,650,400,400])
 }
+
+for(const [mode,penalty] of [['easy',1],['normal',2],['hard',3]]){
+ setDifficulty(mode)
+ assert.equal(config.freezePenalty,penalty)
+ assert.deepEqual([0,1,2,3,4,5,6].map(n=>pairScore(0,true,n)),[100,50,25,12,6,3,2])
+ assert.equal(pairScore(config.freezeAfter/2,false,1),25)
+ assert.equal(pairScore(config.freezeAfter-1,false,3),2)
+}

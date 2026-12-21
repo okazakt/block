@@ -1,8 +1,8 @@
-export const config={initialEnglishCount:8,initialJapaneseCount:8,immediateRate:.05,pairGenerationRate:.5,dropInterval:4000,fallSpeed:150,penaltyBlockCount:1,warnAfter:20000,freezeAfter:30000,frozenDuration:10000,freezePenalty:1,correctScore:100,incorrectScore:0,restrictHomophones:true,allowFallingSelection:true}
+export const config={initialEnglishCount:8,initialJapaneseCount:8,immediateRate:.05,pairGenerationRate:.5,dropInterval:4000,fallSpeed:150,penaltyBlockCount:1,warnAfter:20000,freezeAfter:30000,frozenDuration:10000,freezePenalty:2,correctScore:100,incorrectScore:0,restrictHomophones:true,allowFallingSelection:true}
 export const difficulties={
- easy:{label:'イージー',dropInterval:7000,fallSpeed:105,warnAfter:40000,freezeAfter:60000},
- normal:{label:'ノーマル',dropInterval:4000,fallSpeed:150,warnAfter:20000,freezeAfter:30000},
- hard:{label:'ハード',dropInterval:3000,fallSpeed:200,warnAfter:15000,freezeAfter:22000}
+ easy:{freezePenalty:1,label:'イージー',dropInterval:7000,fallSpeed:105,warnAfter:40000,freezeAfter:60000},
+ normal:{freezePenalty:2,label:'ノーマル',dropInterval:4000,fallSpeed:150,warnAfter:20000,freezeAfter:30000},
+ hard:{freezePenalty:3,label:'ハード',dropInterval:3000,fallSpeed:200,warnAfter:15000,freezeAfter:22000}
 }
 export function setDifficulty(key){
  const {label,...timing}=difficulties[key]
@@ -195,10 +195,10 @@ export function pace(mode,correct){
 }
 
 // Only the incoming tile's first descent earns the full bonus.
-export function pairScore(age,falling){
- if(falling)return config.correctScore
+export function pairScore(age,falling,mistakes=0){
  const remaining=Math.max(0,1-age/config.freezeAfter)
- return 2+Math.floor((config.correctScore-2)*remaining)
+ const base=falling?config.correctScore:2+Math.floor((config.correctScore-2)*remaining)
+ return Math.max(2,Math.floor(base/2**mistakes))
 }
 
 // Shared by normal drops and the countdown before freezing.
