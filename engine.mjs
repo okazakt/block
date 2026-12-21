@@ -412,3 +412,9 @@ export function migrateSenses(data,original){
  data.practice=practice
  data.senseVersion=1
 }
+
+// Full pulse periods. The final stage stays below three pulses per second.
+export function warningPeriod(age){
+ const progress=(age-config.warnAfter)/(config.freezeAfter-config.warnAfter)
+ return progress>=.85?400:progress>=.65?650:progress>=.4?1000:1600
+}

@@ -59,8 +59,8 @@ header button{padding:6px 12px;background:#ffdf47;box-shadow:0 2px}
 .tile.answer{z-index:3;outline:4px solid #fff;outline-offset:-4px;box-shadow:0 0 0 3px #00ad72,0 0 17px 6px #34ff97,inset 0 0 10px #7bffad;animation:glow .75s ease-in-out infinite alternate}
 @keyframes glow{to{filter:brightness(1.35);box-shadow:0 0 0 3px #00ab64,0 0 22px 9px #38ff8e}}
 @media(prefers-reduced-motion:reduce){.tile.answer{animation:none}}
-.tile.warning{animation:warningPulse .85s ease-in-out infinite alternate;z-index:1}
-@keyframes warningPulse{from{opacity:1}to{opacity:.85;box-shadow:inset 0 0 0 4px #ff7300,0 0 9px #ff8a00}}
+.tile.warning{animation:warningPulse var(--pulse,1600ms) ease-in-out infinite;z-index:1}
+@keyframes warningPulse{50%{box-shadow:inset 0 0 0 4px #ff7900,0 0 9px #ff8a00}}
 .tile.frozen{background:#6a7585;border-color:#45526a;color:#f4f8ff;cursor:not-allowed;box-shadow:inset 0 3px #b6c2d1,inset 0 -4px #4b5769;animation:none}
 .freezeNotice{top:92px;left:50%;transform:translateX(-50%);white-space:nowrap;border-radius:12px;background:#183561;color:white;text-shadow:none;padding:6px 14px;animation-duration:1.3s}
 @media(prefers-reduced-motion:reduce){.tile.warning{animation:none;box-shadow:inset 0 0 0 4px #ff7300}}
@@ -173,3 +173,10 @@ dialog .backRecords{position:sticky;top:0;margin:0 0 12px;padding:6px;background
 #options.ranges small{font-size:clamp(9px,2.6vw,11px)}
 #level{white-space:nowrap}
 @media(max-width:360px){#home #level{padding-inline:6px;font-size:11px}#level .value:after{margin-left:4px}}
+#frame:has(.chosen){border-color:#ffdc23;box-shadow:0 0 0 3px var(--ink),0 5px var(--ink),inset 0 0 0 2px #ffdc23}
+#field:has(.chosen.jp) .tile.jp:not(.chosen,.warning,.frozen),
+#field:has(.chosen:not(.jp)) .tile:not(.jp,.chosen,.warning,.frozen){filter:saturate(.55)}
+#cancelSelection{display:none;position:absolute;top:-62px;right:12px;height:44px;padding:0 13px;font-size:16px;background:#ffe04a;box-shadow:inset 0 -4px #ffa320,0 3px var(--ink);z-index:4}
+#field:has(.chosen) #rail:not([hidden])~#cancelSelection{display:block}
+#rail:not(.critical)~#cancelSelection.left{right:auto;left:12px}
+#rail.critical:before{margin:0 0 0 16px}

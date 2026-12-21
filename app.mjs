@@ -1,4 +1,4 @@
-import {senseDeck,migrateSenses,vocabulary,previousPractice,notePractice,soloPicker,config as C,dictionary,initial,draw,step,match,W,H,line,rescueWord,landing,pairPhase,excludeRecent,retirePair,difficulties,setDifficulty,splitDeck,pairAge,advancePair,pace,pairScore,crowdFactor,studyRows,reviewList} from './engine.mjs'
+import {warningPeriod,senseDeck,migrateSenses,vocabulary,previousPractice,notePractice,soloPicker,config as C,dictionary,initial,draw,step,match,W,H,line,rescueWord,landing,pairPhase,excludeRecent,retirePair,difficulties,setDifficulty,splitDeck,pairAge,advancePair,pace,pairScore,crowdFactor,studyRows,reviewList} from './engine.mjs'
 const $=id=>document.getElementById(id)
 const modal=$('modal'),field=$('field')
 // Storage stays independent of the service worker's release-specific caches.
@@ -103,7 +103,7 @@ $('records').onclick=()=>{
  modal.prepend(modal.querySelector('button'))
  modal.firstChild.className='backRecords'
 }
-$('help').onclick=()=>popup('遊び方',`<span class="sample">apple</span> ＋ <span class="sample jp">りんご</span><ol><li>ひとりでは苦手な単語や長く解いていない単語を優先します。対戦は学習履歴を使わず、個人の履歴にも残りません。</li><li>ひとりの時間制は、指定時間まで生き残ればクリアです。10問正解するごとに落下が速くなります。盤面が20個を超えると、通常の落下間隔と、警告・凍結までの時間が少しずつ延びます（40個で最大25％）。</li><li>最初はペアがありません。開始時は英語から交互に${C.dropInterval/1000}秒ごとに落ちてきます。</li><li>上の白い形は空きの大きい場所に自動で並びます。上の帯をタップかドラッグすると落下位置を変更できます。点線の枠は着地予想です。</li><li>同じ意味の青と赤を順にタップ。どちらが先でもOK！ ペアが揃ったときの落下中は100点。着地後はペアが揃ってから凍結までの残り時間に応じて、最低2点まで下がります。同じ英単語でも意味が違えば別の問題です。同じつづりの問題は同時には出ません。</li><li>選択中は黄色の枠が付きます。同じ色で選び直し、もう一度タップか背景で解除できます。</li><li>通常は両方を選べるようになってから${C.warnAfter/1000}秒で片方がオレンジ色に点滅。${C.freezeAfter/1000}秒で両方が灰色になり、${C.freezePenalty}個追加されます。凍結中は選べず、10秒後に得点なしで消えます。凍結で消えたペアは再登場します。</li><li>間違えると1個自動で追加され、予告の形が更新されます。積み上がるほどペアが出やすくなります。赤線を越えて止まると、ペアを選べる状態から${C.dropInterval/1000}秒間が最後のチャンス。ペアがなければ終了しません。</li></ol>`)
+$('help').onclick=()=>popup('遊び方',`<span class="sample">apple</span> ＋ <span class="sample jp">りんご</span><ol><li>ひとりでは苦手な単語や長く解いていない単語を優先します。対戦は学習履歴を使わず、個人の履歴にも残りません。</li><li>ひとりの時間制は、指定時間まで生き残ればクリアです。10問正解するごとに落下が速くなります。盤面が20個を超えると、通常の落下間隔と、警告・凍結までの時間が少しずつ延びます（40個で最大25％）。</li><li>最初はペアがありません。開始時は英語から交互に${C.dropInterval/1000}秒ごとに落ちてきます。</li><li>上の白い形は空きの大きい場所に自動で並びます。上の帯をタップかドラッグすると落下位置を変更できます。点線の枠は着地予想です。</li><li>同じ意味の青と赤を順にタップ。どちらが先でもOK！ ペアが揃ったときの落下中は100点。着地後はペアが揃ってから凍結までの残り時間に応じて、最低2点まで下がります。同じ英単語でも意味が違えば別の問題です。同じつづりの問題は同時には出ません。</li><li>選択中は盤面の枠が黄色になります。同じ色で選び直し、違う色で回答します。選択したブロック、上の「選択中 ×」、盤面内外の背景のどれかをタップすると解除できます。</li><li>通常は両方を選べるようになってから${C.warnAfter/1000}秒で片方がオレンジ色に点滅し、凍結が近づくほど速くなります。${C.freezeAfter/1000}秒で両方が灰色になり、${C.freezePenalty}個追加されます。凍結中は選べず、10秒後に得点なしで消えます。凍結で消えたペアは再登場します。</li><li>間違えると1個自動で追加され、予告の形が更新されます。積み上がるほどペアが出やすくなります。赤線を越えて止まると、ペアを選べる状態から${C.dropInterval/1000}秒間が最後のチャンス。ペアがなければ終了しません。</li></ol>`)
 function settings(){
  popup('設定','<div id="settingRow"></div><small id="timing"></small><small>盤面が20個を超えると、落下間隔と警告・凍結までの時間が最大25％延びます。</small><small><a href="SOURCES.txt" target="_blank" rel="noopener">教材の出典・ライセンス</a></small>')
  const row=document.createElement('button')
@@ -266,6 +266,12 @@ function place(b,pos,init=false){
 const rail=document.createElement('div'), shape=document.createElement('div'), ghost=document.createElement('div')
 rail.id='rail';shape.id='shape';ghost.id='ghost'
 rail.append(shape)
+const cancelSelection=document.createElement('button')
+cancelSelection.id='cancelSelection'
+cancelSelection.textContent='選択中 ×'
+cancelSelection.setAttribute('aria-label','選択を解除')
+cancelSelection.onpointerdown=e=>e.stopPropagation()
+cancelSelection.onclick=clear
 rail.tabIndex=0
 rail.setAttribute('role','slider')
 rail.setAttribute('aria-label','落下位置')
@@ -278,6 +284,7 @@ function aim(){
  preview.pos=pos
  ghost.hidden=!pos
  const x=pos?.x??0
+ cancelSelection.classList.toggle('left',x+w/2>W/2)
  shape.style.cssText='width:'+(w-2)+'px;height:'+(h-2)+'px;left:'+(x+1)+'px'
  ghost.style.cssText=shape.style.cssText+';top:'+((pos?.y??0)+1)+'px'
  rail.setAttribute('aria-valuenow',Math.round(x+w/2))
@@ -351,6 +358,13 @@ function tickPairs(dt,factor){
   if(!b)continue
   const age=advancePair(a,b,elapsed,dt,factor)
   const phase=pairPhase(age)
+  if(phase==='warning'){
+   const period=warningPeriod(age)
+   if(period!==a.period){
+    a.period=period
+    a.el.style.setProperty('--pulse',period+'ms')
+   }
+  }
   if(phase===a.phase)continue
   a.phase=phase
   a.el.classList.toggle('warning',phase==='warning')
@@ -509,7 +523,11 @@ for(const type of ['pointerdown','pointermove','keydown','click']){
   if(!active){e.stopImmediatePropagation();e.preventDefault()}
  },true)
 }
-field.onpointerdown=clear
+// Clear on the empty board and the gutters, including the safe-area margins.
+document.addEventListener('pointerdown',e=>{
+ if(!chosen||(!active&&!reviewing)||modal.open||!e.isPrimary||e.button!==0)return
+ if(!e.target.closest('.tile,#rail,button,dialog'))clear()
+})
 function select(b){
  if(reviewing)return reveal(b)
  if(!active||b.frozen||elapsed<locked||!blocks.includes(b))return
@@ -707,7 +725,7 @@ function restore(state){
  ;({deck,blocks,elapsed,due,next,chosen,ok,ng,points,groups,locked,pending,
   sequence,excluded,preview,target,deadline,burst}=state)
  drag=null
- field.replaceChildren(rail,ghost,...blocks.map(b=>b.el))
+ field.replaceChildren(rail,ghost,cancelSelection,...blocks.map(b=>b.el))
  rail.classList.toggle('critical',deadline!==null)
  shape.hidden=ghost.hidden=!preview
  aim();render()
@@ -748,7 +766,7 @@ function begin(){
 }
 function newBoard(pool){
  deadline=null;chosen=null;rail.classList.remove('critical')
- field.replaceChildren(rail,ghost);target=drag=null;blocks=[];groups=Object.fromEntries(Object.keys(categories).map(key=>[key,new Map()]))
+ field.replaceChildren(rail,ghost,cancelSelection);target=drag=null;blocks=[];groups=Object.fromEntries(Object.keys(categories).map(key=>[key,new Map()]))
  burst=sequence=elapsed=next=ok=ng=points=locked=pending=0;due=C.dropInterval
  deck=pool
  practice=battle?null:soloPicker(deck,data.practice)

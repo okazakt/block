@@ -408,3 +408,10 @@ for(let level=1;level<=9;level++){
  assert(old.history['0light'].legacy)
  assert.equal(reviewList(studyRows(old.history),'ng').length,1)
 }
+
+import {warningPeriod} from './engine.mjs'
+for(const mode of ['easy','normal','hard']){
+ setDifficulty(mode)
+ const {warnAfter,freezeAfter}=scoring
+ assert.deepEqual([0,.4,.65,.85,.99].map(p=>warningPeriod(warnAfter+(freezeAfter-warnAfter)*p)),[1600,1000,650,400,400])
+}
