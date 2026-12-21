@@ -178,3 +178,18 @@ dialog .backRecords{position:sticky;top:0;margin:0 0 12px;padding:6px;background
 #field:has(.chosen) #rail:not([hidden])~#cancelSelection{display:block}
 #rail:not(.critical)~#cancelSelection.left{right:auto;left:12px}
 #rail.critical:before{margin:0 0 0 16px}
+#sourceRow button{padding:9px;font-size:14px;background:#e4f0ff}
+#credits{overflow-y:auto;min-height:0;text-align:left;overscroll-behavior:contain;touch-action:pan-y;padding:0 1px 8px}
+#credits article{margin:14px 0;padding:12px;border:2px solid #bed4f2;border-radius:12px;background:#f1f7ff}
+#credits h3{margin:0;font-size:16px}
+#credits strong{color:#235393;font-size:12px}
+#credits p{font-size:13px;line-height:1.65;margin:6px 0 0}
+#credits summary{cursor:pointer}
+#credits pre{font:12px/1.65 sans-serif;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text}
+#boardInfo{display:flex;align-items:center;justify-content:space-between;gap:3px;flex:none;font-size:clamp(11px,calc(1.8 * var(--vh)),14px)}
+#boardInfo span{background:#fffdf3;padding:2px 8px;border:2px solid var(--ink);border-radius:9px;box-shadow:0 2px var(--ink);white-space:nowrap}
+#boardInfo #stopInfo{background:#c5f8ff;font-variant-numeric:tabular-nums}
+.tile.rare:not(.frozen){color:#101e37;text-shadow:0 1px white;background:linear-gradient(130deg,#adc2d8,#fff 37%,#e0edf8 47%,#b0c7e0 75%,#f7ffff);border-color:#146bd5;border-width:3px}
+.tile.rare.jp:not(.frozen){border-color:#d21e48}
+.tile.rare:not(.frozen):after{content:'★';position:absolute;top:-6px;right:-3px;font-size:11px;line-height:14px;width:14px;background:#146bd5;color:white;border-radius:50%;text-shadow:none}
+.tile.rare.jp:after{background:#d21e48}
