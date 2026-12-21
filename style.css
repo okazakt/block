@@ -54,7 +54,7 @@ header button{padding:6px 12px;background:#ffdf47;box-shadow:0 2px}
 #rail.critical:after{height:7px}
 #rail.critical #shape,#rail.critical + #ghost{display:none}
 #rail.critical:before{content:'ラストチャンス！';margin:auto;color:white;letter-spacing:2px}
-#version{position:absolute;top:10px;right:16px;font:bold 14px monospace;padding:5px 10px;background:#ffffffdb;border:2px solid var(--ink);border-radius:20px}
+#version{font:bold 14px monospace;padding:5px 10px;background:#f0f7ff;border:2px solid var(--ink);border-radius:20px}
 #reviewHint{position:absolute;top:-78px;width:100%;height:78px;display:grid;place-content:center;text-align:center;color:white;background:#224480;padding:4px 15px;font-size:15px;overflow-wrap:anywhere}
 .tile.answer{z-index:3;outline:4px solid #fff;outline-offset:-4px;box-shadow:0 0 0 3px #00ad72,0 0 17px 6px #34ff97,inset 0 0 10px #7bffad;animation:glow .75s ease-in-out infinite alternate}
 @keyframes glow{to{filter:brightness(1.35);box-shadow:0 0 0 3px #00ab64,0 0 22px 9px #38ff8e}}
@@ -125,7 +125,7 @@ dialog{max-width:var(--lw)}
 #entries small{padding:6px 8px 10px;background:#f0f6ff;border-bottom:2px solid white}
 #home .menu{gap:min(calc(1.55 * var(--vh)),14px)}
 #home #logo{width:min(calc(64 * var(--vw)),calc(32 * var(--vh)),320px)}
-#home{padding:calc(5 * var(--vh)) 0 calc(4 * var(--vh))}
+#home{padding:clamp(20px,calc(5 * var(--vh)),40px) 0 calc(3 * var(--vh))}
 #home .tag{margin-bottom:calc(1.7 * var(--vh))}
 #home .level{padding-block:calc(1 * var(--vh)) calc(1.4 * var(--vh))}
 #home .level .value{font-size:16px}
@@ -151,10 +151,14 @@ dialog{max-width:var(--lw)}
 #seating input{appearance:none;-webkit-appearance:none;background:white;border:2px solid var(--ink);border-radius:50%;margin:0}
 #seating input:checked{background:#224480;box-shadow:inset 0 0 0 3px #ffdf47}
 button:focus-visible,#seating input:focus-visible{outline:3px solid #368eed;outline-offset:3px}
-#records{position:absolute;left:12px;top:8px;padding:5px 10px 8px;font-size:14px;background:#ffdf47;box-shadow:inset 0 -4px #ffa320,0 3px var(--ink)}
+#records{padding:5px 10px 8px;font-size:14px;background:#ffdf47;box-shadow:inset 0 -4px #ffa320,0 3px var(--ink)}
 .award{margin:8px 0 14px;color:var(--ink);background:#ffe569;border:2px solid var(--ink);border-radius:12px;box-shadow:0 3px var(--ink);padding:8px;font-size:18px}
 .award small{font-size:15px}
 .bestGroup{text-align:left;background:#e2edff;padding:4px 9px;border-radius:8px;margin:12px 0 4px;font-size:15px}
 .bestLine{display:grid;text-align:left;grid-template-columns:1fr auto;font-size:13px;padding:5px;border-bottom:1px solid #cedbf1}
 .bestLine small{grid-column:1/-1;color:#425879}
 dialog .backRecords{position:sticky;top:0;margin:0 0 12px;padding:6px;background:#ffdf47;font-size:14px}
+/* The safe insets are already removed from the logical viewport. */
+.homeBar{display:flex;align-items:center;justify-content:space-between;width:100%;padding:0 14px;flex:none;margin-bottom:12px;z-index:1}
+#home #logo{min-height:0;object-fit:contain}
+#home .menu,#home .tag{flex:none}
