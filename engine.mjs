@@ -197,7 +197,7 @@ export function pace(mode,correct){
 // Only the incoming tile's first descent earns the full bonus.
 export function pairScore(age,falling,mistakes=0){
  const remaining=Math.max(0,1-age/config.freezeAfter)
- const base=falling?config.correctScore:2+Math.floor((config.correctScore-2)*remaining)
+ const base=falling==="preview"?100:falling?90:2+Math.floor(87*remaining)
  return Math.max(2,Math.floor(base/2**mistakes))
 }
 
@@ -417,4 +417,15 @@ export function migrateSenses(data,original){
 export function warningPeriod(age){
  const progress=(age-config.warnAfter)/(config.freezeAfter-config.warnAfter)
  return progress>=.85?400:progress>=.65?650:progress>=.4?1000:1600
+}
+
+export function nearestGlass(board,a,b){
+ let nearest=null,best=Infinity
+ for(const t of board)if(t.glass){
+  for(const v of [a,b]){
+   const d=(v.x+v.w/2-t.x-t.w/2)**2+(v.y+v.h/2-t.y-t.h/2)**2
+   if(d<best){nearest=t;best=d}
+  }
+ }
+ return nearest
 }

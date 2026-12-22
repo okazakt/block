@@ -44,15 +44,10 @@ header button{padding:6px 12px;background:#ffdf47;box-shadow:0 2px}
 @keyframes shake{25%,75%{margin-left:-4px}50%{margin-left:4px;filter:grayscale(1)}}
 @keyframes pop{to{margin-top:-44px;opacity:0}}
 @media(min-aspect-ratio:3/2){body{background-size:100% 100%}}
-#rail{position:absolute;top:-78px;width:100%;height:78px;display:flex;align-items:center;background:#224480;cursor:ew-resize;touch-action:none;background-image:radial-gradient(#ffffff50 1px,transparent 1px);background-size:12px 12px}
+#rail{position:absolute;top:-78px;width:100%;height:78px;display:flex;align-items:center;background:#224480;touch-action:none;background-image:radial-gradient(#ffffff50 1px,transparent 1px);background-size:12px 12px}
 #rail:after{content:'';position:absolute;bottom:0;width:var(--remaining,100%);height:4px;background:#ffdf47}
-#shape,#ghost{position:absolute;border-radius:10px;pointer-events:none}
-#shape{background:#f8fdff;box-shadow:inset 0 -5px #b5d3f5;border:2px solid #8cbbf4;display:grid;place-items:center;margin-top:-4px}
-#shape:after{content:'↔';font:bold 27px Arial;color:#25497d}
-#ghost{border:2px dashed #285486aa;background:#4886dd1a}
 #rail.critical{background:#892c48}
 #rail.critical:after{height:7px}
-#rail.critical #shape,#rail.critical + #ghost{display:none}
 #rail.critical:before{content:'ラストチャンス！';margin:auto;color:white;letter-spacing:2px}
 #version{font:bold 14px monospace;padding:5px 10px;background:#f0f7ff;border:2px solid var(--ink);border-radius:20px}
 #reviewHint{position:absolute;top:-78px;width:100%;height:78px;display:grid;place-content:center;text-align:center;color:white;background:#224480;padding:4px 15px;font-size:15px;overflow-wrap:anywhere}
@@ -61,7 +56,7 @@ header button{padding:6px 12px;background:#ffdf47;box-shadow:0 2px}
 @media(prefers-reduced-motion:reduce){.tile.answer{animation:none}}
 .tile.warning{animation:warningPulse var(--pulse,1600ms) ease-in-out infinite;z-index:1}
 @keyframes warningPulse{50%{box-shadow:inset 0 0 0 4px #ff7900,0 0 9px #ff8a00}}
-.tile.frozen{background:#6a7585;border-color:#45526a;color:#f4f8ff;cursor:not-allowed;box-shadow:inset 0 3px #b6c2d1,inset 0 -4px #4b5769;animation:none}
+.tile.frozen{background:#6a7585;border-color:#45526a;color:#f4f8ff;cursor:pointer;box-shadow:inset 0 3px #b6c2d1,inset 0 -4px #4b5769;animation:none}
 .freezeNotice{top:92px;left:50%;transform:translateX(-50%);white-space:nowrap;border-radius:12px;background:#183561;color:white;text-shadow:none;padding:6px 14px;animation-duration:1.3s}
 @media(prefers-reduced-motion:reduce){.tile.warning{animation:none;box-shadow:inset 0 0 0 4px #ff7300}}
 body,#play,#play *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-user-drag:none}
@@ -174,9 +169,6 @@ dialog .backRecords{position:sticky;top:0;margin:0 0 12px;padding:6px;background
 #level{white-space:nowrap}
 @media(max-width:360px){#home #level{padding-inline:6px;font-size:11px}#level .value:after{margin-left:4px}}
 #frame:has(.chosen){border-color:#ffdc23;box-shadow:0 0 0 3px var(--ink),0 5px var(--ink),inset 0 0 0 2px #ffdc23}
-#cancelSelection{display:none;position:absolute;top:-62px;right:12px;height:44px;padding:0 13px;font-size:16px;background:#ffe04a;box-shadow:inset 0 -4px #ffa320,0 3px var(--ink);z-index:4}
-#field:has(.chosen) #rail:not([hidden])~#cancelSelection{display:block}
-#rail:not(.critical)~#cancelSelection.left{right:auto;left:12px}
 #rail.critical:before{margin:0 0 0 16px}
 #sourceRow button{padding:9px;font-size:14px;background:#e4f0ff}
 #credits{overflow-y:auto;min-height:0;text-align:left;overscroll-behavior:contain;touch-action:pan-y;padding:0 1px 8px}
@@ -193,3 +185,25 @@ dialog .backRecords{position:sticky;top:0;margin:0 0 12px;padding:6px;background
 .tile.rare.jp:not(.frozen){border-color:#d21e48}
 .tile.rare:not(.frozen):after{content:'★';position:absolute;top:-6px;right:-3px;font-size:11px;line-height:14px;width:14px;background:#146bd5;color:white;border-radius:50%;text-shadow:none}
 .tile.rare.jp:after{background:#d21e48}
+#rail.critical.right:before{margin-left:auto;margin-right:12px}
+#cancelSelection{font-size:14px;height:37px;padding:0 13px 3px;border-width:2px;border-radius:10px;background:#ffe04a;box-shadow:inset 0 -4px #ffa320,0 2px var(--ink)}
+#cancelSelection:disabled{background:#e1eafa;color:#435a7e;box-shadow:inset 0 -4px #b1c5e5,0 2px var(--ink)}
+#frame{position:relative}
+#frame.selectedWarning:has(.chosen):after{content:'';position:absolute;inset:0;z-index:6;pointer-events:none;border-radius:10px;animation:warningPulse var(--pulse,1600ms) ease-in-out infinite}
+.tile.glass{background:linear-gradient(145deg,#fff9,#84bee744 38%,#598fc566 70%,#e9fbffaa);border:2px solid #618ab4;box-shadow:inset 0 3px #fff9,inset 0 -5px #4370a44a,inset 0 0 0 3px #d8efffa6;cursor:default;pointer-events:none}
+.glass:before{content:'';position:absolute;top:8px;left:8px;width:12px;height:6px;border-radius:6px;background:#fff9;transform:rotate(-20deg)}
+.glass.vanish{animation:evaporate .26s ease-out forwards}
+@keyframes evaporate{0%{opacity:1}35%{background:#fff;box-shadow:0 0 16px white}100%{opacity:0;scale:.5}}
+body.teaching #frame{box-shadow:0 0 0 200vmax #051331bb;z-index:5}
+#field.teaching:after{content:'';position:absolute;inset:-78px 0 0;background:#051331bb;z-index:10}
+#field .focusTile{z-index:12;outline:3px solid #fff;outline-offset:-2px;animation:teachPulse 1.1s ease-in-out infinite alternate}
+#field .focusTile.chosen{outline:4px solid #ffdc23;animation:none}
+@keyframes teachPulse{to{box-shadow:0 0 16px 5px #fff9}}
+#field .glass.slow{animation:evaporate 1.1s .2s ease-out forwards}
+#coach{position:absolute;z-index:14;left:20px;right:20px;text-align:center;padding:12px 14px;background:#fffdf3;border:3px solid var(--ink);border-radius:14px;box-shadow:0 5px var(--ink),inset 0 -4px #ffe252;font-size:16px;line-height:1.45;pointer-events:none;animation:teachIn .22s ease-out}
+@keyframes teachIn{from{translate:0 8px}}
+@media(prefers-reduced-motion:reduce){
+ #frame.selectedWarning:has(.chosen):after{animation:none;box-shadow:inset 0 0 0 4px #ff7900}
+ #field .focusTile,#coach{animation:none}
+}
+.tile.rescue{z-index:2}

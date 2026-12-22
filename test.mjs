@@ -209,8 +209,8 @@ for(const mode of ['easy','normal','hard']){
 }
 
 import {pairScore,config as scoring} from './engine.mjs'
-assert.equal(pairScore(3000,true),100)
-assert.equal(pairScore(scoring.freezeAfter/2,false),51)
+assert.equal(pairScore(3000,true),90)
+assert.equal(pairScore(scoring.freezeAfter/2,false),45)
 assert.equal(pairScore(scoring.freezeAfter-1,false),2)
 
 import {crowdFactor,studyRows,reviewList} from './engine.mjs'
@@ -419,7 +419,17 @@ for(const mode of ['easy','normal','hard']){
 for(const [mode,penalty] of [['easy',1],['normal',2],['hard',3]]){
  setDifficulty(mode)
  assert.equal(config.freezePenalty,penalty)
- assert.deepEqual([0,1,2,3,4,5,6].map(n=>pairScore(0,true,n)),[100,50,25,12,6,3,2])
- assert.equal(pairScore(config.freezeAfter/2,false,1),25)
+ assert.deepEqual([0,1,2,3,4,5,6].map(n=>pairScore(0,'preview',n)),[100,50,25,12,6,3,2])
+ assert.equal(pairScore(config.freezeAfter/2,false,1),22)
  assert.equal(pairScore(config.freezeAfter-1,false,3),2)
 }
+
+import {nearestGlass} from './engine.mjs'
+assert.equal(pairScore(0,false),89)
+assert.equal(pairScore(0,true),90)
+assert.equal(pairScore(0,'preview'),100)
+const shapeAt=(x,y,glass=false)=>({x,y,w:70,h:46,glass})
+const farGlass=shapeAt(260,500,true),closeGlass=shapeAt(0,100,true)
+assert.equal(nearestGlass([farGlass,closeGlass],shapeAt(260,0),shapeAt(4,50)),closeGlass)
+assert.equal(nearestGlass([farGlass,closeGlass],shapeAt(260,450),shapeAt(4,0)),farGlass)
+assert.equal(nearestGlass([],shapeAt(0,0),shapeAt(0,60)),null)
