@@ -448,7 +448,7 @@ function checkLesson(){
   return
  }
  if(other&&!done.early)return focusLesson('early',[other,preview],'上で待っている単語も、落下前に選んで消せるよ')
- if(!done.glass&&blocks.some(t=>t.glass)&&(pair||other)){
+ if(!done.glass&&blocks.some(t=>t.glass&&t.rest)&&(pair||other)){
   if(!pair&&(other.rare||preview.rare))return
   const tiles=pair?[pair,pair.mate]:[other,preview]
   focusLesson('glass',tiles,'正解すると、近くの透明ブロックを１つ消せるよ')
