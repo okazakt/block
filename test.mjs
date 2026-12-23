@@ -433,3 +433,17 @@ const farGlass=shapeAt(260,500,true),closeGlass=shapeAt(0,100,true)
 assert.equal(nearestGlass([farGlass,closeGlass],shapeAt(260,0),shapeAt(4,50)),closeGlass)
 assert.equal(nearestGlass([farGlass,closeGlass],shapeAt(260,450),shapeAt(4,0)),farGlass)
 assert.equal(nearestGlass([],shapeAt(0,0),shapeAt(0,60)),null)
+
+{
+ const fast={x:0,y:0,w:60,h:46,fast:true}
+ const normal={x:70,y:0,w:60,h:46}
+ const shelf={x:0,y:604,w:60,h:46,rest:true}
+ step([fast,normal,shelf],.2,100)
+ assert.equal(fast.y,100)
+ assert.equal(normal.y,20)
+ step([fast,shelf],1,100)
+ assert.equal(fast.y,558)
+ assert(!fast.fast)
+ step([fast],.1,100)
+ assert.equal(fast.y,568)
+}
