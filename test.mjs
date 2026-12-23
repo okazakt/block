@@ -202,9 +202,9 @@ const {pace}=await import('./engine.mjs')
 assert.deepEqual([0,9,10,20,30].map(n=>pace('easy',n).interval),[7000,7000,6000,5000,4000])
 assert.equal(pace('easy',30).speed,pace('normal',0).speed)
 for(const mode of ['easy','normal','hard']){
- for(let i=10;i<=1000;i+=10){
+ for(let i=10;i<=100000;i+=10){
   const before=pace(mode,i-1),after=pace(mode,i)
-  assert(after.speed>=before.speed&&after.interval<=before.interval&&after.interval>=1200)
+  assert(after.speed>before.speed&&after.interval<before.interval&&after.interval>0)
  }
 }
 

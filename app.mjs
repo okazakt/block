@@ -110,15 +110,23 @@ $('help').onclick=()=>popup('遊び方',`<span class="sample">apple</span> ＋ <
 <li>ペアが盤面に揃うと通常は${C.warnAfter/1000}秒でオレンジに点滅し、${C.freezeAfter/1000}秒で石になり、透明ブロックが${C.freezePenalty}個落ちます。点滅は凍結が近いほど速くなります。</li>
 <li>石のペアを復習すると、その場で2枚とも透明になります。復習しなくても10秒後に透明になります。復習は得点になりません。</li>
 <li>正解するたびに、消したペアのどちらかに一番近い透明ブロックを1つ消せます。</li>
-<li>銀色の★は通常の約5％。消すと5秒間、落下と凍結の進行が止まります。点滅と回答は続き、制限時間は進みます。</li>
-<li>10問正解ごとに加速。混雑時は落下間隔や警告・凍結までの時間が最大25％延びます。赤線を越えて止まると最後のチャンスです。</li>
+<li>銀色ブロックは通常の約5％。正解すると落下中も含めて透明ブロックが全部消えます。</li>
+<li>10問正解ごとに上限なく少しずつ加速。混雑時は落下間隔や警告・凍結までの時間が最大25％延びます。赤線を越えて止まると最後のチャンスです。</li>
 <li>時間制は指定時間まで生き残ればクリア。対戦は個人の学習履歴を使いません。</li></ol>`)
 function settings(){
  popup('設定','<div id="settingRow"></div><small id="timing"></small><small>盤面が20個を超えると、落下間隔と警告・凍結までの時間が最大25％延びます。</small><div id="sourceRow"></div>')
  const sourceButton=document.createElement('button')
  sourceButton.textContent='教材の出典・ライセンス'
  sourceButton.onclick=showSources
- $('sourceRow').append(sourceButton)
+ const reset=document.createElement('button')
+ reset.textContent='チュートリアルをリセット'
+ reset.onclick=()=>{
+  data.lessons={}
+  save()
+  reset.textContent='次のプレイから再案内します'
+  reset.disabled=true
+ }
+ $('sourceRow').append(sourceButton,reset)
  const row=document.createElement('button')
  row.className='level'
  bindChoice(row,'difficulty',settings)
@@ -311,7 +319,7 @@ const rail=document.createElement('div')
 rail.id='rail'
 const cancelSelection=$('cancelSelection')
 cancelSelection.onclick=clear
-let preview,deadline=null,stopLeft=0
+let preview,deadline=null
 const danger=()=>blocks.some(a=>a.rest&&a.y<=line+66)
 function aim(){
  if(!preview)return
@@ -428,14 +436,20 @@ function checkLesson(){
  const done=data.lessons
  const stone=blocks.find(t=>t.mate&&t.frozen)
  if(stone&&!done.stone)return focusLesson('stone',[stone,stone.mate],'期限が過ぎて石になったペアを選ぼう。復習すると透明ブロックに変わるよ')
- const pair=blocks.find(t=>t.mate&&!t.frozen)
+ const pair=blocks.find(t=>t.mate&&!t.frozen&&!t.rare&&!t.mate.rare)
  const other=preview&&wordTiles().find(t=>match(t.v,preview.v))
+ if(!done.silver){
+  const silver=blocks.find(t=>t.mate&&!t.frozen&&(t.rare||t.mate.rare))
+  const tiles=silver?[silver,silver.mate]:other&&(other.rare||preview.rare)?[other,preview]:null
+  if(tiles)return focusLesson('silver',tiles,'銀色ブロックを消すと、透明ブロックが全部消えるよ')
+ }
  if(!done.basic){
   if(pair?.mate.rest&&pair.rest)return focusLesson('basic',[pair,pair.mate],'対応する単語を選択して、ブロックを消そう')
   return
  }
  if(other&&!done.early)return focusLesson('early',[other,preview],'上で待っている単語も、落下前に選んで消せるよ')
  if(!done.glass&&blocks.some(t=>t.glass)&&(pair||other)){
+  if(!pair&&(other.rare||preview.rare))return
   const tiles=pair?[pair,pair.mate]:[other,preview]
   focusLesson('glass',tiles,'正解すると、近くの透明ブロックを１つ消せるよ')
  }
@@ -661,8 +675,15 @@ function select(b){
   if(lesson)data.lessons[lesson.kind]=true
   data.lessons.basic=true
   endLesson()
-  const obstacle=nearestGlass(blocks,a,b)
-  if(obstacle)removeGlass(obstacle,slow)
+  if(a.rare||b.rare){
+   data.lessons.silver=true
+   const glass=blocks.filter(t=>t.glass)
+   for(const tile of glass)removeGlass(tile,false)
+   if(glass.length)msg.textContent+='　透明全消去！'
+  }else{
+   const obstacle=nearestGlass(blocks,a,b)
+   if(obstacle)removeGlass(obstacle,slow)
+  }
   if(early){
    next=1-preview.v.lang
    practice?.placed(preview.v)
@@ -671,7 +692,6 @@ function select(b){
   }
   if(deadline!==null)due=elapsed+currentPace().interval
   deadline=null
-  if(a.rare||b.rare)stopLeft=5000
   const previous=currentPace()
   ok++
   const updated=currentPace()
@@ -785,8 +805,6 @@ function boardInfo(){
   }
  }
  frameWarning=warning?chosen:null
- $('stopInfo').hidden=reviewing||stopLeft<=0
- if(stopLeft>0)$('stopInfo').textContent='Ⅱ 停止中 '+(Math.ceil(stopLeft/100)/10).toFixed(1)+'秒'
 }
 function render(){
  boardInfo()
@@ -818,15 +836,7 @@ function advance(now){
   if(!battle&&elapsed>=limit){
    render();finish(data.duration+'分間クリア！');return
   }
-  // Keep answering and turn clocks live while board time is suspended.
-  const stopped=Math.min(stopLeft,dt)
-  if(stopped){
-   stopLeft-=stopped
-   due+=stopped
-   if(deadline!==null)deadline+=stopped
-   for(const tile of blocks)if(tile.since!=null)tile.relief=(tile.relief||0)+stopped
-  }
-  if(dt>stopped)simulate(dt-stopped)
+  simulate(dt)
   if(elapsed<limit)checkLesson()
  }
  if(!active)return
@@ -864,11 +874,11 @@ $('solo').onclick=()=>mode(false)
 $('duel').onclick=()=>mode(true)
 function snapshot(){
  return {deck,blocks,elapsed,due,next,chosen,ok,ng,points,groups,locked,pending,
-  sequence,excluded,preview,deadline,stopLeft}
+  sequence,excluded,preview,deadline}
 }
 function restore(state){
  ;({deck,blocks,elapsed,due,next,chosen,ok,ng,points,groups,locked,pending,
-  sequence,excluded,preview,deadline,stopLeft}=state)
+  sequence,excluded,preview,deadline}=state)
  field.replaceChildren(rail,...blocks.map(b=>b.el))
  if(preview)field.append(preview.el)
  rail.classList.toggle('critical',deadline!==null)
@@ -911,7 +921,7 @@ function begin(){
 function newBoard(pool){
  deadline=null;chosen=null;rail.classList.remove('critical')
  field.replaceChildren(rail);preview=null;blocks=[];groups=Object.fromEntries(Object.keys(categories).map(key=>[key,new Map()]))
- pending=[];stopLeft=sequence=elapsed=next=ok=ng=points=locked=0;due=C.dropInterval
+ pending=[];sequence=elapsed=next=ok=ng=points=locked=0;due=C.dropInterval
  deck=pool
  practice=battle?null:soloPicker(deck,data.practice)
  for(const v of initial(deck,false,practice?.choose)){const b=make(v);place(b,landing(b.w,b.h,blocks),true)}

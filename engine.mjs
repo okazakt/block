@@ -190,8 +190,9 @@ export function pace(mode,correct){
  const n=level+({easy:0,normal:3,hard:6})[mode]
  if(n<=3)return {level,interval:7000-n*1000,speed:105+15*n}
  if(n<=6)return {level,interval:Math.round(4000-(n-3)*1000/3),speed:150+(n-3)*50/3}
- const factor=0.94**(n-6)
- return {level,interval:Math.max(1200,Math.round(3000*factor)),speed:Math.min(360,200/factor)}
+ // Diminishing increments keep long sessions playable without a speed cap.
+ const factor=Math.sqrt(1+0.12*(n-6))
+ return {level,interval:3000/factor,speed:200*factor}
 }
 
 // Only the incoming tile's first descent earns the full bonus.
