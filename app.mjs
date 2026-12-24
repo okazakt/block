@@ -1075,6 +1075,24 @@ $('pause').onclick=()=>{
  if(reviewing){endReview();if(battle)return results();finish(finalTitle)}
  else pause()
 }
+// Only dismiss a title dialog when the tap both starts and ends outside.
+function onBackdrop(e){
+ if(e.target!==modal||!$('play').hidden)return false
+ const {left,right,top,bottom}=modal.getBoundingClientRect()
+ return e.clientX<left||e.clientX>right||e.clientY<top||e.clientY>bottom
+}
+let backdropStart=null
+modal.addEventListener('pointerdown',e=>{
+ backdropStart=e.isPrimary&&e.button===0&&onBackdrop(e)?e:null
+})
+modal.addEventListener('pointercancel',()=>{backdropStart=null})
+modal.addEventListener('click',e=>{
+ const start=backdropStart
+ backdropStart=null
+ if(!start||!onBackdrop(e)||Math.hypot(e.clientX-start.clientX,e.clientY-start.clientY)>12)return
+ if($('credits'))settings()
+ else modal.close()
+})
 modal.oncancel=e=>{if($('credits')){e.preventDefault();settings();return}if(!$('play').hidden)e.preventDefault()}
 document.onvisibilitychange=()=>{if(document.hidden)pause();syncScreen()}
 syncView()
