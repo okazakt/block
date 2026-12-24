@@ -227,7 +227,7 @@ function format(key,n){
 export function analysisView(modal,store,options,back){
  const get=id=>modal.querySelector('#'+id)
  const tabs=(id,items)=>'<div class="aTabs" id="'+id+'">'+Object.entries(items).map(([k,v],i)=>'<button data-id="'+k+'" aria-pressed="'+(!i)+'">'+v+'</button>').join('')+'</div>'
- modal.innerHTML='<div class="historyTop"><h2>学習分析</h2><button id="aBack">学習履歴へ</button></div>'+
+ modal.innerHTML='<div class="historyTop"><h2>学習分析</h2><button id="aBack">学習履歴へ</button><button id="aHome">タイトルへ</button></div>'+
  '<div id="analysis">'+tabs('period',{day:'日',week:'週',month:'月'})+
  '<div id="aFilters"></div><div id="aMenu" hidden></div>'+
  tabs('metric',{time:'プレイ時間',score:'得点',answers:'回答数'})+
@@ -236,6 +236,7 @@ export function analysisView(modal,store,options,back){
  '<small id="aInfo" role="status"></small><div id="aKeys"></div>'+
  '<div id="aTotal" hidden><span>総プレイ時間（全期間）</span><strong></strong></div><div id="aNotes"><h3>集計の見方</h3>端末の現地時間で集計。週は月曜始まりです。ひとり用のみが対象です。得点は終了したプレイごとに集計します。一時停止・案内中の時間は含みません。総プレイ時間は絞り込み条件に合う全期間の合計です。時間は集計後に秒を切り捨てて「時間：分」で表示します。<br>出題数は即答・通常正解・ヒント後正解・誤答・未回答の延べ回数の合計です。誤答は選び間違い1回、未回答は凍結したペアと終了時に残った回答可能なペアです。累計は初回からの正解・誤答・未回答で経験した英単語と訳の組数です。誤答時は選んだ両方の語を含みます。<br>対戦分の除外で初出日を特定できないペアは更新日の累計に含みます。以前の履歴で判別できるペアは、更新時に全条件合計の累計に引き継ぎます。日別の推移と絞り込みは分析機能の利用開始以降が対象です。</div></div>'
  get('aBack').onclick=back
+ get("aHome").onclick=()=>modal.close()
  let unit='day',group='time',rows=[],points=[],selected=0,version=0,raf=0
  const filters=['*','*','*'],enabled={time:['ms'],score:[...sets.score],answers:sets.answers.slice(0,-1)}
  const scroller=get('aScroll'),track=get('aTrack'),menu=get('aMenu')
