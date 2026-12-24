@@ -435,7 +435,7 @@ assert.equal(nearestGlass([farGlass,closeGlass],shapeAt(260,450),shapeAt(4,0)),f
 assert.equal(nearestGlass([],shapeAt(0,0),shapeAt(0,60)),null)
 
 {
- const skipped={x:0,y:0,w:60,h:46,skipped:true}
+ const skipped={x:0,y:0,w:60,h:46}
  const normal={x:70,y:0,w:60,h:46}
  const shelf={x:0,y:604,w:60,h:46,rest:true}
  step([skipped,normal,shelf],.2,100)
@@ -443,7 +443,6 @@ assert.equal(nearestGlass([],shapeAt(0,0),shapeAt(0,60)),null)
  assert.equal(normal.y,20)
  step([skipped,shelf],6,100)
  assert.equal(skipped.y,558)
- assert(!skipped.skipped)
  step([skipped],.1,100)
  assert.equal(skipped.y,568)
 }
@@ -462,7 +461,7 @@ assert.equal(nearestGlass([],shapeAt(0,0),shapeAt(0,60)),null)
 }
 
 for(const mode of ['easy','normal','hard']){
- const skipped={x:0,y:0,w:60,h:46,skipped:true}
+ const skipped={x:0,y:0,w:60,h:46}
  const normal={x:70,y:0,w:60,h:46}
  for(const count of [0,10,30,100,500]){
   step([skipped,normal],.1,pace(mode,count).speed)

@@ -121,7 +121,7 @@ export function step(blocks,seconds,speed=config.fallSpeed){
   const end=floor(b,blocks)
   b.y=Math.min(end,b.y+seconds*speed)
   b.rest=b.y===end&&(end+b.h===H||blocks.some(a=>a.rest&&a.y===end+b.h&&a.x<b.x+b.w&&b.x<a.x+a.w))
-  if(b.rest){b.landed=true;b.skipped=false}
+  if(b.rest)b.landed=true
  }
  return blocks.some(b=>b.rest&&b.y<line)
 }
