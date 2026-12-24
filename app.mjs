@@ -221,7 +221,7 @@ $('stats').onclick=()=>{
  modal.classList.add('history')
  modal.innerHTML='<div class="historyTop"><h2>学習履歴</h2><button id="analysisOpen">分析</button><button id="backHome" autofocus>タイトルへ</button></div><div id="filters" role="group" aria-label="履歴の絞り込み"></div><small id="historyNote"></small><div class="columns"><span>英単語</span><span>和訳</span></div><div id="entries"></div>'
  $('analysisOpen').onclick=()=>analysisView(modal,statsStore,[
-  ['全モード',Object.entries(gameNames)],['全難易度',choices.difficulty[1]],['全学習範囲',choices.level[1]]
+  ['全モード',choices.duration[1]],['全難易度',choices.difficulty[1]],['全学習範囲',choices.level[1]]
  ],$('stats').onclick)
  $('backHome').onclick=()=>modal.close()
  const list=$('entries')
@@ -990,6 +990,7 @@ function start(){
  if(battle){battle=null;statusBar()}
  if(!versus){begin();return}
  popup('ふたり対戦',`<p>先攻は青、後攻はオレンジ。各30秒で落下中でも停止し、4秒で交代します。次の自分の番で同じ位置から再開します。</p>
+ <small class="duelNote">ふたり対戦時は学習履歴・分析に反映されません。</small>
  <fieldset id="seating"><legend>交代方法</legend>
  <label><input type="radio" name="seat" value="pass"><span>手渡し<small>画面の向きを変えずに端末を渡す</small></span></label>
  <label><input type="radio" name="seat" value="face"><span>向かい合う<small>端末を置いたまま交代時に180°回転</small></span></label>
@@ -999,7 +1000,7 @@ function start(){
 }
 function begin(){
  scored=false
- statsStore.start(versus?data.duelMode:data.duration,data.difficulty,data.level)
+ statsStore.start(versus?null:data.duration,data.difficulty,data.level)
  durationLimit=!versus&&data.duration?data.duration*60000:Infinity
  lockPortrait()
  modal.close()
@@ -1061,7 +1062,6 @@ function logResults(states){
  }
 }
 function results(){
- logResults(battle.states)
  syncScreen()
  const [a,b]=battle.states
  const winner=battle.survival?labels[1-battle.loser]+'の勝ち！':a.points===b.points?'引き分け':labels[+(a.points<b.points)]+'の勝ち！'

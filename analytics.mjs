@@ -55,8 +55,7 @@ function commit(db,date,keys,delta,pairs,seed=false){
       const request=totals.get(key)
       request.onsuccess=()=>{
        const row=request.result||{...empty(),date:day}
-       for(const field of counts)row[field]+=delta[field]
-       if(delta.games)row.high=Math.max(row.high??0,delta.high)
+       merge(row,delta)
        row.added+=added
        totals.put(row,key)
       }
@@ -81,6 +80,87 @@ function commit(db,date,keys,delta,pairs,seed=false){
   }
  })
 }
+// v1.21.0–1 shared wildcard totals with both duel modes. Rebuild only the
+// affected scopes from solo records, leaving their source rows untouched.
+function soloOnly(db,legacy){
+ return transaction(db,['seen','totals','meta'],tx=>{
+  const meta=tx.objectStore('meta'),totals=tx.objectStore('totals'),seen=tx.objectStore('seen')
+  const check=meta.get('soloOnly')
+  check.onsuccess=()=>{
+   if(check.result)return
+   meta.put(true,'soloOnly')
+   const affected=new Set()
+   for(const mode of ['fixed','survival']){
+    const keys=totals.getAllKeys(IDBKeyRange.bound([mode+'/'],[mode+'/\uffff']))
+    keys.onsuccess=()=>{
+     for(const [scope] of keys.result){
+      const suffix=scope.slice(mode.length)
+      if(affected.has(suffix))continue
+      affected.add(suffix)
+      rebuild(suffix)
+     }
+    }
+   }
+  }
+  function rebuild(suffix){
+   const target='*'+suffix
+   const ids=new Set(target==='*/*/*'?legacy:[])
+   const daily=new Map()
+   let firstDuel='9999-12-31'
+   const range=(scope,unit)=>IDBKeyRange.bound([scope,unit],[scope,unit,'9999-12-31'])
+   for(const mode of ['fixed','survival']){
+    const req=totals.getAllKeys(range(mode+suffix,'day'),1)
+    req.onsuccess=()=>{if(req.result.length&&req.result[0][2]<firstDuel)firstDuel=req.result[0][2]}
+   }
+   for(const mode of ['0','5','10']){
+    const scope=mode+suffix
+    const keys=seen.getAllKeys(IDBKeyRange.bound([scope],[scope,[]]))
+    keys.onsuccess=()=>{for(const [,id] of keys.result)ids.add(id)}
+    const req=totals.getAll(range(scope,'day'))
+    req.onsuccess=()=>{
+     for(const row of req.result){
+      if(!daily.has(row.date))daily.set(row.date,empty())
+      merge(daily.get(row.date),row)
+     }
+    }
+   }
+   const prior=totals.getAll(range(target,'day'))
+   prior.onsuccess=()=>{
+    let carried=0
+    // The original store kept only membership, not a first date per pair.
+    for(const row of prior.result){
+     if(row.date>=firstDuel||!row.added)continue
+     if(!daily.has(row.date))daily.set(row.date,empty())
+     daily.get(row.date).added=row.added
+     carried+=row.added
+    }
+    const today=periodKey(new Date(),'day')
+    if(ids.size>carried){
+     if(!daily.has(today))daily.set(today,empty())
+     daily.get(today).added+=ids.size-carried
+    }
+    seen.delete(IDBKeyRange.bound([target],[target,[]]))
+    for(const id of ids)seen.put(1,[target,id])
+    for(const unit of units){
+     totals.delete(range(target,unit))
+     const rows=new Map()
+     for(const [day,delta] of daily){
+      const date=periodKey(new Date(day+'T12:00:00'),unit)
+      if(!rows.has(date))rows.set(date,{...empty(),date})
+      const row=rows.get(date)
+      merge(row,delta)
+      row.added+=delta.added
+     }
+     for(const row of rows.values())totals.put(row,[target,unit,row.date])
+    }
+   }
+  }
+ })
+}
+function merge(row,delta){
+ for(const field of counts)row[field]+=delta[field]
+ if(delta.games)row.high=Math.max(row.high??0,delta.high)
+}
 export function analytics(history){
  const legacy=new Set(Object.entries(history).filter(([id,s])=>id.slice(1,2)==='['&&!s.legacy&&(s.ok||s.expired||s.ng)).map(([id])=>id.slice(1)))
  let db,error
@@ -92,7 +172,7 @@ export function analytics(history){
  })
  let queue=opened.then(store=>{
   db=store
-  return commit(db,new Date(),['*/*/*'],empty(),legacy,true)
+  return commit(db,new Date(),['*/*/*'],empty(),legacy,true).then(()=>soloOnly(db,legacy))
  }).catch(e=>{error=e})
  let keys,day,delta=empty(),pairs=new Set(),dirty=false
  function flush(){
@@ -109,10 +189,10 @@ export function analytics(history){
   day=now;dirty=true
  }
  return {
-  start(...args){flush();keys=scopes(...args)},
-  time(ms){touch();delta.ms+=ms;if(delta.ms>=10000)flush()},
-  event(kind,...ids){touch();delta[kind]++;for(const id of ids)pairs.add(id);flush()},
-  score(points){touch();delta.games++;delta.sum+=points;delta.high=Math.max(delta.high??0,points);flush()},
+  start(mode,...args){flush();keys=['0','5','10'].includes(String(mode))?scopes(mode,...args):null},
+  time(ms){if(!keys)return;touch();delta.ms+=ms;if(delta.ms>=10000)flush()},
+  event(kind,...ids){if(!keys)return;touch();delta[kind]++;for(const id of ids)pairs.add(id);flush()},
+  score(points){if(!keys)return;touch();delta.games++;delta.sum+=points;delta.high=Math.max(delta.high??0,points);flush()},
   flush,
   async read(unit,filters){
    await flush()
@@ -153,7 +233,7 @@ export function analysisView(modal,store,options,back){
  '<div id="aHead"><strong id="aDate"></strong><button id="latest">最新へ ›</button></div>'+
  '<div id="aPlot"><div id="aAxis"></div><div id="aScroll" tabindex="0" aria-label="時系列グラフ。左右にスクロール"><div id="aTrack"></div></div></div>'+
  '<small id="aInfo" role="status"></small><div id="aKeys"></div>'+
- '<details id="aNotes"><summary>集計の見方</summary>端末の現地時間で集計。週は月曜始まりです。対戦は両者を含み、得点は終了したプレイごと（対戦は各自）に集計します。一時停止・交代待ち・案内中の時間は含みません。<br>回答は延べ回数。誤答は選び間違い1回、未回答は凍結したペアと終了時に残った回答可能なペアです。累計は初回からの正解・誤答・未回答で経験した英単語と訳の組数です。誤答時は選んだ両方の語を含みます。<br>以前の履歴で判別できるペアは、更新時に全条件合計の累計に引き継ぎます。日別の推移と絞り込みは分析機能の利用開始以降が対象です。</details></div>'
+ '<details id="aNotes"><summary>集計の見方</summary>端末の現地時間で集計。週は月曜始まりです。ひとり用のみが対象です。得点は終了したプレイごとに集計します。一時停止・交代待ち・案内中の時間は含みません。<br>回答は延べ回数。誤答は選び間違い1回、未回答は凍結したペアと終了時に残った回答可能なペアです。累計は初回からの正解・誤答・未回答で経験した英単語と訳の組数です。誤答時は選んだ両方の語を含みます。<br>対戦分の除外で初出日を特定できないペアは更新日の累計に含みます。以前の履歴で判別できるペアは、更新時に全条件合計の累計に引き継ぎます。日別の推移と絞り込みは分析機能の利用開始以降が対象です。</details></div>'
  get('aBack').onclick=back
  let unit='day',group='time',rows=[],points=[],selected=0,version=0,raf=0
  const filters=['*','*','*'],enabled={time:['ms'],score:[...sets.score],answers:sets.answers.slice(0,5)}
