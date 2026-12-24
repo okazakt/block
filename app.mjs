@@ -468,11 +468,12 @@ function endLesson(){
  lesson=null
  last=performance.now()
 }
-const guideOrder=['basic','early','skip','glass','stone','silver']
+const introGuides=['basic','early','skip']
 function checkLesson(){
  if(!active||lesson)return
- const nextGuide=guideOrder.find(key=>!data.lessons[key])
- if(!nextGuide)return
+ const done=data.lessons
+ const nextGuide=introGuides.find(key=>!done[key])
+ if(!nextGuide&&done.glass&&done.stone&&done.silver)return
  for(const tile of preview?[...blocks,preview]:blocks){
   if(tile.rare||tile.glass||tile.frozen)tile.seenAt??=elapsed
   if(tile.glass&&tile.rest)tile.settledAt??=elapsed
@@ -486,34 +487,32 @@ function checkLesson(){
  switch(nextGuide){
  case 'basic':
   if(pair)focusLesson('basic',[pair,pair.mate],'対応する単語を選択して、ブロックを消そう')
-  break
+  return
  case 'early':
   if(waiting)focusLesson('early',[other,preview],'上で待っている単語も、落下前に選んで消せるよ')
-  break
+  return
  case 'skip':
   if(canSkip()&&!preview.rare&&!other&&!blocks.some(t=>t.mate&&!t.frozen))
    focusLesson('skip',[{el:skip,y:H,h:0}],'右下のSKIPを押してみよう！ 待ち時間を飛ばして、すぐに落とせるよ')
-  break
- case 'glass':{
+  return
+ }
+ // Special guides are independent once the introductory sequence is complete.
+ if(!done.glass){
   const live=pair||blocks.find(t=>ordinary(t)&&!t.frozen)
   const tiles=live?[live,live.mate]:waiting?[other,preview]:null
-  if(!tiles)break
-  const target=nearestGlass(blocks,...tiles)
+  const target=tiles&&nearestGlass(blocks,...tiles)
   if(target?.rest&&elapsed-target.settledAt>=2000)
-   focusLesson('glass',tiles,'正解すると、近くの透明ブロックを１つ消せるよ')
-  break
+   return focusLesson('glass',tiles,'正解すると、近くの透明ブロックを１つ消せるよ')
  }
- case 'stone':{
+ if(!done.stone){
   const stone=blocks.find(t=>ordinary(t)&&t.frozen&&elapsed-t.seenAt>=1000)
-  if(stone)focusLesson('stone',[stone,stone.mate],'期限が過ぎて石になったペアを選ぼう。復習すると透明ブロックに変わるよ')
-  break
+  if(stone)return focusLesson('stone',[stone,stone.mate],'期限が過ぎて石になったペアを選ぼう。復習すると透明ブロックに変わるよ')
  }
- case 'silver':{
+ if(!done.silver){
   const ready=t=>t.rare&&elapsed-t.seenAt>=2000
   const silver=blocks.find(t=>t.mate&&!t.frozen&&(ready(t)||ready(t.mate)))
   const tiles=silver?[silver,silver.mate]:other&&(ready(other)||ready(preview))?[other,preview]:null
   if(tiles)focusLesson('silver',tiles,'銀色ブロックを消すと、透明ブロックが全部消えるよ')
- }
  }
 }
 for(const type of ['pointerdown','click','keydown']){
