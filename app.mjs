@@ -1125,8 +1125,7 @@ modal.addEventListener('click',e=>{
  const start=backdropStart
  backdropStart=null
  if(!start||!onBackdrop(e)||Math.hypot(e.clientX-start.clientX,e.clientY-start.clientY)>12)return
- if($('analysis'))$('stats').onclick()
- else if($('credits'))settings()
+ if($('credits'))settings()
  else modal.close()
 })
 modal.oncancel=e=>{if($('analysis')){e.preventDefault();$('stats').onclick();return}if($('credits')){e.preventDefault();settings();return}if(!$('play').hidden)e.preventDefault()}
