@@ -272,7 +272,7 @@ document.addEventListener('pointerdown',()=>{if(!screenLock&&needsScreen())syncS
 let durationLimit=Infinity,finalTitle=''
 const currentPace=()=>pace(data.difficulty,ok)
 const generation={fallback:0,held:0}
-let deck,blocks,elapsed,due,next,chosen,ok,ng,points,groups,active=false,last,locked,pending,rows
+let fullDeck,deck,blocks,elapsed,due,next,chosen,ok,ng,points,groups,active=false,last,locked,pending,rows
 const ctx=document.createElement('canvas').getContext('2d')
 ctx.font='bold 16px Arial,sans-serif'
 function make(v){
@@ -348,13 +348,32 @@ function aim(){
  preview.el.style.transform='translate('+(preview.x+1)+'px,'+(preview.y+1)+'px)'
  rail.classList.toggle('right',preview.x+preview.w/2>W/2)
 }
+function beginCycle(pool){
+ // Reuse the original objects so words still on the board retain their
+ // translations, exclusions and duel ownership across the cycle boundary.
+ fullDeck=deck=pool
+ for(const face of deck)for(const word of face)word.solved.clear()
+ practice=battle?null:soloPicker(deck,data.practice,Date.now(),Math.random,Object.values(data.mix).some(Boolean)?data.mix:defaultMix)
+}
 function reserve(){
  if(preview===chosen&&chosen)clear()
  preview?.el.remove()
  const board=boardWords()
  const rescue=danger()&&rescueWord(deck,board,next,ages(),excluded)
- const result=rescue?{word:rescue}:draw(deck[next],board,false,ages(),excluded,practice?options=>practice.choose(options,sequence):undefined)
- const word=result.word||rescueWord(deck,board,next,ages())
+ const choose=options=>practice.choose(options,sequence)
+ const drawNext=lang=>draw(deck[lang],board,false,ages(),excluded,practice?choose:undefined)
+ let result=rescue?{word:rescue}:drawNext(next)
+ if(!result.word){
+  const partner=rescueWord(deck,board,next,ages())
+  result=partner?{word:partner}:drawNext(1-next)
+ }
+ // Remaining entries may all be paired or blocked by active synonyms.
+ if(!result.word&&deck[0].length<fullDeck[0].length){
+  beginCycle(fullDeck)
+  result=drawNext(next)
+  if(!result.word)result=drawNext(1-next)
+ }
+ const word=result.word
  preview=word?make(word):null
  if(!preview){generation.held++;return}
  preview.fallback=result.fallback
@@ -771,16 +790,6 @@ function select(b){
    t.el.remove();t.s.ok++;t.s.answerKind=result;t.s.success=answeredAt;t.s.ms+=early?0:elapsed-t.since
   }
   step(blocks,0)
-  if(!deck[0].length){
-   if(battle){
-    deck=battle.decks[battle.side]
-    for(const v of deck.flat())v.solved.clear()
-   }else{
-    deck=makeDeck()
-    practice=soloPicker(deck,data.practice,Date.now(),Math.random,Object.values(data.mix).some(Boolean)?data.mix:defaultMix)
-   }
-   reserve()
-  }
   if(!preview||!deck[preview.v.lang].includes(preview.v))reserve()
   else aim()
  }else{
@@ -916,7 +925,7 @@ function simulate(dt){
   rail.classList.toggle('critical',over)
   if(over)lastChance()
   else if(deadline!==null){deadline=null;due=elapsed+currentPace().interval}
-  else if(!pending.length&&elapsed>=due&&spawn())due+=currentPace().interval
+  else if(!pending.length&&elapsed>=due&&spawn())due=Math.max(due,elapsed-dt)+currentPace().interval
 }
 const TURN=30000,WAIT=4000,ROUNDS=5
 const labels=['先攻','後攻']
@@ -932,11 +941,11 @@ function mode(value){
 $('solo').onclick=()=>mode(false)
 $('duel').onclick=()=>mode(true)
 function snapshot(){
- return {deck,blocks,elapsed,due,next,chosen,ok,ng,points,groups,locked,pending,
+ return {fullDeck,deck,blocks,elapsed,due,next,chosen,ok,ng,points,groups,locked,pending,
   sequence,excluded,preview,deadline,guideAfter}
 }
 function restore(state){
- ;({deck,blocks,elapsed,due,next,chosen,ok,ng,points,groups,locked,pending,
+ ;({fullDeck,deck,blocks,elapsed,due,next,chosen,ok,ng,points,groups,locked,pending,
   sequence,excluded,preview,deadline,guideAfter}=state)
  field.replaceChildren(rail,...blocks.map(b=>b.el))
  if(preview)field.append(preview.el)
@@ -982,8 +991,7 @@ function newBoard(pool){
  deadline=null;chosen=null;rail.classList.remove('critical')
  field.replaceChildren(rail);preview=null;blocks=[];groups=Object.fromEntries(Object.keys(categories).map(key=>[key,new Map()]))
  pending=[];sequence=elapsed=next=ok=ng=points=locked=0;due=C.dropInterval
- deck=pool
- practice=battle?null:soloPicker(deck,data.practice,Date.now(),Math.random,Object.values(data.mix).some(Boolean)?data.mix:defaultMix)
+ beginCycle(pool)
  for(const v of initial(deck,false,practice?.choose)){const b=make(v);place(b,landing(b.w,b.h,blocks),true)}
  reserve();save();render()
 }

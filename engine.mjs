@@ -190,8 +190,8 @@ export function pace(mode,correct){
  const n=level+({easy:0,normal:3,hard:6})[mode]
  if(n<=3)return {level,interval:7000-n*1000,speed:105+15*n}
  if(n<=6)return {level,interval:Math.round(4000-(n-3)*1000/3),speed:150+(n-3)*50/3}
- // Diminishing increments keep long sessions playable without a speed cap.
- const factor=Math.sqrt(1+0.12*(n-6))
+ // Keep the opening pace, then add a steady gain every ten answers.
+ const factor=Math.sqrt(1+0.12*(n-6))+0.02*Math.max(0,level-10)
  return {level,interval:3000/factor,speed:200*factor}
 }
 

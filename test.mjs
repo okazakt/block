@@ -468,3 +468,11 @@ for(const mode of ['easy','normal','hard']){
   assert.equal(skipped.y,normal.y)
  }
 }
+
+for(const mode of ['easy','normal','hard']){
+ const opening=pace(mode,100)
+ const late=pace(mode,600)
+ assert(late.speed>opening.speed+200)
+ assert(late.speed-pace(mode,590).speed>=4)
+ assert(late.interval<pace(mode,590).interval)
+}
