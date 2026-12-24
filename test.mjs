@@ -489,3 +489,10 @@ assert.equal(periodKey(new Date(2024,1,29),'month'),'2024-02-01')
  assert.equal(a[2].date,'2024-02-29')
  assert.deepEqual(a.map(p=>p.total),[2,2,2,2,2,2,3])
 }
+
+{
+ const [blank,,,,,today]=series([{date:'2026-01-10',quick:3,answered:4,hinted:2,wrong:1,miss:5,ms:3659999}],'day',new Date(2026,0,10))
+ assert.equal(blank.questions,0)
+ assert.equal(today.questions,15)
+ assert.equal(today.ms,3600000)
+}

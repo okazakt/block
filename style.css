@@ -249,10 +249,10 @@ dialog:not(.history)>h2{flex:none;font-size:clamp(18px,3vh,23px);margin-bottom:6
 #analysis #aKeys [aria-pressed=true]{border-color:var(--series);background:white;color:var(--ink);box-shadow:0 2px var(--series)}
 #aKeys span:before{content:'';display:inline-block;width:9px;height:9px;margin-right:4px;border:2px solid var(--series);border-radius:50%}
 #aKeys [aria-pressed=true] span:before{background:var(--series)}
-#aKeys button:only-child,#aKeys button:last-child:nth-child(6){grid-column:1/-1}
+#aKeys button:only-child,#aKeys button:last-child:nth-child(7){grid-column:1/-1}
 #analysis #aKeys button:only-child{font-size:16px;opacity:1}
 #aNotes{font-size:12px;line-height:1.65;text-align:left;color:#40587a}
-#aNotes summary{cursor:pointer;color:var(--ink)}
+#aNotes h3{margin:0 0 4px;color:var(--ink);font-size:14px}
 dialog.history:has(#analysis){max-height:calc(90 * var(--vh));padding:0 12px 10px}
 #analysis .aTabs,#analysis #aFilters{margin-bottom:8px}
 #analysis #aNotes{padding:3px 2px}
@@ -262,3 +262,6 @@ dialog.history:has(#analysis){max-height:calc(90 * var(--vh));padding:0 12px 10p
  .historyTop button{padding-inline:7px}
 }
 .duelNote{display:block;padding:8px 10px;background:#fff0ae;border-radius:9px;line-height:1.5}
+#aTotal{display:flex;justify-content:space-between;align-items:center;padding:9px 8px;background:#e1f0ff;border-radius:9px;margin-bottom:12px;font-size:14px}
+#aTotal strong,#key_ms strong{font-variant-numeric:tabular-nums;white-space:nowrap}
+#analysis #aKeys #key_ms{font-size:14px}

@@ -19,7 +19,8 @@ export function series(rows,unit,now=new Date()){
  for(let date=periodKey(start,unit);date<=end;date=periodKey(start,unit)){
   const row=byDate.get(date)||{}
   total+=row.added||0
-  points.push({...row,date,total,avg:row.games?row.sum/row.games:null})
+  const questions=(row.quick||0)+(row.answered||0)+(row.hinted||0)+(row.wrong||0)+(row.miss||0)
+  points.push({...row,date,total,questions,ms:Math.floor((row.ms||0)/60000)*60000,avg:row.games?row.sum/row.games:null})
   if(unit==='month')start.setMonth(start.getMonth()+1)
   else start.setDate(start.getDate()+step)
  }
@@ -209,17 +210,17 @@ export function analytics(history){
 }
 
 const metrics={
- ms:['プレイ時間','#1667be'],avg:['平均得点','#176ad1'],high:['最高得点','#ce4923'],
+ ms:['選択期間のプレイ時間','#1667be'],avg:['平均得点','#176ad1'],high:['最高得点','#ce4923'],
  quick:['即答','#176ad1'],answered:['通常正解','#08836e'],hinted:['ヒント後','#d06800'],
- wrong:['誤答','#d52d50'],miss:['未回答','#7651ae'],total:['累計回答ペア','#214584']
+ wrong:['誤答','#d52d50'],miss:['未回答','#7651ae'],questions:['出題数','#944517'],total:['累計回答ペア','#214584']
 }
-const sets={time:['ms'],score:['avg','high'],answers:['quick','answered','hinted','wrong','miss','total']}
+const sets={time:['ms'],score:['avg','high'],answers:['quick','answered','hinted','wrong','miss','questions','total']}
 const shortDate=(s,unit)=>unit==='month'?s.slice(2,7).replace('-','/') : +s.slice(5,7)+'/'+ +s.slice(8)
 function format(key,n){
  if(n==null&&['avg','high'].includes(key))return '—'
  if(key==='ms'){
-  const sec=Math.floor((n||0)/1000)
-  return Math.floor(sec/3600)+':'+pad(Math.floor(sec/60)%60)+':'+pad(sec%60)
+  const minutes=Math.floor((n||0)/60000)
+  return Math.floor(minutes/60)+':'+pad(minutes%60)
  }
  return (n||0).toLocaleString('ja-JP',{maximumFractionDigits:1})+(['avg','high'].includes(key)?'点':key==='total'?'組':'回')
 }
@@ -233,10 +234,10 @@ export function analysisView(modal,store,options,back){
  '<div id="aHead"><strong id="aDate"></strong><button id="latest">最新へ ›</button></div>'+
  '<div id="aPlot"><div id="aAxis"></div><div id="aScroll" tabindex="0" aria-label="時系列グラフ。左右にスクロール"><div id="aTrack"></div></div></div>'+
  '<small id="aInfo" role="status"></small><div id="aKeys"></div>'+
- '<details id="aNotes"><summary>集計の見方</summary>端末の現地時間で集計。週は月曜始まりです。ひとり用のみが対象です。得点は終了したプレイごとに集計します。一時停止・交代待ち・案内中の時間は含みません。<br>回答は延べ回数。誤答は選び間違い1回、未回答は凍結したペアと終了時に残った回答可能なペアです。累計は初回からの正解・誤答・未回答で経験した英単語と訳の組数です。誤答時は選んだ両方の語を含みます。<br>対戦分の除外で初出日を特定できないペアは更新日の累計に含みます。以前の履歴で判別できるペアは、更新時に全条件合計の累計に引き継ぎます。日別の推移と絞り込みは分析機能の利用開始以降が対象です。</details></div>'
+ '<div id="aTotal" hidden><span>総プレイ時間（全期間）</span><strong></strong></div><div id="aNotes"><h3>集計の見方</h3>端末の現地時間で集計。週は月曜始まりです。ひとり用のみが対象です。得点は終了したプレイごとに集計します。一時停止・案内中の時間は含みません。総プレイ時間は絞り込み条件に合う全期間の合計です。時間は集計後に秒を切り捨てて「時間：分」で表示します。<br>出題数は即答・通常正解・ヒント後正解・誤答・未回答の延べ回数の合計です。誤答は選び間違い1回、未回答は凍結したペアと終了時に残った回答可能なペアです。累計は初回からの正解・誤答・未回答で経験した英単語と訳の組数です。誤答時は選んだ両方の語を含みます。<br>対戦分の除外で初出日を特定できないペアは更新日の累計に含みます。以前の履歴で判別できるペアは、更新時に全条件合計の累計に引き継ぎます。日別の推移と絞り込みは分析機能の利用開始以降が対象です。</div></div>'
  get('aBack').onclick=back
  let unit='day',group='time',rows=[],points=[],selected=0,version=0,raf=0
- const filters=['*','*','*'],enabled={time:['ms'],score:[...sets.score],answers:sets.answers.slice(0,5)}
+ const filters=['*','*','*'],enabled={time:['ms'],score:[...sets.score],answers:sets.answers.slice(0,-1)}
  const scroller=get('aScroll'),track=get('aTrack'),menu=get('aMenu')
  const width=54,top=12,height=134
  let scale=1,divisor=1,offset=0
@@ -300,8 +301,8 @@ export function analysisView(modal,store,options,back){
  function chart(latest){
   let max=0
   for(const p of points)for(const key of enabled[group])max=Math.max(max,p[key]||0)
-  divisor=group==='time'?(max>=3600000?3600000:max>=60000?60000:1000):1
-  const unitText=group==='time'?({1000:'秒',60000:'分',3600000:'時間'})[divisor]:group==='score'?'点':'回/組'
+  divisor=group==='time'?(max>=3600000?3600000:60000):1
+  const unitText=group==='time'?({60000:'分',3600000:'時間'})[divisor]:group==='score'?'点':'回/組'
   const raw=Math.max(1,max/divisor/4),power=10**Math.floor(Math.log10(raw))
   scale=Math.ceil(raw/power)*power*4
   get('aAxis').innerHTML=Array.from({length:5},(_,j)=>'<span style="top:'+(top+height*j/4)+'px">'+(scale*(4-j)/4)+'</span>').join('')+'<b>'+unitText+'</b>'
@@ -312,6 +313,8 @@ export function analysisView(modal,store,options,back){
  }
  function draw(){
   if(!points.length||!track.isConnected)return
+  get('aTotal').hidden=group!=='time'
+  if(group==='time')get('aTotal').lastChild.textContent=format('ms',rows.reduce((sum,r)=>sum+r.ms,0))
   get('aKeys').replaceChildren()
   for(const key of sets[group]){
    const b=document.createElement('button')
