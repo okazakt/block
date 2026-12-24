@@ -447,3 +447,16 @@ assert.equal(nearestGlass([],shapeAt(0,0),shapeAt(0,60)),null)
  step([fast],.1,100)
  assert.equal(fast.y,568)
 }
+
+{
+ const deck=dictionary(['a','b','c'].map(english=>({english,japanese:english+'訳',meaningId:english,level:1})))
+ const state={}
+ notePractice(state,deck[0][0],'answered',100)
+ for(const face of deck){
+  const sample=roll=>soloPicker(deck,state,100,()=>roll,{answered:3,fresh:1}).choose(face)
+  assert.equal(sample(.74),face[0])
+  assert.notEqual(sample(.76),face[0])
+  assert.equal(soloPicker(deck,state,100,()=>.88,{answered:10,fresh:0}).choose(face),face[0])
+ }
+ assert.equal(studyRows({a:{label:'a',answers:'a訳',success:100,answerKind:'answered'}})[0].result,'answered')
+}

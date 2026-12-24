@@ -69,7 +69,6 @@ dialog.history[open]{display:flex;flex-direction:column;overflow:hidden;padding:
 .historyTop h2{margin:0;font-size:21px}
 .historyTop button{margin:0;width:auto;background:#ffdf47;box-shadow:inset 0 -4px #ffa320,0 3px var(--ink);font-size:14px;padding:7px 12px 10px}
 #entries{overflow-y:auto;min-height:0;padding:10px 0;overscroll-behavior:contain;touch-action:pan-y}
-#timing{background:#e0efff;border-radius:8px;padding:8px 2px;font-size:clamp(11px,calc(3.2 * var(--vw)),14px)}
 @media(max-height:720px){#logo{width:min(calc(73 * var(--vw)),calc(39 * var(--vh)))}.menu{gap:calc(1.6 * var(--vh))}.tag{margin-bottom:calc(2.5 * var(--vh))}}
 #modes{display:flex;gap:8px}
 #modes button{flex:1;padding:7px 2px 10px;font-size:15px}
@@ -138,7 +137,6 @@ dialog{max-width:var(--lw)}
 #reviewHint{grid-template-columns:100%}
 #reviewHint .wordRow{padding:0;line-height:1.25}
 .level .value:after{content:"";display:inline-block;width:7px;height:7px;margin:0 3px 3px 10px;border:solid currentColor;border-width:0 3px 3px 0;transform:rotate(45deg)}
-#settingRow .level{margin:0 0 16px;font-size:16px}
 #options{display:grid;gap:12px;padding:4px 0 8px}
 #options button{margin:0;position:relative}
 #options button[aria-pressed=true]{background:#224480;color:white;box-shadow:inset 0 -5px #163063,0 4px var(--ink)}
@@ -152,7 +150,6 @@ button:focus-visible,#seating input:focus-visible{outline:3px solid #368eed;outl
 .bestGroup{text-align:left;background:#e2edff;padding:4px 9px;border-radius:8px;margin:12px 0 4px;font-size:15px}
 .bestLine{display:grid;text-align:left;grid-template-columns:1fr auto;font-size:13px;padding:5px;border-bottom:1px solid #cedbf1}
 .bestLine small{grid-column:1/-1;color:#425879}
-dialog .backRecords{position:sticky;top:0;margin:0 0 12px;padding:6px;background:#ffdf47;font-size:14px}
 /* The safe insets are already removed from the logical viewport. */
 .homeBar{display:flex;align-items:center;justify-content:space-between;width:100%;padding:0 14px;flex:none;margin-bottom:12px;z-index:1}
 #home #logo{min-height:0;object-fit:contain}
@@ -210,3 +207,19 @@ body.teaching #frame{box-shadow:0 0 0 200vmax #051331bb;z-index:5}
 @media(prefers-reduced-motion:no-preference){
  #skip.focusTile{animation:teachPulse .7s ease-in-out infinite alternate}
 }
+
+/* Keep navigation reachable while long lists scroll independently. */
+dialog[open]:not(.history){display:flex;flex-direction:column;overflow:hidden;padding:14px 14px 17px;max-height:calc(88 * var(--vh))}
+dialog:not(.history)>h2{flex:none;font-size:clamp(18px,3vh,23px);margin-bottom:6px}
+.popupBody{min-height:0;overflow:auto;overscroll-behavior:contain;padding:2px 5px 8px}
+.actions{flex:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:10px 2px 0;border-top:2px solid #d4e3f6}
+.actions button{margin:0;padding:9px 2px 12px;font-size:15px;line-height:1.25;letter-spacing:0}
+.actions button:only-child,.actions button:first-child:nth-last-child(3){grid-column:1/-1}
+.actions button:only-child{font-size:18px}
+.actions:has(:nth-child(4)) button{font-size:13px}
+.popupBody h3{font-size:16px;background:#e2f1ff;border-radius:8px;margin:0 0 5px;padding:5px}
+#mix label{display:grid;grid-template-columns:6.1em 1fr 6.1em;gap:5px;text-align:left;padding:4px 0;font-size:clamp(12px,3.4vw,14px);border-bottom:1px solid #dbe4ef}
+#mix input{width:100%;min-width:0;height:31px;accent-color:#2258a7;margin:0}
+#mix output{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+#mixNote{display:block;text-align:left;line-height:1.6;margin:9px 0;font-size:12px}
+#sourceRow button{margin-top:8px}

@@ -216,7 +216,7 @@ export function studyRows(history){
   row.time=Math.max(row.time,s.last||0)
   // Older builds wrote the hint and success timestamps separately within one tap.
   const hinted=s.lastHint&&Math.abs(s.success-s.lastHint)<100
-  for(const [key,time] of [['ng',s.lastWrong],['expired',s.lastExpired],['hinted',s.lastHint],[hinted?'hinted':'quick',s.success]]){
+  for(const [key,time] of [['ng',s.lastWrong],['expired',s.lastExpired],['hinted',s.lastHint],[hinted?'hinted':s.answerKind||'quick',s.success]]){
    if(time&&time>=row.resultTime){row.resultTime=time;row.result=key}
   }
  }
@@ -268,12 +268,14 @@ export function notePractice(records,v,result,time=Date.now()){
 export function studyWeight(record,now){
  if(!record)return 1.5
  const {result,time,run}=record
- const base={quick:run>=2 ? 0.3 : 0.7,hinted:2,ng:3,expired:4}[result]
+ const base={answered:1,quick:run>=2 ? 0.3 : 0.7,hinted:2,ng:3,expired:4}[result]
  const repeat=result==='ng'?Math.min(1.5,1+.1*(run-1)):1
  const days=Math.max(0,(now-time)/86400000)
  return base*repeat*(1+days/(days+60))
 }
-export function soloPicker(deck,records,now=Date.now(),random=Math.random){
+export const defaultMix={fresh:5,quick:1,answered:3,expired:10,ng:8,hinted:6}
+export function soloPicker(deck,records,now=Date.now(),random=Math.random,mix){
+ const category=new Map(deck.flat().map(v=>[v,records['0'+(v.sense??englishFaces(v)[0].label)]?.result||'fresh']))
  const weights=new Map(deck.flat().map(v=>[v,Math.max(...englishFaces(v).map(w=>studyWeight(records['0'+(w.sense??w.label)],now)))]))
  const retry=new Map()
  function choose(options,sequence=0,normal=true){
@@ -284,9 +286,24 @@ export function soloPicker(deck,records,now=Date.now(),random=Math.random){
   }
   if(ready.length&&(!regular.length||(normal&&random()<.15)))return ready[Math.floor(random()*ready.length)]
   if(!regular.length)return pick(options)
-  let ticket=random()*regular.reduce((sum,v)=>sum+weights.get(v),0)
-  for(const v of regular)if((ticket-=weights.get(v))<0)return v
-  return regular.at(-1)
+  // Sample a category first, then use recency within that category.
+  let pool=regular
+  if(mix){
+   const buckets=new Map()
+   for(const v of regular){
+    const key=category.get(v)
+    if(!mix[key])continue
+    if(!buckets.has(key))buckets.set(key,[])
+    buckets.get(key).push(v)
+   }
+   if(buckets.size){
+    let draw=random()*[...buckets.keys()].reduce((sum,k)=>sum+mix[k],0)
+    for(const [key,list] of buckets)if((draw-=mix[key])<0){pool=list;break}
+   }
+  }
+  let ticket=random()*pool.reduce((sum,v)=>sum+weights.get(v),0)
+  for(const v of pool)if((ticket-=weights.get(v))<0)return v
+  return pool.at(-1)
  }
  return {choose,expired(v,sequence){retry.set(v,sequence+3)},placed(v){
   retry.delete(v)

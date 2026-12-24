@@ -1,4 +1,4 @@
-import {nearestGlass,warningPeriod,senseDeck,migrateSenses,vocabulary,previousPractice,notePractice,soloPicker,config as C,dictionary,initial,draw,step,match,W,H,line,rescueWord,landing,pairPhase,excludeRecent,retirePair,difficulties,setDifficulty,splitDeck,pairAge,advancePair,pace,pairScore,crowdFactor,studyRows,reviewList} from './engine.mjs'
+import {defaultMix,nearestGlass,warningPeriod,senseDeck,migrateSenses,vocabulary,previousPractice,notePractice,soloPicker,config as C,dictionary,initial,draw,step,match,W,H,line,rescueWord,landing,pairPhase,excludeRecent,retirePair,difficulties,setDifficulty,splitDeck,pairAge,advancePair,pace,pairScore,crowdFactor,studyRows,reviewList} from './engine.mjs'
 const $=id=>document.getElementById(id)
 const modal=$('modal'),field=$('field')
 // Storage stays independent of the service worker's release-specific caches.
@@ -60,18 +60,18 @@ function bindChoice(button,key,back=()=>modal.close()){
  }
 }
 for(const key of Object.keys(choices))bindChoice($(key),key)
-const timingSummary=()=>`落下間隔 ${C.dropInterval/1000}秒　警告 ${C.warnAfter/1000}秒　凍結 ${C.freezeAfter/1000}秒（＋${C.freezePenalty}個）`
 
 const date=t=>t?new Date(t).toLocaleString('ja-JP'):'—'
 const clock=t=>[Math.floor(t/60000),Math.floor(t/1000)%60].map(v=>String(v).padStart(2,'0')).join(':')
 function popup(title,body,buttons={'閉じる':()=>modal.close()}){
  modal.classList.remove('history')
- modal.innerHTML='<h2>'+title+'</h2>'+body
+ modal.innerHTML='<h2>'+title+'</h2><div class="popupBody">'+body+'</div><div class="actions"></div>'
+ const actions=modal.lastElementChild
  for(const [label,fn] of Object.entries(buttons)){
   const b=document.createElement('button')
-  b.textContent=label;b.onclick=fn;modal.append(b)
+  b.textContent=label;b.onclick=fn;actions.append(b)
  }
- modal.querySelector('button').className='yellow'
+ actions.firstChild.className='yellow'
  modal.showModal();modal.scrollTop=0
 }
 data.bests??={}
@@ -100,8 +100,7 @@ $('records').onclick=()=>{
   html+='<div class="bestGroup">'+name+'</div>'+(entries||'<small>記録なし</small>')
  }
  popup('最高得点',html,{'タイトルへ':()=>modal.close()})
- modal.prepend(modal.querySelector('button'))
- modal.firstChild.className='backRecords'
+
 }
 $('help').onclick=()=>popup('遊び方',`<span class="sample">apple</span> ＋ <span class="sample jp">りんご</span><ol>
 <li>青と赤から同じ意味のペアを選ぼう。上の待機中なら100点、落下中は90点、着地後は残り時間に応じて89〜2点です。</li>
@@ -114,8 +113,31 @@ $('help').onclick=()=>popup('遊び方',`<span class="sample">apple</span> ＋ <
 <li>銀色ブロックは通常の約5％。正解すると落下中も含めて透明ブロックが全部消えます。</li>
 <li>10問正解ごとに上限なく少しずつ加速。混雑時は落下間隔や警告・凍結までの時間が最大25％延びます。赤線を越えて止まると最後のチャンスです。</li>
 <li>時間制は指定時間まで生き残ればクリア。対戦は個人の学習履歴を使いません。</li></ol>`)
+data.mix??={...defaultMix}
+const mixNames={fresh:'新規単語',quick:'即答',answered:'通常正解',expired:'凍結',ng:'誤答',hinted:'ヒント後正解'}
 function settings(){
- popup('設定','<div id="settingRow"></div><small id="timing"></small><small>盤面が20個を超えると、落下間隔と警告・凍結までの時間が最大25％延びます。</small><div id="sourceRow"></div>')
+ popup('設定','<h3>出題優先度｜ひとり用</h3><div id="mix"></div><small id="mixNote"></small><div id="sourceRow"></div>')
+ const sliders=[]
+ function refresh(){
+  const total=Object.values(data.mix).reduce((sum,w)=>sum+w,0)
+  for(const [key,input,output] of sliders){
+   input.value=data.mix[key]
+   output.textContent=input.value+'　'+(total?(100*input.value/total).toFixed(1)+'%':'—')
+  }
+  $('mixNote').textContent=(total?'重み 0〜10 と配分の目安。':'全項目が0のため標準配分を使います。')+'直近の結果で分類します。即答は着地前、通常正解は着地後からヒント前です。出せる分類に配分し、候補がなければ他の単語で補います。ペアの補充と同じゲーム内の再出題は別枠です。'
+ }
+ for(const [key,name] of Object.entries(mixNames)){
+  const label=document.createElement('label'),input=document.createElement('input'),output=document.createElement('output')
+  input.type='range';input.min=0;input.max=10;input.step=1;input.setAttribute('aria-label',name)
+  input.oninput=()=>{data.mix[key]=Number(input.value);refresh();save()}
+  sliders.push([key,input,output])
+  label.append(name,input,output);$('mix').append(label)
+ }
+ refresh()
+ const defaults=document.createElement('button')
+ defaults.textContent='出題優先度を初期値に戻す'
+ defaults.onclick=()=>{data.mix={...defaultMix};refresh();save()}
+ $('sourceRow').append(defaults)
  const sourceButton=document.createElement('button')
  sourceButton.textContent='教材の出典・ライセンス'
  sourceButton.onclick=showSources
@@ -128,11 +150,6 @@ function settings(){
   reset.disabled=true
  }
  $('sourceRow').append(sourceButton,reset)
- const row=document.createElement('button')
- row.className='level'
- bindChoice(row,'difficulty',settings)
- $('settingRow').append(row)
- $('timing').textContent=timingSummary()
 }
 async function showSources(){
  modal.classList.add('history')
@@ -179,7 +196,7 @@ function historyDetail({labels,stats,result}){
  }
  detail.append(summary)
  const status=document.createElement('small')
- status.textContent=(stats.some(s=>s.legacy)?'旧版の合算記録　':'直近の結果　')+({quick:'即答',hinted:'ヒント後',expired:'時間切れ',ng:'誤答'}[result]||'未回答')
+ status.textContent=(stats.some(s=>s.legacy)?'旧版の合算記録　':'直近の結果　')+({answered:'通常正解',quick:'即答',hinted:'ヒント後',expired:'時間切れ',ng:'誤答'}[result]||'未回答')
  detail.append(status)
  for(const s of stats){
   const info=document.createElement('small')
@@ -361,7 +378,6 @@ skip.onclick=()=>{
  tile.fast=!tile.rest
  due=elapsed+currentPace().interval
  if(lesson){
-  data.lessons.skip=true
   endLesson()
   save()
  }
@@ -424,7 +440,7 @@ function removeGlass(t,slow){
  },slow?1350:260)
 }
 data.lessons??={}
-let lesson=null
+let lesson=null,guideAfter=0
 const coach=document.createElement('div')
 coach.id='coach'
 coach.setAttribute('role','status')
@@ -443,6 +459,8 @@ function focusLesson(kind,tiles,text){
 }
 function endLesson(){
  if(!lesson)return
+ if(lesson.kind!=='fade')data.lessons[lesson.kind]=true
+ guideAfter=elapsed+2000
  for(const t of lesson.tiles)t.el.classList.remove('focusTile')
  coach.remove()
  document.body.classList.remove('teaching')
@@ -450,30 +468,52 @@ function endLesson(){
  lesson=null
  last=performance.now()
 }
+const guideOrder=['basic','early','skip','glass','stone','silver']
 function checkLesson(){
  if(!active||lesson)return
- const done=data.lessons
- const stone=blocks.find(t=>t.mate&&t.frozen)
- if(stone&&!done.stone)return focusLesson('stone',[stone,stone.mate],'期限が過ぎて石になったペアを選ぼう。復習すると透明ブロックに変わるよ')
- const pair=blocks.find(t=>t.mate&&!t.frozen&&!t.rare&&!t.mate.rare)
- const other=preview&&wordTiles().find(t=>match(t.v,preview.v))
- if(!done.silver){
-  const silver=blocks.find(t=>t.mate&&!t.frozen&&(t.rare||t.mate.rare))
-  const tiles=silver?[silver,silver.mate]:other&&(other.rare||preview.rare)?[other,preview]:null
-  if(tiles)return focusLesson('silver',tiles,'銀色ブロックを消すと、透明ブロックが全部消えるよ')
+ const nextGuide=guideOrder.find(key=>!data.lessons[key])
+ if(!nextGuide)return
+ for(const tile of preview?[...blocks,preview]:blocks){
+  if(tile.rare||tile.glass||tile.frozen)tile.seenAt??=elapsed
+  if(tile.glass&&tile.rest)tile.settledAt??=elapsed
+  if(tile.glass&&!tile.rest)tile.settledAt=null
  }
- if(!done.skip&&!other&&!blocks.some(t=>t.mate&&!t.frozen)&&canSkip()){
-  return focusLesson('skip',[{el:skip,y:H,h:0}],'右下のSKIPを押してみよう！ 待ち時間を飛ばして、すぐに落とせるよ')
+ if(elapsed<guideAfter)return
+ const ordinary=t=>t.mate&&!t.rare&&!t.mate.rare
+ const other=preview&&wordTiles().find(t=>!t.frozen&&match(t.v,preview.v))
+ const waiting=other&&!preview.rare&&!other.rare
+ const pair=blocks.find(t=>ordinary(t)&&!t.frozen&&t.rest&&t.mate.rest)
+ switch(nextGuide){
+ case 'basic':
+  if(pair)focusLesson('basic',[pair,pair.mate],'対応する単語を選択して、ブロックを消そう')
+  break
+ case 'early':
+  if(waiting)focusLesson('early',[other,preview],'上で待っている単語も、落下前に選んで消せるよ')
+  break
+ case 'skip':
+  if(canSkip()&&!preview.rare&&!other&&!blocks.some(t=>t.mate&&!t.frozen))
+   focusLesson('skip',[{el:skip,y:H,h:0}],'右下のSKIPを押してみよう！ 待ち時間を飛ばして、すぐに落とせるよ')
+  break
+ case 'glass':{
+  const live=pair||blocks.find(t=>ordinary(t)&&!t.frozen)
+  const tiles=live?[live,live.mate]:waiting?[other,preview]:null
+  if(!tiles)break
+  const target=nearestGlass(blocks,...tiles)
+  if(target?.rest&&elapsed-target.settledAt>=2000)
+   focusLesson('glass',tiles,'正解すると、近くの透明ブロックを１つ消せるよ')
+  break
  }
- if(!done.basic){
-  if(pair?.mate.rest&&pair.rest)return focusLesson('basic',[pair,pair.mate],'対応する単語を選択して、ブロックを消そう')
-  return
+ case 'stone':{
+  const stone=blocks.find(t=>ordinary(t)&&t.frozen&&elapsed-t.seenAt>=1000)
+  if(stone)focusLesson('stone',[stone,stone.mate],'期限が過ぎて石になったペアを選ぼう。復習すると透明ブロックに変わるよ')
+  break
  }
- if(other&&!done.early)return focusLesson('early',[other,preview],'上で待っている単語も、落下前に選んで消せるよ')
- if(!done.glass&&blocks.some(t=>t.glass&&t.rest)&&(pair||other)){
-  if(!pair&&(other.rare||preview.rare))return
-  const tiles=pair?[pair,pair.mate]:[other,preview]
-  focusLesson('glass',tiles,'正解すると、近くの透明ブロックを１つ消せるよ')
+ case 'silver':{
+  const ready=t=>t.rare&&elapsed-t.seenAt>=2000
+  const silver=blocks.find(t=>t.mate&&!t.frozen&&(ready(t)||ready(t.mate)))
+  const tiles=silver?[silver,silver.mate]:other&&(ready(other)||ready(preview))?[other,preview]:null
+  if(tiles)focusLesson('silver',tiles,'銀色ブロックを消すと、透明ブロックが全部消えるよ')
+ }
  }
 }
 for(const type of ['pointerdown','click','keydown']){
@@ -590,7 +630,7 @@ function endReview(){
  $('pause').textContent='Ⅱ'
  $('pause').setAttribute('aria-label','一時停止')
 }
-const categories={missed:'消せなかった単語',wrong:'間違えた単語',slow:'時間がかかった単語',quick:'即答'}
+const categories={missed:'消せなかった単語',wrong:'間違えた単語',slow:'時間がかかった単語',answered:'通常正解',quick:'即答'}
 function record(group,a,b){
  const words=b?(a.v.lang?[b,a]:[a,b]).map(t=>t.v.label):translation(a)
  group.set(JSON.stringify(words),words)
@@ -677,7 +717,6 @@ function select(b){
  const good=match(a.v,b.v)
  locked=elapsed+240
  if(good&&b.frozen){
-  data.lessons.stone=true
   endLesson()
   transformStones([a,b])
   save();render();return
@@ -694,11 +733,9 @@ function select(b){
  field.append(msg);setTimeout(()=>msg.remove(),660)
  if(good){
   const slow=lesson?.kind==='glass'
-  if(lesson)data.lessons[lesson.kind]=true
-  data.lessons.basic=true
+  if(!a.rare&&!b.rare)data.lessons.basic=true
   endLesson()
   if(a.rare||b.rare){
-   data.lessons.silver=true
    const glass=blocks.filter(t=>t.glass)
    for(const tile of glass)removeGlass(tile,false)
    if(glass.length)msg.textContent+='　透明全消去！'
@@ -724,8 +761,9 @@ function select(b){
   }
   const answeredAt=Date.now()
   const hinted=a.phase==='warning'||b.phase==='warning'
-  learn(a.v.lang?b.v:a.v,hinted?'hinted':'quick')
-  record(hinted?groups.slow:groups.quick,a,b)
+  const result=hinted?'hinted':stage?'quick':'answered'
+  learn(a.v.lang?b.v:a.v,result)
+  record(hinted?groups.slow:groups[result],a,b)
   deck=retirePair(deck,a.v,b.v)
   blocks=blocks.filter(t=>t!==a&&t!==b)
   for(const t of [a,b]){
@@ -733,7 +771,7 @@ function select(b){
     t.s.hinted=(t.s.hinted||0)+1
     t.s.lastHint=answeredAt
    }
-   t.el.remove();t.s.ok++;t.s.success=answeredAt;t.s.ms+=early?0:elapsed-t.since
+   t.el.remove();t.s.ok++;t.s.answerKind=result;t.s.success=answeredAt;t.s.ms+=early?0:elapsed-t.since
   }
   step(blocks,0)
   if(!deck[0].length){
@@ -742,7 +780,7 @@ function select(b){
     for(const v of deck.flat())v.solved.clear()
    }else{
     deck=makeDeck()
-    practice=soloPicker(deck,data.practice)
+    practice=soloPicker(deck,data.practice,Date.now(),Math.random,Object.values(data.mix).some(Boolean)?data.mix:defaultMix)
    }
    reserve()
   }
@@ -898,11 +936,11 @@ $('solo').onclick=()=>mode(false)
 $('duel').onclick=()=>mode(true)
 function snapshot(){
  return {deck,blocks,elapsed,due,next,chosen,ok,ng,points,groups,locked,pending,
-  sequence,excluded,preview,deadline}
+  sequence,excluded,preview,deadline,guideAfter}
 }
 function restore(state){
  ;({deck,blocks,elapsed,due,next,chosen,ok,ng,points,groups,locked,pending,
-  sequence,excluded,preview,deadline}=state)
+  sequence,excluded,preview,deadline,guideAfter}=state)
  field.replaceChildren(rail,...blocks.map(b=>b.el))
  if(preview)field.append(preview.el)
  rail.classList.toggle('critical',deadline!==null)
@@ -943,11 +981,12 @@ function begin(){
  else{newBoard(all);resume()}
 }
 function newBoard(pool){
+ guideAfter=0
  deadline=null;chosen=null;rail.classList.remove('critical')
  field.replaceChildren(rail);preview=null;blocks=[];groups=Object.fromEntries(Object.keys(categories).map(key=>[key,new Map()]))
  pending=[];sequence=elapsed=next=ok=ng=points=locked=0;due=C.dropInterval
  deck=pool
- practice=battle?null:soloPicker(deck,data.practice)
+ practice=battle?null:soloPicker(deck,data.practice,Date.now(),Math.random,Object.values(data.mix).some(Boolean)?data.mix:defaultMix)
  for(const v of initial(deck,false,practice?.choose)){const b=make(v);place(b,landing(b.w,b.h,blocks),true)}
  reserve();save();render()
 }
@@ -1007,7 +1046,6 @@ function home(){
 function resume(){modal.close();last=performance.now();active=true;syncScreen()}
 function finish(title='ゲームオーバー'){
  if(battle)return turnEnd(true)
- for(const a of blocks)if(a.mate)missed(a,a.mate)
  save()
  active=false;syncScreen();finalTitle=title
  popup(title,award(points)+'<strong>'+points+' 点　'+clock(elapsed)+'</strong><p>正解 '+ok+' 回　誤答 '+ng+' 回　正答率 '+(ok+ng?Math.round(100*ok/(ok+ng))+'%':'—')+'</p>'+recap(groups,blocks),{'正解モード':review,'再挑戦':start,'タイトルへ':home})
