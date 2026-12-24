@@ -158,13 +158,13 @@ async function showSources(){
  $('backSettings').focus()
  const panel=$('credits')
  const cards=[
-  ['中学校の英単語','okazakt / study','中学英語教材から単語を抜き出し、ブロックに収まるよう一部の和訳を短くしました。'],
+  ['中学校の英単語','','中学英語教材から単語を抜き出し、ブロックに収まるよう一部の和訳を短くしました。'],
   ['高校の英単語','NGSL 1.2 ・ NAWL 1.2','NGSLの上位2,800語を3段階に分け、NAWLの957語を発展・学術に収録しています。'],
   ['和訳と同時出現の制御','EJDict ・ WordNet ・ 日本語WordNet','英和辞書の訳語と日英の同義語データを照合し、紛らわしい組み合わせを同じ盤面に出さないようにしています。']
  ]
  for(const [title,name,body] of cards){
   const card=document.createElement('article')
-  card.innerHTML='<h3>'+title+'</h3><strong>'+name+'</strong><p>'+body+'</p>'
+  card.innerHTML='<h3>'+title+'</h3>'+(name?'<strong>'+name+'</strong>':'')+'<p>'+body+'</p>'
   panel.append(card)
  }
  const details=document.createElement('details')

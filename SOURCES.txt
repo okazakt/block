@@ -1,8 +1,7 @@
 WORD DROP — 教材の出典と利用条件
 
 中学教材 words.json
-okazakt/study の中学英語教材から抽出・短縮。
-https://github.com/okazakt/study
+中学英語教材から単語を抜き出し、ブロックに収まるよう一部の和訳を短くしました。
 
 高校教材 senior.json
 New General Service List Project (2013), Charles Browne, Brent Culligan, Joseph Phillips
