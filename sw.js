@@ -1,4 +1,4 @@
-const version='v1.20.0'
+const version='v1.20.1'
 const prefix='word-drop-'+self.registration.scope+'-'
 const key=prefix+version
 const assets=['./','index.html','app.mjs','engine.mjs','words.json','senior.json','conflicts.json','senses.json','SOURCES.txt','style.css','sky.png','logo.png','192.png','512.png','manifest.webmanifest']
