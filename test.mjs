@@ -476,3 +476,16 @@ for(const mode of ['easy','normal','hard']){
  assert(late.speed-pace(mode,590).speed>=4)
  assert(late.interval<pace(mode,590).interval)
 }
+
+import {series,periodKey} from './analytics.mjs'
+assert.equal(periodKey(new Date(2026,0,1),'week'),'2025-12-29')
+assert.equal(periodKey(new Date(2026,0,4),'week'),'2025-12-29')
+assert.equal(periodKey(new Date(2026,0,5),'week'),'2026-01-05')
+assert.equal(periodKey(new Date(2024,1,29),'month'),'2024-02-01')
+{
+ const a=series([{date:'2024-02-27',added:2,games:3,sum:75},{date:'2024-03-04',added:1}],'day',new Date(2024,2,4))
+ assert.equal(a.length,7)
+ assert.equal(a[0].avg,25)
+ assert.equal(a[2].date,'2024-02-29')
+ assert.deepEqual(a.map(p=>p.total),[2,2,2,2,2,2,3])
+}

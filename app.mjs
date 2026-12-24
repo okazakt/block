@@ -1,3 +1,5 @@
+import {analytics,analysisView} from './analytics.mjs'
+let statsStore,scored=false
 import {defaultMix,nearestGlass,warningPeriod,senseDeck,migrateSenses,vocabulary,previousPractice,notePractice,soloPicker,config as C,dictionary,initial,draw,step,match,W,H,line,rescueWord,landing,pairPhase,excludeRecent,retirePair,difficulties,setDifficulty,splitDeck,pairAge,advancePair,pace,pairScore,crowdFactor,studyRows,reviewList} from './engine.mjs'
 const silverRate=0.01
 const $=id=>document.getElementById(id)
@@ -217,7 +219,10 @@ function historyDetail({labels,stats,result}){
 }
 $('stats').onclick=()=>{
  modal.classList.add('history')
- modal.innerHTML='<div class="historyTop"><h2>学習履歴</h2><button id="backHome" autofocus>タイトルへ</button></div><div id="filters" role="group" aria-label="履歴の絞り込み"></div><small id="historyNote"></small><div class="columns"><span>英単語</span><span>和訳</span></div><div id="entries"></div>'
+ modal.innerHTML='<div class="historyTop"><h2>学習履歴</h2><button id="analysisOpen">分析</button><button id="backHome" autofocus>タイトルへ</button></div><div id="filters" role="group" aria-label="履歴の絞り込み"></div><small id="historyNote"></small><div class="columns"><span>英単語</span><span>和訳</span></div><div id="entries"></div>'
+ $('analysisOpen').onclick=()=>analysisView(modal,statsStore,[
+  ['全モード',Object.entries(gameNames)],['全難易度',choices.difficulty[1]],['全学習範囲',choices.level[1]]
+ ],$('stats').onclick)
  $('backHome').onclick=()=>modal.close()
  const list=$('entries')
  const history=studyRows(data.history)
@@ -233,10 +238,21 @@ $('stats').onclick=()=>{
   button.onclick=()=>{
    for(const btn of $('filters').children)btn.setAttribute('aria-pressed',String(btn===button))
    $('historyNote').textContent=note
-   const fragment=document.createDocumentFragment()
-   for(const item of items)fragment.append(historyDetail(item))
-   list.replaceChildren(items.length?fragment:key==='all'?'プレイするとここに記録されます。':label+'の記録はありません。')
+   list.replaceChildren()
    list.scrollTop=0
+   let cursor=0
+   function appendPage(){
+    const fragment=document.createDocumentFragment()
+    for(const item of items.slice(cursor,cursor+60))fragment.append(historyDetail(item))
+    list.append(fragment)
+    cursor+=60
+    if(cursor>=items.length)list.onscroll=null
+   }
+   list.onscroll=()=>{
+    if(list.scrollTop+list.clientHeight>=list.scrollHeight-300)appendPage()
+   }
+   if(items.length)appendPage()
+   else list.textContent=key==='all'?'プレイするとここに記録されます。':label+'の記録はありません。'
    if(data.historyView!==key){data.historyView=key;save()}
   }
  }
@@ -308,6 +324,7 @@ function learn(v,result){
 function missed(a,b){
  if(a.missRecorded)return
  a.missRecorded=true
+ statsStore.event('miss',a.v.sense)
  learn(a.v.lang?b.v:a.v,'expired')
 }
 const wordTiles=()=>blocks.filter(t=>!t.glass)
@@ -781,6 +798,7 @@ function select(b){
   const answeredAt=Date.now()
   const hinted=a.phase==='warning'||b.phase==='warning'
   const result=hinted?'hinted':stage?'quick':'answered'
+  statsStore.event(result,a.v.sense)
   learn(a.v.lang?b.v:a.v,result)
   record(hinted?groups.slow:groups[result],a,b)
   deck=retirePair(deck,a.v,b.v)
@@ -797,6 +815,7 @@ function select(b){
   else aim()
  }else{
   ng++
+  statsStore.event('wrong',a.v.sense,b.v.sense)
   for(const t of [a,b]){
    learn(t.v,'ng')
    t.mistakes++
@@ -903,6 +922,7 @@ function advance(now){
  // Substep long frames without letting the outgoing player exceed the turn limit.
  while(active&&!lesson&&elapsed<until){
   const dt=Math.min(100,until-elapsed)
+  statsStore.time(dt)
   elapsed=Math.min(until,elapsed+dt)
   if(!battle&&elapsed>=limit){
    render();finish(data.duration+'分間クリア！');return
@@ -978,6 +998,8 @@ function start(){
  $('seating').onchange=e=>{data.faceToFace=e.target.value==='face';save()}
 }
 function begin(){
+ scored=false
+ statsStore.start(versus?data.duelMode:data.duration,data.difficulty,data.level)
  durationLimit=!versus&&data.duration?data.duration*60000:Infinity
  lockPortrait()
  modal.close()
@@ -1029,7 +1051,17 @@ function turnEnd(ended=false){
  battle.round++
  passTo(0)
 }
+function logResults(states){
+ if(scored)return
+ scored=true
+ for(const state of states){
+  if(!state)continue
+  for(const tile of state.blocks)if(tile.mate&&!tile.missRecorded)statsStore.event('miss',tile.v.sense)
+  statsStore.score(state.points)
+ }
+}
 function results(){
+ logResults(battle.states)
  syncScreen()
  const [a,b]=battle.states
  const winner=battle.survival?labels[1-battle.loser]+'の勝ち！':a.points===b.points?'引き分け':labels[+(a.points<b.points)]+'の勝ち！'
@@ -1045,6 +1077,7 @@ function inspectSide(side){
  battle.side=side;statusBar();restore(battle.states[side]);review()
 }
 function home(){
+ statsStore.flush()
  endLesson()
  active=waiting=false;battle=null;syncScreen()
  document.body.classList.remove('passing')
@@ -1054,6 +1087,7 @@ function home(){
 function resume(){modal.close();last=performance.now();active=true;syncScreen()}
 function finish(title='ゲームオーバー'){
  if(battle)return turnEnd(true)
+ logResults([{blocks,points}])
  save()
  active=false;syncScreen();finalTitle=title
  popup(title,award(points)+'<strong>'+points+' 点　'+clock(elapsed)+'</strong><p>正解 '+ok+' 回　誤答 '+ng+' 回　正答率 '+(ok+ng?Math.round(100*ok/(ok+ng))+'%':'—')+'</p>'+recap(groups,blocks),{'正解モード':review,'再挑戦':start,'タイトルへ':home})
@@ -1069,6 +1103,7 @@ function pause(){
  advance(performance.now())
  if(lesson)return
  if(!active){if(waiting)pause();return}
+ statsStore.flush()
  active=false;syncScreen();popup('一時停止',clock(elapsed)+'　'+points+' 点',{'つづける':resume,'タイトルへ':home})
 }
 $('pause').onclick=()=>{
@@ -1090,11 +1125,13 @@ modal.addEventListener('click',e=>{
  const start=backdropStart
  backdropStart=null
  if(!start||!onBackdrop(e)||Math.hypot(e.clientX-start.clientX,e.clientY-start.clientY)>12)return
- if($('credits'))settings()
+ if($('analysis'))$('stats').onclick()
+ else if($('credits'))settings()
  else modal.close()
 })
-modal.oncancel=e=>{if($('credits')){e.preventDefault();settings();return}if(!$('play').hidden)e.preventDefault()}
-document.onvisibilitychange=()=>{if(document.hidden)pause();syncScreen()}
+modal.oncancel=e=>{if($('analysis')){e.preventDefault();$('stats').onclick();return}if($('credits')){e.preventDefault();settings();return}if(!$('play').hidden)e.preventDefault()}
+document.onvisibilitychange=()=>{if(document.hidden){pause();statsStore?.flush()}syncScreen()}
+window.addEventListener('pagehide',()=>statsStore?.flush())
 syncView()
 $('start').disabled=true
 let updateReady=false
@@ -1132,6 +1169,7 @@ function makeDeck(){
 Promise.all(['words.json','senior.json','conflicts.json','senses.json'].map(path=>fetch(path).then(r=>r.json()))).then(d=>{
  ;[rows,senior,conflicts,senses]=d
  migrateSenses(data,vocabulary(rows,senior,9))
+ statsStore=analytics(data.history)
  save()
  $('start').disabled=false;$('start').onclick=start;requestAnimationFrame(loop)
 }).catch(()=>popup('教材を読み込めません','通信を確認し、再読み込みしてください。'))

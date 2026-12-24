@@ -1,0 +1,276 @@
+// Calendar dates use local time, including on days with a daylight-saving change.
+const pad=n=>String(n).padStart(2,'0')
+export function periodKey(date,unit){
+ const d=new Date(date)
+ if(unit==='week')d.setDate(d.getDate()-(d.getDay()+6)%7)
+ if(unit==='month')d.setDate(1)
+ return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())
+}
+export function series(rows,unit,now=new Date()){
+ const byDate=new Map(rows.map(r=>[r.date,r]))
+ const end=periodKey(now,unit)
+ const start=new Date(end+'T12:00:00')
+ const step=unit==='week'?7:1
+ if(unit==='month')start.setMonth(start.getMonth()-5)
+ else start.setDate(start.getDate()-5*step)
+ if(rows.length&&rows[0].date<periodKey(start,unit))start.setTime(new Date(rows[0].date+'T12:00:00').getTime())
+ const points=[]
+ let total=0
+ for(let date=periodKey(start,unit);date<=end;date=periodKey(start,unit)){
+  const row=byDate.get(date)||{}
+  total+=row.added||0
+  points.push({...row,date,total,avg:row.games?row.sum/row.games:null})
+  if(unit==='month')start.setMonth(start.getMonth()+1)
+  else start.setDate(start.getDate()+step)
+ }
+ return points
+}
+const units=['day','week','month']
+const counts=['ms','quick','answered','hinted','wrong','miss','sum','games']
+const empty=()=>({ms:0,quick:0,answered:0,hinted:0,wrong:0,miss:0,sum:0,games:0,high:null,added:0})
+function scopes(mode,difficulty,level){
+ const result=[]
+ for(const m of ['*',mode])for(const d of ['*',difficulty])for(const l of ['*',level])result.push([m,d,l].join('/'))
+ return result
+}
+function transaction(db,stores,work){
+ return new Promise((resolve,reject)=>{
+  const tx=db.transaction(stores,'readwrite')
+  tx.oncomplete=()=>resolve()
+  tx.onabort=()=>reject(tx.error)
+  work(tx)
+ })
+}
+// Write the first encounter and its three calendar rollups atomically.
+// Reads need only one indexed series, irrespective of total attempts.
+function commit(db,date,keys,delta,pairs,seed=false){
+ return transaction(db,['seen','totals','meta'],tx=>{
+  const seen=tx.objectStore('seen'),totals=tx.objectStore('totals')
+  function apply(){
+   for(const scope of keys){
+    let pending=pairs.size,added=0
+    function rollup(){
+     for(const unit of units){
+      const day=periodKey(date,unit),key=[scope,unit,day]
+      const request=totals.get(key)
+      request.onsuccess=()=>{
+       const row=request.result||{...empty(),date:day}
+       for(const field of counts)row[field]+=delta[field]
+       if(delta.games)row.high=Math.max(row.high??0,delta.high)
+       row.added+=added
+       totals.put(row,key)
+      }
+     }
+    }
+    if(!pending)rollup()
+    for(const sense of pairs){
+     const key=[scope,sense],request=seen.getKey(key)
+     request.onsuccess=()=>{
+      if(request.result===undefined){seen.put(1,key);added++}
+      if(!--pending)rollup()
+     }
+    }
+   }
+  }
+  if(!seed)return apply()
+  const meta=tx.objectStore('meta'),check=meta.get('initialized')
+  check.onsuccess=()=>{
+   if(check.result)return
+   meta.put(true,'initialized')
+   if(pairs.size)apply()
+  }
+ })
+}
+export function analytics(history){
+ const legacy=new Set(Object.entries(history).filter(([id,s])=>id.slice(1,2)==='['&&!s.legacy&&(s.ok||s.expired||s.ng)).map(([id])=>id.slice(1)))
+ let db,error
+ const opened=new Promise((resolve,reject)=>{
+  const request=indexedDB.open('word-drop-analysis:'+location.pathname.replace(/index\.html$/,''),1)
+  request.onupgradeneeded=()=>{for(const name of ['seen','totals','meta'])request.result.createObjectStore(name)}
+  request.onsuccess=()=>resolve(request.result)
+  request.onerror=()=>reject(request.error)
+ })
+ let queue=opened.then(store=>{
+  db=store
+  return commit(db,new Date(),['*/*/*'],empty(),legacy,true)
+ }).catch(e=>{error=e})
+ let keys,day,delta=empty(),pairs=new Set(),dirty=false
+ function flush(){
+  if(dirty){
+   const args=[day,keys,delta,pairs]
+   queue=queue.then(()=>{if(!error)return commit(db,...args)}).catch(e=>{error=e})
+   dirty=false;delta=empty();pairs=new Set()
+  }
+  return queue
+ }
+ function touch(){
+  const now=new Date()
+  if(day&&day.toDateString()!==now.toDateString())flush()
+  day=now;dirty=true
+ }
+ return {
+  start(...args){flush();keys=scopes(...args)},
+  time(ms){touch();delta.ms+=ms;if(delta.ms>=10000)flush()},
+  event(kind,...ids){touch();delta[kind]++;for(const id of ids)pairs.add(id);flush()},
+  score(points){touch();delta.games++;delta.sum+=points;delta.high=Math.max(delta.high??0,points);flush()},
+  flush,
+  async read(unit,filters){
+   await flush()
+   if(error)throw error
+   const prefix=[filters.join('/'),unit]
+   const range=IDBKeyRange.bound([...prefix,''],[...prefix,'9999-12-31'])
+   return new Promise((resolve,reject)=>{
+    const req=db.transaction('totals').objectStore('totals').getAll(range)
+    req.onsuccess=()=>resolve(req.result)
+    req.onerror=()=>reject(req.error)
+   })
+  }
+ }
+}
+
+const metrics={
+ ms:['プレイ時間','#1667be'],avg:['平均得点','#176ad1'],high:['最高得点','#ce4923'],
+ quick:['即答','#176ad1'],answered:['通常正解','#08836e'],hinted:['ヒント後','#d06800'],
+ wrong:['誤答','#d52d50'],miss:['未回答','#7651ae'],total:['累計回答ペア','#214584']
+}
+const sets={time:['ms'],score:['avg','high'],answers:['quick','answered','hinted','wrong','miss','total']}
+const shortDate=(s,unit)=>unit==='month'?s.slice(2,7).replace('-','/') : +s.slice(5,7)+'/'+ +s.slice(8)
+function format(key,n){
+ if(n==null&&['avg','high'].includes(key))return '—'
+ if(key==='ms'){
+  const sec=Math.floor((n||0)/1000)
+  return Math.floor(sec/3600)+':'+pad(Math.floor(sec/60)%60)+':'+pad(sec%60)
+ }
+ return (n||0).toLocaleString('ja-JP',{maximumFractionDigits:1})+(['avg','high'].includes(key)?'点':key==='total'?'組':'回')
+}
+export function analysisView(modal,store,options,back){
+ const get=id=>modal.querySelector('#'+id)
+ const tabs=(id,items)=>'<div class="aTabs" id="'+id+'">'+Object.entries(items).map(([k,v],i)=>'<button data-id="'+k+'" aria-pressed="'+(!i)+'">'+v+'</button>').join('')+'</div>'
+ modal.innerHTML='<div class="historyTop"><h2>学習分析</h2><button id="aBack">学習履歴へ</button></div>'+
+ '<div id="analysis">'+tabs('period',{day:'日',week:'週',month:'月'})+
+ '<div id="aFilters"></div><div id="aMenu" hidden></div>'+
+ tabs('metric',{time:'プレイ時間',score:'得点',answers:'回答数'})+
+ '<div id="aHead"><strong id="aDate"></strong><button id="latest">最新へ ›</button></div>'+
+ '<div id="aPlot"><div id="aAxis"></div><div id="aScroll" tabindex="0" aria-label="時系列グラフ。左右にスクロール"><div id="aTrack"></div></div></div>'+
+ '<small id="aInfo" role="status"></small><div id="aKeys"></div>'+
+ '<details id="aNotes"><summary>集計の見方</summary>端末の現地時間で集計。週は月曜始まりです。対戦は両者を含み、得点は終了したプレイごと（対戦は各自）に集計します。一時停止・交代待ち・案内中の時間は含みません。<br>回答は延べ回数。誤答は選び間違い1回、未回答は凍結したペアと終了時に残った回答可能なペアです。累計は初回からの正解・誤答・未回答で経験した英単語と訳の組数です。誤答時は選んだ両方の語を含みます。<br>以前の履歴で判別できるペアは、更新時に全条件合計の累計に引き継ぎます。日別の推移と絞り込みは分析機能の利用開始以降が対象です。</details></div>'
+ get('aBack').onclick=back
+ let unit='day',group='time',rows=[],points=[],selected=0,version=0,raf=0
+ const filters=['*','*','*'],enabled={time:['ms'],score:[...sets.score],answers:sets.answers.slice(0,5)}
+ const scroller=get('aScroll'),track=get('aTrack'),menu=get('aMenu')
+ const width=54,top=12,height=134
+ let scale=1,divisor=1,offset=0
+ const x=i=>offset+i*width+27
+ function buttons(id,fn){
+  const parent=get(id)
+  for(const button of parent.children)button.onclick=()=>{
+   for(const b of parent.children)b.setAttribute('aria-pressed',b===button)
+   menu.hidden=true
+   fn(button.dataset.id)
+  }
+ }
+ buttons('period',key=>{unit=key;load()})
+ buttons('metric',key=>{group=key;draw()})
+ for(const [i,[label,values]] of options.entries()){
+  const button=document.createElement('button')
+  button.textContent=label;get('aFilters').append(button)
+  button.onclick=()=>{
+   if(!menu.hidden&&menu.dataset.idx===String(i)){menu.hidden=true;return}
+   menu.dataset.idx=i;menu.hidden=false;menu.replaceChildren()
+   for(const [k,text] of [['*',label],...values]){
+    const item=document.createElement('button')
+    item.textContent=text;item.setAttribute('aria-pressed',filters[i]===String(k))
+    item.onclick=()=>{filters[i]=String(k);button.textContent=text;menu.hidden=true;load()}
+    menu.append(item)
+   }
+  }
+ }
+ function describe(){
+  const p=points[selected]
+  get('aDate').textContent=p.date.slice(0,unit==='month'?7:10).replaceAll('-','/')+(unit==='week'?' の週':'')+' ・ '+(p.games||0)+'プレイ'
+  get('aInfo').textContent=!rows.length?'この条件の記録はまだありません':group==='time'?'左右にスクロール ・ 期間をタップして確認':'グラフをタップして確認 ・ 項目を選んで比較'
+  for(const key of sets[group]){
+   const b=get('key_'+key)
+   b.setAttribute('aria-pressed',enabled[group].includes(key))
+   b.lastChild.textContent=format(key,p[key])
+  }
+ }
+ function paint(){
+  if(!track.isConnected||!points.length)return
+  const start=Math.max(0,Math.floor((scroller.scrollLeft-offset)/width)-1)
+  const end=Math.min(points.length,start+Math.ceil(scroller.clientWidth/width)+4)
+  const left=Math.max(0,x(start)-27)
+  const y=n=>top+height-height*n/divisor/scale
+  let html='<rect x="'+(x(selected)-23)+'" y="0" rx="7" width="46" height="172" fill="#fff0a5"/>'
+  for(let j=0;j<=4;j++)html+='<path d="M'+left+' '+(top+height*j/4)+'h'+(scroller.clientWidth+width*4)+'" stroke="#bacfea" stroke-dasharray="4 3"/>'
+  for(let i=start;i<end;i++)html+='<text x="'+x(i)+'" y="165" text-anchor="middle" font-size="11" fill="#203964">'+shortDate(points[i].date,unit)+'</text>'
+  for(const key of enabled[group]){
+   let d='',dots='',move='M'
+   for(let i=start;i<end;i++){
+    const n=points[i][key]
+    if(n==null&&group==='score'){move='M';continue}
+    const v=y(n||0)
+    d+=move+x(i)+' '+v;move='L'
+    dots+='<circle cx="'+x(i)+'" cy="'+v+'" r="'+(i===selected?4.6:3)+'" stroke="white" stroke-width="1"/>'
+   }
+   html+='<g fill="'+metrics[key][1]+'"><path d="'+d+'" stroke="'+metrics[key][1]+'" fill="none" stroke-width="2.6"/>'+dots+'</g>'
+  }
+  track.innerHTML='<svg style="position:absolute;left:'+left+'px" width="'+(scroller.clientWidth+width*4)+'" height="174" viewBox="'+left+' 0 '+(scroller.clientWidth+width*4)+' 174">'+html+'</svg>'
+ }
+ function chart(latest){
+  let max=0
+  for(const p of points)for(const key of enabled[group])max=Math.max(max,p[key]||0)
+  divisor=group==='time'?(max>=3600000?3600000:max>=60000?60000:1000):1
+  const unitText=group==='time'?({1000:'秒',60000:'分',3600000:'時間'})[divisor]:group==='score'?'点':'回/組'
+  const raw=Math.max(1,max/divisor/4),power=10**Math.floor(Math.log10(raw))
+  scale=Math.ceil(raw/power)*power*4
+  get('aAxis').innerHTML=Array.from({length:5},(_,j)=>'<span style="top:'+(top+height*j/4)+'px">'+(scale*(4-j)/4)+'</span>').join('')+'<b>'+unitText+'</b>'
+  offset=Math.max(0,scroller.clientWidth-points.length*width)
+  track.style.width=offset+points.length*width+'px'
+  if(latest){selected=points.length-1;scroller.scrollLeft=scroller.scrollWidth}
+  describe();paint()
+ }
+ function draw(){
+  if(!points.length||!track.isConnected)return
+  get('aKeys').replaceChildren()
+  for(const key of sets[group]){
+   const b=document.createElement('button')
+   b.id='key_'+key;b.style.setProperty('--series',metrics[key][1])
+   b.innerHTML='<span>'+metrics[key][0]+'</span><strong></strong>'
+   if(group==='time')b.disabled=true
+   b.onclick=()=>{
+    const keys=enabled[group]
+    if(!keys.includes(key))keys.push(key)
+    else if(keys.length>1)keys.splice(keys.indexOf(key),1)
+    chart(false)
+   }
+   get('aKeys').append(b)
+  }
+  chart(true)
+ }
+ scroller.onscroll=()=>{
+  cancelAnimationFrame(raf)
+  raf=requestAnimationFrame(()=>{
+   if(!track.isConnected||!points.length)return
+   selected=Math.max(0,Math.min(points.length-1,Math.floor((scroller.scrollLeft+scroller.clientWidth-offset-27+1)/width)))
+   describe();paint()
+  })
+ }
+ scroller.onclick=e=>{
+  if(!points.length)return
+  selected=Math.max(0,Math.min(points.length-1,Math.floor((e.clientX-track.getBoundingClientRect().left-offset)/width)))
+  describe();paint()
+ }
+ get('latest').onclick=()=>{if(points.length)chart(true)}
+ async function load(){
+  const id=++version
+  try{
+   const result=await store.read(unit,[...filters])
+   if(id!==version||!track.isConnected)return
+   rows=result;points=series(rows,unit);draw()
+  }catch{
+   if(track.isConnected)get('aInfo').textContent='分析データを読み込めません。端末の空き容量と保存設定をご確認ください。'
+  }
+ }
+ load()
+}

@@ -1,7 +1,7 @@
-const version='v1.20.4'
+const version='v1.21.0'
 const prefix='word-drop-'+self.registration.scope+'-'
 const key=prefix+version
-const assets=['./','index.html','app.mjs','engine.mjs','words.json','senior.json','conflicts.json','senses.json','SOURCES.txt','style.css','sky.png','logo.png','192.png','512.png','manifest.webmanifest']
+const assets=['./','index.html','app.mjs','engine.mjs','analytics.mjs','words.json','senior.json','conflicts.json','senses.json','SOURCES.txt','style.css','sky.png','logo.png','192.png','512.png','manifest.webmanifest']
 self.skipWaiting()
 self.oninstall=e=>e.waitUntil((async()=>{
  const cache=await caches.open(key)
