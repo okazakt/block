@@ -112,7 +112,7 @@ $('help').onclick=()=>popup('遊び方',`<span class="sample">apple</span> ＋ <
 <li>石のペアを復習すると、その場で2枚とも透明になります。復習しなくても10秒後に透明になります。復習は得点になりません。</li>
 <li>正解するたびに、消したペアのどちらかに一番近い透明ブロックを1つ消せます。</li>
 <li>銀色ブロックの出現率は${silverRate*100}％です。正解すると落下中も含めて透明ブロックが全部消えます。</li>
-<li>10問正解ごとに上限なく少しずつ加速。混雑時は落下間隔や警告・凍結までの時間が最大25％延びます。赤線を越えて止まると最後のチャンスです。</li>
+<li>10問正解ごとに上限なく少しずつ加速。混雑時は落下間隔や警告・凍結までの時間が最大25％延びます。赤線を越えて止まると最後のチャンスです。制限時間は加速後の落下1回分で、混雑による延長はありません。</li>
 <li>時間制は指定時間まで生き残ればクリア。対戦は個人の学習履歴を使いません。</li></ol>`)
 data.mix??={...defaultMix}
 const mixNames={fresh:'新規単語',quick:'即答',answered:'通常正解',expired:'凍結',ng:'誤答',hinted:'ヒント後正解'}
@@ -612,8 +612,9 @@ function lastChance(){
   }
   return
  }
- if(deadline===null)deadline=elapsed+C.dropInterval
- rail.style.setProperty('--remaining',Math.max(0,(deadline-elapsed)/C.dropInterval)*100+'%')
+ const interval=currentPace().interval
+ if(deadline===null)deadline=elapsed+interval
+ rail.style.setProperty('--remaining',Math.max(0,(deadline-elapsed)/interval)*100+'%')
  if(elapsed>=deadline)finish()
 }
 let reviewing=false,answer=null
