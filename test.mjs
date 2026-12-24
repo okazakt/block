@@ -435,17 +435,17 @@ assert.equal(nearestGlass([farGlass,closeGlass],shapeAt(260,450),shapeAt(4,0)),f
 assert.equal(nearestGlass([],shapeAt(0,0),shapeAt(0,60)),null)
 
 {
- const fast={x:0,y:0,w:60,h:46,fast:true}
+ const skipped={x:0,y:0,w:60,h:46,skipped:true}
  const normal={x:70,y:0,w:60,h:46}
  const shelf={x:0,y:604,w:60,h:46,rest:true}
- step([fast,normal,shelf],.2,100)
- assert.equal(fast.y,100)
+ step([skipped,normal,shelf],.2,100)
+ assert.equal(skipped.y,normal.y)
  assert.equal(normal.y,20)
- step([fast,shelf],1,100)
- assert.equal(fast.y,558)
- assert(!fast.fast)
- step([fast],.1,100)
- assert.equal(fast.y,568)
+ step([skipped,shelf],6,100)
+ assert.equal(skipped.y,558)
+ assert(!skipped.skipped)
+ step([skipped],.1,100)
+ assert.equal(skipped.y,568)
 }
 
 {
@@ -459,4 +459,13 @@ assert.equal(nearestGlass([],shapeAt(0,0),shapeAt(0,60)),null)
   assert.equal(soloPicker(deck,state,100,()=>.88,{answered:10,fresh:0}).choose(face),face[0])
  }
  assert.equal(studyRows({a:{label:'a',answers:'a訳',success:100,answerKind:'answered'}})[0].result,'answered')
+}
+
+for(const mode of ['easy','normal','hard']){
+ const skipped={x:0,y:0,w:60,h:46,skipped:true}
+ const normal={x:70,y:0,w:60,h:46}
+ for(const count of [0,10,30,100,500]){
+  step([skipped,normal],.1,pace(mode,count).speed)
+  assert.equal(skipped.y,normal.y)
+ }
 }

@@ -119,9 +119,9 @@ export function floor(b,blocks){
 export function step(blocks,seconds,speed=config.fallSpeed){
  for(const b of blocks.sort((a,b)=>b.y-a.y)){
   const end=floor(b,blocks)
-  b.y=Math.min(end,b.y+seconds*speed*(b.fast?5:1))
+  b.y=Math.min(end,b.y+seconds*speed)
   b.rest=b.y===end&&(end+b.h===H||blocks.some(a=>a.rest&&a.y===end+b.h&&a.x<b.x+b.w&&b.x<a.x+a.w))
-  if(b.rest){b.landed=true;b.fast=false}
+  if(b.rest){b.landed=true;b.skipped=false}
  }
  return blocks.some(b=>b.rest&&b.y<line)
 }

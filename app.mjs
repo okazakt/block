@@ -104,7 +104,7 @@ $('records').onclick=()=>{
 }
 $('help').onclick=()=>popup('遊び方',`<span class="sample">apple</span> ＋ <span class="sample jp">りんご</span><ol>
 <li>青と赤から同じ意味のペアを選ぼう。上の待機中なら100点、落下中は90点、着地後は残り時間に応じて89〜2点です。</li>
-<li>右下のSKIP ▼▼を押すと、待機中の1個がすぐに5倍速で落ちます。落下中も回答できます。</li>
+<li>右下のSKIP ▼▼を押すと、待ち時間だけを飛ばし、今の速度ですぐに落下を始めます。落下中も回答できます。</li>
 <li>選択中は黄色の枠が付きます。選んだ単語、背景、左下の「選択解除 ×」で解除できます。</li>
 <li>誤答すると2枚目と同じ形の透明ブロックが1個落ちます。誤答したブロックの得点は毎回半減します（最低2点）。</li>
 <li>ペアが盤面に揃うと通常は${C.warnAfter/1000}秒でオレンジに点滅し、${C.freezeAfter/1000}秒で石になり、透明ブロックが${C.freezePenalty}個落ちます。点滅は凍結が近いほど速くなります。</li>
@@ -369,13 +369,13 @@ function reserve(){
 const skip=$('skip')
 function canSkip(){
  return active&&!reviewing&&deadline===null&&preview?.pos&&!pending.length&&
-  !blocks.some(t=>t.fast||t.rest&&t.y<line)&&(!lesson||lesson.kind==='skip')
+  !blocks.some(t=>t.skipped||t.rest&&t.y<line)&&(!lesson||lesson.kind==='skip')
 }
 skip.onclick=()=>{
  if(!canSkip())return
  const tile=preview
  if(!spawn())return
- tile.fast=!tile.rest
+ tile.skipped=!tile.rest
  due=elapsed+currentPace().interval
  if(lesson){
   endLesson()
