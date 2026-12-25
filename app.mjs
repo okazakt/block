@@ -342,11 +342,23 @@ $('stats').onclick=()=>{
  modal.showModal()
 }
 let screenLock=null,requesting=false
+let screenRetry=null,retryDelay=1000
+function retryScreen(){
+ if(!needsScreen()||screenRetry!==null)return
+ screenRetry=setTimeout(()=>{
+  screenRetry=null
+  syncScreen()
+ },retryDelay)
+ retryDelay=Math.min(60000,retryDelay*2)
+}
 function needsScreen(){
  return !document.hidden&&(active||waiting||reviewing)
 }
 async function syncScreen(){
  if(!needsScreen()){
+  clearTimeout(screenRetry)
+  screenRetry=null
+  retryDelay=1000
   const old=screenLock
   screenLock=null
   if(old)await old.release().catch(()=>{})
@@ -357,12 +369,20 @@ async function syncScreen(){
  try{
   const lock=await navigator.wakeLock.request('screen')
   if(!needsScreen()){await lock.release();return}
+  if(lock.released){retryScreen();return}
+  clearTimeout(screenRetry)
+  screenRetry=null
   screenLock=lock
+  const acquired=performance.now()
   lock.addEventListener('release',()=>{
-   if(screenLock===lock)screenLock=null
+   if(screenLock!==lock)return
+   screenLock=null
+   if(performance.now()-acquired>10000)retryDelay=1000
+   retryScreen()
   })
  }catch{
-  // Power saving and platform policies can deny a screen lock.
+  // Power saving may temporarily deny the request. Back off between retries.
+  retryScreen()
  }finally{requesting=false}
 }
 window.addEventListener('pageshow',syncScreen)
