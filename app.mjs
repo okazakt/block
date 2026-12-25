@@ -127,7 +127,7 @@ $('records').onclick=()=>{
 $('help').onclick=()=>popup('遊び方',`<span class="sample">apple</span> ＋ <span class="sample jp">りんご</span><ol>
 <li>青と赤から同じ意味のペアを選ぼう。上の待機中なら100点、落下中は90点、着地後は残り時間に応じて89〜2点です。</li>
 <li>右下のSKIP ▼▼を押すと、待ち時間だけを飛ばし、今の速度ですぐに落下を始めます。落下中も回答でき、次の単語を落とす空きがあれば続けてSKIPできます。</li>
-<li>選択中は黄色の枠が付きます。選んだ単語か背景をタップすると解除できます。左下には直前に正解した英単語と和訳が残ります。</li>
+<li>選択中は黄色の枠が付きます。選んだ単語、背景、左下の「選択解除 ×」で解除できます。</li>
 <li>誤答すると2枚目と同じ形の透明ブロックが1個落ちます。誤答したブロックの得点は毎回半減します（最低2点）。</li>
 <li>ペアが盤面に揃うと通常は${C.warnAfter/1000}秒でオレンジに点滅し、${C.freezeAfter/1000}秒で石になり、透明ブロックが${C.freezePenalty}個落ちます。点滅は凍結が近いほど速くなります。</li>
 <li>石のペアを復習すると、その場で2枚とも透明になります。復習しなくても10秒後に透明になります。復習は得点になりません。</li>
@@ -480,7 +480,9 @@ function updateGauge(){
  gaugePixels=px
  gauge.style.transform='scaleX('+px/W+')'
 }
-let preview,lastPair=null
+const cancelSelection=$('cancelSelection')
+cancelSelection.onclick=clear
+let preview
 field.style.setProperty('--danger-line',line+'px')
 const danger=()=>blocks.some(a=>a.rest&&a.y<=line+maxTileHeight)
 // Landing predictions change as a tile clears the spawn area, not at
@@ -750,6 +752,7 @@ function clear(){
  chosen?.el.classList.remove('chosen')
  answer?.el.classList.remove('answer')
  chosen=answer=null
+ cancelSelection.disabled=true
  if(reviewing)hint.textContent=blocks.some(paired)?'正解モード　調べたいブロックをタップ':'全ペア消去！ 残った単語もタップで確認できます'
 }
 function review(){
@@ -824,6 +827,7 @@ function reveal(b){
  if(b===previous)return
  chosen=b
  chosen.el.classList.add('chosen')
+ cancelSelection.disabled=false
  answer=wordTiles().find(t=>match(t.v,b.v))
  if(answer){
   answer.el.classList.add('answer')
@@ -852,6 +856,7 @@ function select(b){
  if(a===b)return
  if(!a||a.v.lang===b.v.lang||!!a.frozen!==!!b.frozen){
   chosen=b;b.el.classList.add('chosen')
+  cancelSelection.disabled=false
   return
  }
  const good=match(a.v,b.v)
@@ -889,7 +894,6 @@ function select(b){
    preview=null
    due=elapsed+currentPace().interval
   }
-  lastPair=a.v.lang?[b.v.label,a.v.label]:[a.v.label,b.v.label]
   const previous=currentPace()
   ok++
   const updated=currentPace()
@@ -990,11 +994,10 @@ window.visualViewport?.addEventListener('scroll',resize)
 if(window.ResizeObserver)new ResizeObserver(resize).observe(safe,{box:'border-box'})
 let frameWarning=null
 function boardInfo(){
- showText('lastEn',lastPair?.[0]??'')
- showText('lastJa',lastPair?.[1]??'')
  const disabled=!canSkip()
  if(skip.disabled!==disabled)skip.disabled=disabled
  if(skip.hidden!==reviewing)skip.hidden=reviewing
+ if(cancelSelection.disabled!==!chosen)cancelSelection.disabled=!chosen
  const warning=!reviewing&&chosen?.phase==='warning'
  $('frame').classList.toggle('selectedWarning',!!warning)
  if(warning){
@@ -1095,11 +1098,11 @@ $('solo').onclick=()=>mode(false)
 $('duel').onclick=()=>mode(true)
 function snapshot(){
  return {fullDeck,deck,blocks,elapsed,due,next,chosen,ok,ng,points,groups,locked,pending,
-  sequence,excluded,preview,lastPair,guideAfter}
+  sequence,excluded,preview,guideAfter}
 }
 function restore(state){
  ;({fullDeck,deck,blocks,elapsed,due,next,chosen,ok,ng,points,groups,locked,pending,
-  sequence,excluded,preview,lastPair,guideAfter}=state)
+  sequence,excluded,preview,guideAfter}=state)
  field.replaceChildren(rail,...blocks.map(b=>b.el))
  if(preview)field.append(preview.el)
  rail.classList.toggle('critical',blocks.some(t=>t.rest&&t.y<line))
@@ -1144,7 +1147,7 @@ function begin(){
 }
 function newBoard(pool){
  guideAfter=0
- lastPair=null;chosen=null;rail.classList.remove('critical')
+ chosen=null;rail.classList.remove('critical')
  field.replaceChildren(rail);preview=null;blocks=[];groups=Object.fromEntries(Object.keys(categories).map(key=>[key,new Map()]))
  pending=[];sequence=elapsed=next=ok=ng=points=locked=0;due=C.dropInterval
  beginCycle(pool)
