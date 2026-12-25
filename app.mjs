@@ -219,7 +219,7 @@ function backupMenu(){
      busyTransfer('復元しています…')
      try{
       await restoreProgress(await prepareBackup(),data,records)
-      popup('復元しました','<p>学習履歴 '+count+'組と分析データを復元しました。</p>',{'学習履歴へ':$('stats').onclick,'設定へ':settings})
+      popup('復元しました','<p>学習履歴 '+count+'組と分析データを復元しました。</p>',{'学習履歴へ':openHistory,'設定へ':settings})
      }catch{transferError('復元できませんでした。保存容量をご確認ください。')}
      finally{backupBusy=false}
     }
@@ -298,12 +298,21 @@ function historyDetail({labels,stats,result}){
  }
  return detail
 }
-$('stats').onclick=()=>{
+$('stats').onclick=()=>data.lastStudyScreen==='analysis'?openAnalysis():openHistory()
+function openAnalysis(){
+ data.lastStudyScreen='analysis'
+ save()
  modal.classList.add('history')
- modal.innerHTML='<div class="historyTop"><h2>学習履歴</h2><button id="analysisOpen">分析</button><button id="backHome" autofocus>タイトルへ</button></div><div id="filters" role="group" aria-label="履歴の絞り込み"></div><small id="historyNote"></small><div class="columns"><span>英単語</span><span>和訳</span></div><div id="entries"></div>'
- $('analysisOpen').onclick=()=>analysisView(modal,statsStore,[
+ analysisView(modal,statsStore,[
   ['全モード',choices.duration[1]],['全難易度',choices.difficulty[1]],['全学習範囲',choices.level[1]]
- ],$('stats').onclick)
+ ],openHistory)
+ if(!modal.open)modal.showModal()
+}
+function openHistory(){
+ if(data.lastStudyScreen==='analysis'){data.lastStudyScreen='history';save()}
+ modal.classList.add('history')
+ modal.innerHTML='<div class="historyTop"><h2>学習履歴</h2><button id="analysisOpen">学習分析へ</button><button id="backHome" autofocus>タイトルへ</button></div><div id="filters" role="group" aria-label="履歴の絞り込み"></div><small id="historyNote"></small><div class="columns"><span>英単語</span><span>和訳</span></div><div id="entries"></div>'
+ $('analysisOpen').onclick=openAnalysis
  $('backHome').onclick=()=>modal.close()
  const list=$('entries')
  const history=studyRows(data.history)
@@ -1273,7 +1282,7 @@ modal.addEventListener('click',e=>{
  if($('credits'))settings()
  else modal.close()
 })
-modal.oncancel=e=>{if(backupBusy){e.preventDefault();return}if($('analysis')){e.preventDefault();$('stats').onclick();return}if($('credits')){e.preventDefault();settings();return}if(!$('play').hidden)e.preventDefault()}
+modal.oncancel=e=>{if(backupBusy){e.preventDefault();return}if($('analysis')){e.preventDefault();openHistory();return}if($('credits')){e.preventDefault();settings();return}if(!$('play').hidden)e.preventDefault()}
 document.onvisibilitychange=()=>{
  if(document.hidden){
   if(frameId!==null)cancelAnimationFrame(frameId)
