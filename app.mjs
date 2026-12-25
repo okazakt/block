@@ -128,6 +128,7 @@ $('help').onclick=()=>popup('遊び方',`<span class="sample">apple</span> ＋ <
 <li>青と赤から同じ意味のペアを選ぼう。上の待機中なら100点、落下中は90点、着地後は残り時間に応じて89〜2点です。</li>
 <li>右下のSKIP ▼▼を押すと、待ち時間だけを飛ばし、今の速度ですぐに落下を始めます。落下中も回答でき、次の単語を落とす空きがあれば続けてSKIPできます。</li>
 <li>選択中は黄色の枠が付きます。選んだ単語、背景、左下の「選択解除 ×」で解除できます。</li>
+<li>連続正解でコンボ！ 1回目は＋10点、2回目は＋20点と、毎回コンボ数×10点が加算されます。誤答か凍結でリセットされます。</li>
 <li>誤答すると2枚目と同じ形の透明ブロックが1個落ちます。誤答したブロックの得点は毎回半減します（最低2点）。</li>
 <li>ペアが盤面に揃うと通常は${C.warnAfter/1000}秒でオレンジに点滅し、${C.freezeAfter/1000}秒で石になり、透明ブロックが${C.freezePenalty}個落ちます。点滅は凍結が近いほど速くなります。</li>
 <li>石のペアを復習すると、その場で2枚とも透明になります。復習しなくても10秒後に透明になります。復習は得点になりません。</li>
@@ -408,7 +409,7 @@ document.addEventListener('pointerdown',()=>{if(!screenLock&&needsScreen())syncS
 let durationLimit=Infinity,finalTitle=''
 const currentPace=()=>pace(data.difficulty,ok)
 const generation={fallback:0,held:0}
-let fullDeck,deck,blocks,elapsed,due,next,chosen,ok,ng,points,groups,active=false,last,locked,pending,rows
+let fullDeck,deck,blocks,elapsed,due,next,chosen,ok,ng,points,combo,groups,active=false,last,locked,pending,rows
 const ctx=document.createElement('canvas').getContext('2d')
 ctx.font='bold 16px Arial,sans-serif'
 function make(v){
@@ -743,6 +744,7 @@ function tickPairs(dt,factor){
   a.phase=phase
   a.el.classList.toggle('warning',phase==='warning')
   if(phase==='frozen'){
+   combo=0
    if(chosen===a||chosen===b)clear()
    for(const t of [a,b]){
     t.frozen=true
@@ -901,7 +903,8 @@ function select(b){
  if(early)observe(preview)
  const incoming=a.mate===b?b:a
  const stage=early?'preview':!incoming.rest&&!incoming.landed
- const gained=good?pairScore(early?0:pairAge(a,b,elapsed,true),stage,a.mistakes+b.mistakes):C.incorrectScore
+ combo=good?combo+1:0
+ const gained=good?10*combo+pairScore(early?0:pairAge(a,b,elapsed,true),stage,a.mistakes+b.mistakes):C.incorrectScore
  points+=gained
  const msg=document.createElement('div')
  msg.className='pop';msg.textContent=good?'+'+gained:'× 透明＋1'
@@ -964,6 +967,7 @@ function select(b){
   penalize(b,1)
  }
  save();render()
+ if(good)bounceCombo()
 }
 // The safe rectangle is measured in physical screen coordinates before rotation.
 const safe=document.createElement('div')
@@ -1025,7 +1029,27 @@ window.visualViewport?.addEventListener('resize',resize)
 window.visualViewport?.addEventListener('scroll',resize)
 if(window.ResizeObserver)new ResizeObserver(resize).observe(safe,{box:'border-box'})
 let frameWarning=null
+const comboDisplay=$('combo'),comboNumber=$('comboNumber')
+const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)')
+let comboJump
+function bounceCombo(){
+ comboJump?.cancel()
+ if(reducedMotion.matches)return
+ comboJump=comboNumber.animate?.([
+  {transform:'translateY(3px) scale(1.1,.68)'},
+  {transform:'translateY(-7px) scale(1.2,1.35) rotate(-7deg)',color:'white',offset:.3},
+  {transform:'translateY(2px) scale(1.1,.86)',offset:.62},
+  {transform:'translateY(-2px) scale(.98,1.1)',offset:.8},
+  {transform:'none'}
+ ],{duration:410,easing:'ease-out'})
+}
 function boardInfo(){
+ const hideCombo=reviewing||!combo
+ if(comboDisplay.hidden!==hideCombo)comboDisplay.hidden=hideCombo
+ if(!hideCombo&&comboNumber.textContent!==String(combo)){
+  comboNumber.textContent=combo
+  comboDisplay.classList.toggle('longCombo',combo>=1000)
+ }
  const disabled=!canSkip()
  if(skip.disabled!==disabled)skip.disabled=disabled
  if(skip.hidden!==reviewing)skip.hidden=reviewing
@@ -1130,11 +1154,11 @@ function mode(value){
 $('solo').onclick=()=>mode(false)
 $('duel').onclick=()=>mode(true)
 function snapshot(){
- return {fullDeck,deck,blocks,elapsed,due,next,chosen,ok,ng,points,groups,locked,pending,
+ return {fullDeck,deck,blocks,elapsed,due,next,chosen,ok,ng,points,combo,groups,locked,pending,
   sequence,excluded,preview,guideAfter}
 }
 function restore(state){
- ;({fullDeck,deck,blocks,elapsed,due,next,chosen,ok,ng,points,groups,locked,pending,
+ ;({fullDeck,deck,blocks,elapsed,due,next,chosen,ok,ng,points,combo,groups,locked,pending,
   sequence,excluded,preview,guideAfter}=state)
  field.replaceChildren(rail,...blocks.map(b=>b.el))
  if(preview)field.append(preview.el)
@@ -1182,7 +1206,7 @@ function newBoard(pool){
  guideAfter=0
  chosen=null;rail.classList.remove('critical')
  field.replaceChildren(rail);preview=null;blocks=[];groups=Object.fromEntries(Object.keys(categories).map(key=>[key,new Map()]))
- pending=[];sequence=elapsed=next=ok=ng=points=locked=0;due=C.dropInterval
+ pending=[];sequence=elapsed=next=ok=ng=points=combo=locked=0;due=C.dropInterval
  beginCycle(pool)
  for(const v of initial(deck,false,practice?.choose)){const b=make(v);place(b,landing(b.w,b.h,blocks),true)}
  reserve();save();render()
