@@ -266,3 +266,4 @@ dialog.history:has(#analysis){max-height:calc(90 * var(--vh));padding:0 12px 10p
 #aTotal strong,#key_ms strong{font-variant-numeric:tabular-nums;white-space:nowrap}
 #analysis #aKeys #key_ms{font-size:14px}
 .historyTop:has(#aHome) button{padding-inline:clamp(5px,calc(10vw - 29px),12px);white-space:nowrap}
+#saveWarning{position:fixed;z-index:50;top:env(safe-area-inset-top,0);left:0;right:0;background:#98223b;color:white;font-size:13px;text-align:center;padding:5px;pointer-events:none}

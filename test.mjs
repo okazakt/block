@@ -496,3 +496,10 @@ assert.equal(periodKey(new Date(2024,1,29),'month'),'2024-02-01')
  assert.equal(today.questions,15)
  assert.equal(today.ms,3600000)
 }
+
+import {encodeProgress,decodeProgress} from './engine.mjs'
+{
+ const save={level:1,history:{'0word':{ok:3,ng:1,last:300},'1語':{ng:0,ok:2,legacy:true}},practice:{'0word':{result:'quick',time:300,run:1}}}
+ assert.deepEqual(decodeProgress(JSON.stringify(save)),save)
+ assert.deepEqual(decodeProgress(encodeProgress(save)),save)
+}

@@ -447,3 +447,35 @@ export function nearestGlass(board,a,b){
  }
  return nearest
 }
+
+// Store repeated field names once per record shape. Keep old saves readable.
+export function encodeProgress(data){
+ const {history,practice,...settings}=data
+ function pack(records){
+  const groups=new Map()
+  for(const id in records){
+   const row=records[id],keys=Object.keys(row),signature=keys.join('\0')
+   if(!groups.has(signature))groups.set(signature,[keys,[]])
+   groups.get(signature)[1].push([id,...Object.values(row)])
+  }
+  return [...groups.values()]
+ }
+ return JSON.stringify({...settings,packedV1:[pack(history),pack(practice)]})
+}
+export function decodeProgress(raw){
+ const data=JSON.parse(raw||'{}')
+ if(data.packedV1){
+  const unpack=groups=>{
+   const records={}
+   for(const [keys,rows] of groups)for(const row of rows){
+    const record={}
+    keys.forEach((key,i)=>{record[key]=row[i+1]})
+    records[row[0]]=record
+   }
+   return records
+  }
+  ;[data.history,data.practice]=data.packedV1.map(unpack)
+  delete data.packedV1
+ }
+ return data
+}

@@ -1,12 +1,12 @@
 import {analytics,analysisView} from './analytics.mjs'
 let statsStore,scored=false
-import {defaultMix,nearestGlass,warningPeriod,senseDeck,migrateSenses,vocabulary,previousPractice,notePractice,soloPicker,config as C,dictionary,initial,draw,step,match,W,H,line,rescueWord,landing,pairPhase,excludeRecent,retirePair,difficulties,setDifficulty,splitDeck,pairAge,advancePair,pace,pairScore,crowdFactor,studyRows,reviewList} from './engine.mjs'
+import {encodeProgress,decodeProgress,defaultMix,nearestGlass,warningPeriod,senseDeck,migrateSenses,vocabulary,previousPractice,notePractice,soloPicker,config as C,dictionary,initial,draw,step,match,W,H,line,rescueWord,landing,pairPhase,excludeRecent,retirePair,difficulties,setDifficulty,splitDeck,pairAge,advancePair,pace,pairScore,crowdFactor,studyRows,reviewList} from './engine.mjs'
 const silverRate=0.01
 const $=id=>document.getElementById(id)
 const modal=$('modal'),field=$('field')
 // Storage stays independent of the service worker's release-specific caches.
 const storageKey='drop1'
-const data={history:{},level:1,faceToFace:false,difficulty:'easy',...JSON.parse(localStorage.getItem(storageKey)||'{}')}
+const data={history:{},level:1,faceToFace:false,difficulty:'easy',...decodeProgress(localStorage.getItem(storageKey))}
 if(!Object.hasOwn(difficulties,data.difficulty))data.difficulty='easy'
 setDifficulty(data.difficulty)
 delete data.restrict
@@ -21,7 +21,30 @@ function guardGesture(e){
 for(const event of ['gesturestart','gesturechange','gestureend','touchmove','dblclick','contextmenu','selectstart','dragstart']){
  document.addEventListener(event,guardGesture,{passive:false,capture:true})
 }
-const save=()=>localStorage.setItem(storageKey,JSON.stringify(data))
+let compactSave=false
+function save(){
+ if(!compactSave){
+  const raw=JSON.stringify(data)
+  if(raw.length<1000000){
+   try{return localStorage.setItem(storageKey,raw)}
+   catch(e){if(e.name!=='QuotaExceededError')throw e}
+  }
+  compactSave=true
+ }
+ try{
+  localStorage.setItem(storageKey,encodeProgress(data))
+  $('saveWarning')?.remove()
+ }catch(e){
+  if(e.name!=='QuotaExceededError')throw e
+  if(!$('saveWarning')){
+   const warning=document.createElement('div')
+   warning.id='saveWarning'
+   warning.setAttribute('role','alert')
+   warning.textContent='保存容量が不足しています。最新の学習履歴や設定を保存できませんでした。'
+   document.body.append(warning)
+  }
+ }
+}
 if(![0,5,10].includes(data.duration))data.duration=0
 data.duelMode??='fixed'
 const choices={

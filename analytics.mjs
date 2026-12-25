@@ -237,32 +237,51 @@ export function analysisView(modal,store,options,back){
  '<div id="aTotal" hidden><span>総プレイ時間（全期間）</span><strong></strong></div><div id="aNotes"><h3>集計の見方</h3>端末の現地時間で集計。週は月曜始まりです。ひとり用のみが対象です。得点は終了したプレイごとに集計します。一時停止・案内中の時間は含みません。総プレイ時間は絞り込み条件に合う全期間の合計です。時間は集計後に秒を切り捨てて「時間：分」で表示します。<br>出題数は即答・通常正解・ヒント後正解・誤答・未回答の延べ回数の合計です。誤答は選び間違い1回、未回答は凍結したペアと終了時に残った回答可能なペアです。累計は初回からの正解・誤答・未回答で経験した英単語と訳の組数です。誤答時は選んだ両方の語を含みます。<br>対戦分の除外で初出日を特定できないペアは更新日の累計に含みます。以前の履歴で判別できるペアは、更新時に全条件合計の累計に引き継ぎます。日別の推移と絞り込みは分析機能の利用開始以降が対象です。</div></div>'
  get('aBack').onclick=back
  get("aHome").onclick=()=>modal.close()
- let unit='day',group='time',rows=[],points=[],selected=0,version=0,raf=0
- const filters=['*','*','*'],enabled={time:['ms'],score:[...sets.score],answers:sets.answers.slice(0,-1)}
+ const prefKey='word-drop-view:'+location.pathname.replace(/index\.html$/,'')
+ let prefs
+ try{prefs=JSON.parse(localStorage.getItem(prefKey))}catch{}
+ let unit=units.includes(prefs?.unit)?prefs.unit:'day'
+ let group=Object.keys(sets).includes(prefs?.group)?prefs.group:'time'
+ let rows=[],points=[],selected=0,version=0,raf=0
+ const filters=options.map(([,values],i)=>{
+  const saved=prefs?.filters?.[i]
+  return values.some(([v])=>String(v)===saved)?saved:'*'
+ })
+ const enabled={time:['ms'],score:[...sets.score],answers:sets.answers.slice(0,-1)}
+ for(const [id,keys] of Object.entries(sets)){
+  const saved=prefs?.enabled?.[id]
+  const valid=keys.filter(k=>Array.isArray(saved)&&saved.includes(k))
+  if(valid.length)enabled[id]=valid
+ }
+ function remember(){
+  try{localStorage.setItem(prefKey,JSON.stringify({unit,group,filters,enabled}))}
+  catch{get('aInfo').textContent='表示設定を保存できませんでした。端末の空き容量をご確認ください。'}
+ }
  const scroller=get('aScroll'),track=get('aTrack'),menu=get('aMenu')
  const width=54,top=12,height=134
  let scale=1,divisor=1,offset=0
  const x=i=>offset+i*width+27
  function buttons(id,fn){
   const parent=get(id)
+  for(const button of parent.children)button.setAttribute('aria-pressed',button.dataset.id===(id==='period'?unit:group))
   for(const button of parent.children)button.onclick=()=>{
    for(const b of parent.children)b.setAttribute('aria-pressed',b===button)
    menu.hidden=true
-   fn(button.dataset.id)
+   fn(button.dataset.id);remember()
   }
  }
  buttons('period',key=>{unit=key;load()})
  buttons('metric',key=>{group=key;draw()})
  for(const [i,[label,values]] of options.entries()){
   const button=document.createElement('button')
-  button.textContent=label;get('aFilters').append(button)
+  button.textContent=values.find(([k])=>String(k)===filters[i])?.[1]??label;get('aFilters').append(button)
   button.onclick=()=>{
    if(!menu.hidden&&menu.dataset.idx===String(i)){menu.hidden=true;return}
    menu.dataset.idx=i;menu.hidden=false;menu.replaceChildren()
    for(const [k,text] of [['*',label],...values]){
     const item=document.createElement('button')
     item.textContent=text;item.setAttribute('aria-pressed',filters[i]===String(k))
-    item.onclick=()=>{filters[i]=String(k);button.textContent=text;menu.hidden=true;load()}
+    item.onclick=()=>{filters[i]=String(k);button.textContent=text;menu.hidden=true;remember();load()}
     menu.append(item)
    }
   }
@@ -326,7 +345,7 @@ export function analysisView(modal,store,options,back){
     const keys=enabled[group]
     if(!keys.includes(key))keys.push(key)
     else if(keys.length>1)keys.splice(keys.indexOf(key),1)
-    chart(false)
+    chart(false);remember()
    }
    get('aKeys').append(b)
   }
