@@ -931,7 +931,9 @@ safe.id='safeInsets'
 document.body.append(safe)
 let flipped=false,angle=0
 function resize(){
- const viewport=window.visualViewport
+ // Fixed elements use layout coordinates. WebKit can retain a stale
+ // visual viewport offset after rotation even at normal zoom.
+ const viewport=window.visualViewport?.scale>1.01?window.visualViewport:null
  const width=viewport?.width||innerWidth,height=viewport?.height||innerHeight
  const landscape=width>height&&matchMedia('(pointer:coarse)').matches
  const orientation=screen.orientation?.angle??window.orientation??0
@@ -963,12 +965,16 @@ function syncView(){
  flipped=!!(battle?.side===1&&data.faceToFace)
  resize()
 }
-function settleView(){
- if(window.scrollY||window.scrollX)window.scrollTo(0,0)
+let settleTimers=[]
+function restoreView(){
+ if((window.scrollY||window.scrollX)&&!(window.visualViewport?.scale>1.01))window.scrollTo(0,0)
  resize()
- requestAnimationFrame(resize)
- setTimeout(resize,350)
- setTimeout(resize,800)
+}
+function settleView(){
+ settleTimers.forEach(clearTimeout)
+ restoreView()
+ requestAnimationFrame(restoreView)
+ settleTimers=[350,800,1500].map(delay=>setTimeout(restoreView,delay))
 }
 window.addEventListener('resize',resize)
 window.addEventListener('orientationchange',settleView)
@@ -1253,7 +1259,7 @@ document.onvisibilitychange=()=>{
   if(frameId!==null)cancelAnimationFrame(frameId)
   frameId=null
   pause();statsStore?.flush()
- }else scheduleFrame()
+ }else{settleView();scheduleFrame()}
  syncScreen()
 }
 window.addEventListener('pagehide',()=>statsStore?.flush())
