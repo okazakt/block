@@ -299,6 +299,13 @@ function historyDetail({labels,stats,result}){
  return detail
 }
 $('stats').onclick=()=>data.lastStudyScreen==='analysis'?openAnalysis():openHistory()
+function showStudy(){
+ const heading=modal.querySelector('.historyTop h2')
+ heading.tabIndex=-1
+ heading.autofocus=true
+ if(!modal.open)modal.showModal()
+ heading.focus({preventScroll:true})
+}
 function openAnalysis(){
  data.lastStudyScreen='analysis'
  save()
@@ -306,12 +313,12 @@ function openAnalysis(){
  analysisView(modal,statsStore,[
   ['全モード',choices.duration[1]],['全難易度',choices.difficulty[1]],['全学習範囲',choices.level[1]]
  ],openHistory)
- if(!modal.open)modal.showModal()
+ showStudy()
 }
 function openHistory(){
  if(data.lastStudyScreen==='analysis'){data.lastStudyScreen='history';save()}
  modal.classList.add('history')
- modal.innerHTML='<div class="historyTop"><h2>学習履歴</h2><button id="analysisOpen">学習分析へ</button><button id="backHome" autofocus>タイトルへ</button></div><div id="filters" role="group" aria-label="履歴の絞り込み"></div><small id="historyNote"></small><div class="columns"><span>英単語</span><span>和訳</span></div><div id="entries"></div>'
+ modal.innerHTML='<div class="historyTop"><h2>学習履歴</h2><button id="analysisOpen">学習分析へ</button><button id="backHome">タイトルへ</button></div><div id="filters" role="group" aria-label="履歴の絞り込み"></div><small id="historyNote"></small><div class="columns"><span>英単語</span><span>和訳</span></div><div id="entries"></div>'
  $('analysisOpen').onclick=openAnalysis
  $('backHome').onclick=()=>modal.close()
  const list=$('entries')
@@ -348,7 +355,7 @@ function openHistory(){
  }
  const buttons=[...$('filters').children]
  ;(buttons.find(btn=>btn.dataset.view===data.historyView)||buttons[0]).click()
- modal.showModal()
+ showStudy()
 }
 let screenLock=null,requesting=false
 let screenRetry=null,retryDelay=1000
