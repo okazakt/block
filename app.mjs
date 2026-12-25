@@ -377,19 +377,17 @@ ctx.font='bold 16px Arial,sans-serif'
 function make(v){
  const el=document.createElement('div')
  el.className='tile'+(v.lang?' jp':'')
- let lines=['']
- for(const c of v.label){
-  if(ctx.measureText(lines.at(-1)+c).width>91)lines.push('')
-  lines[lines.length-1]+=c
+ let lines=[v.label]
+ if(v.lang&&ctx.measureText(v.label).width>91){
+  const chars=Array.from(v.label)
+  let cut=1
+  while(cut<chars.length-1&&ctx.measureText(chars.slice(0,cut+1).join('')).width<=91)cut++
+  const split=i=>[chars.slice(0,i).join(''),chars.slice(i).join('')]
+  lines=split(cut)
+  const balanced=split(Math.ceil(chars.length/2))
+  if(ctx.measureText(lines[1]).width>91||
+     (lines[1].length<3&&balanced.every(t=>ctx.measureText(t).width<=91)))lines=balanced
  }
- if(lines.length===2&&lines[1].length<3){
-  const cut=Math.ceil(v.label.length/2)
-  const parts=[v.label.slice(0,cut),v.label.slice(cut)]
-  if(parts.every(t=>ctx.measureText(t).width<=91))lines=parts
- }
- if(v.label==='understand')lines=['under','stand']
- if(v.label==='supermarket')lines=['super','market']
- if(v.label==='environment')lines=['environ','ment']
  const w=Math.max(52,Math.ceil(Math.max(...lines.map(s=>ctx.measureText(s).width)))+20),h=46+20*(lines.length-1)
  el.textContent=lines.join('\n');el.style.width=w-2+'px';el.style.height=h-2+'px'
  const b={el,v,w,h,y:0,rest:false,mistakes:0}
