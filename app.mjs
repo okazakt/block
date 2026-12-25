@@ -1,7 +1,7 @@
 import {loadProgress,progressWriter,exportProgress,parseBackup,restoreProgress} from './progress.mjs'
 import {analytics,analysisView} from './analytics.mjs'
 let statsStore,scored=false
-import {decodeProgress,defaultMix,nearestGlass,warningPeriod,senseDeck,migrateSenses,vocabulary,previousPractice,notePractice,soloPicker,config as C,dictionary,initial,draw,step,match,W,H,line,rescueWord,landing,pairPhase,excludeRecent,retirePair,difficulties,setDifficulty,splitDeck,pairAge,advancePair,pace,pairScore,crowdFactor,studyRows,reviewList} from './engine.mjs'
+import {decodeProgress,defaultMix,nearestGlass,warningPeriod,senseDeck,migrateSenses,vocabulary,previousPractice,notePractice,soloPicker,config as C,dictionary,initial,draw,step,match,W,H,line,maxTileHeight,rescueWord,landing,pairPhase,excludeRecent,retirePair,difficulties,setDifficulty,splitDeck,pairAge,advancePair,pace,pairScore,crowdFactor,studyRows,reviewList} from './engine.mjs'
 const silverRate=0.01
 const $=id=>document.getElementById(id)
 const modal=$('modal'),field=$('field')
@@ -127,14 +127,14 @@ $('records').onclick=()=>{
 $('help').onclick=()=>popup('遊び方',`<span class="sample">apple</span> ＋ <span class="sample jp">りんご</span><ol>
 <li>青と赤から同じ意味のペアを選ぼう。上の待機中なら100点、落下中は90点、着地後は残り時間に応じて89〜2点です。</li>
 <li>右下のSKIP ▼▼を押すと、待ち時間だけを飛ばし、今の速度ですぐに落下を始めます。落下中も回答でき、次の単語を落とす空きがあれば続けてSKIPできます。</li>
-<li>選択中は黄色の枠が付きます。選んだ単語、背景、左下の「選択解除 ×」で解除できます。</li>
+<li>選択中は黄色の枠が付きます。選んだ単語か背景をタップすると解除できます。左下には直前に正解した英単語と和訳が残ります。</li>
 <li>誤答すると2枚目と同じ形の透明ブロックが1個落ちます。誤答したブロックの得点は毎回半減します（最低2点）。</li>
 <li>ペアが盤面に揃うと通常は${C.warnAfter/1000}秒でオレンジに点滅し、${C.freezeAfter/1000}秒で石になり、透明ブロックが${C.freezePenalty}個落ちます。点滅は凍結が近いほど速くなります。</li>
 <li>石のペアを復習すると、その場で2枚とも透明になります。復習しなくても10秒後に透明になります。復習は得点になりません。</li>
 <li>正解するたびに、消したペアのどちらかに一番近い透明ブロックを1つ消せます。</li>
 <li>銀色ブロックの出現率は${silverRate*100}％です。正解すると落下中も含めて透明ブロックが全部消えます。</li>
 <li>10問正解ごとに上限なく少しずつ加速。混雑時は落下間隔や警告・凍結までの時間が最大25％延びます。</li>
-<li>赤い点線を越えてブロックが止まるとピンチ状態（DANGER!）です。時間内にペアを消して、積み上がったブロックを点線の下まで減らすと通常状態に戻ります。制限時間は加速後の落下1回分で、混雑による延長はありません。</li>
+<li>赤い点線は2行ブロックの高さを示す警告の目安です。点線を越えても続けられます。落下時に待機ブロックが入る場所がどこにもないと、そのブロックが点滅してゲームオーバーになります。</li>
 <li>時間制は指定時間まで生き残ればクリア。対戦は個人の学習履歴を使いません。</li></ol>`)
 data.mix??={...defaultMix}
 const mixNames={fresh:'新規単語',quick:'即答',answered:'通常正解',expired:'凍結',ng:'誤答',hinted:'ヒント後正解'}
@@ -424,7 +424,7 @@ function make(v){
   if(ctx.measureText(lines[1]).width>91||
      (lines[1].length<3&&balanced.every(t=>ctx.measureText(t).width<=91)))lines=balanced
  }
- const w=Math.max(52,Math.ceil(Math.max(...lines.map(s=>ctx.measureText(s).width)))+20),h=46+20*(lines.length-1)
+ const w=Math.max(52,Math.ceil(Math.max(...lines.map(s=>ctx.measureText(s).width)))+20),h=lines.length===1?46:maxTileHeight
  el.textContent=lines.join('\n');el.style.width=w-2+'px';el.style.height=h-2+'px'
  const b={el,v,w,h,y:0,rest:false,mistakes:0}
  el.onpointerdown=e=>{if(e.isPrimary&&e.button===0){e.stopPropagation();select(b)}}
@@ -475,15 +475,14 @@ gauge.id='gauge'
 rail.append(gauge)
 let gaugePixels=-1
 function updateGauge(){
- const px=Math.max(0,Math.min(W,Math.round(W*((deadline??due)-elapsed)/currentPace().interval)))
+ const px=Math.max(0,Math.min(W,Math.round(W*(due-elapsed)/currentPace().interval)))
  if(px===gaugePixels)return
  gaugePixels=px
  gauge.style.transform='scaleX('+px/W+')'
 }
-const cancelSelection=$('cancelSelection')
-cancelSelection.onclick=clear
-let preview,deadline=null
-const danger=()=>blocks.some(a=>a.rest&&a.y<=line+66)
+let preview,lastPair=null
+field.style.setProperty('--danger-line',line+'px')
+const danger=()=>blocks.some(a=>a.rest&&a.y<=line+maxTileHeight)
 // Landing predictions change as a tile clears the spawn area, not at
 // every intermediate pixel. Insertions and removals call aim directly.
 function entryCount(height){
@@ -540,8 +539,7 @@ function reserve(){
 }
 const skip=$('skip')
 function canSkip(){
- return active&&!reviewing&&deadline===null&&preview?.pos&&!pending.length&&
-  !blocks.some(t=>t.rest&&t.y<line)&&(!lesson||lesson.kind==='skip')
+ return active&&!reviewing&&preview?.pos?.y>=0&&!pending.length&&(!lesson||lesson.kind==='skip')
 }
 skip.onclick=()=>{
  if(!canSkip())return
@@ -556,10 +554,19 @@ skip.onclick=()=>{
 function spawn(){
  aim()
  if(!preview?.pos)return false
+ if(preview.pos.y<0){
+  // A moving tile yields no prediction. Only a settled overflow ends play.
+  active=false
+  clear()
+  render()
+  preview.el.classList.add('blocked')
+  setTimeout(()=>finish(),1050)
+  return false
+ }
  const b=preview
  preview=null
  b.el.classList.remove('waitingWord')
- b.y=Math.min(0,b.pos.y)
+ b.y=0
  place(b,b.pos)
  step(blocks,0)
  if(b.fallback)generation.fallback++
@@ -580,7 +587,7 @@ function penalize(tile,count){
 function dropPenalties(){
  while(pending.length){
   const {w,h}=pending[0],pos=landing(w,h,blocks)
-  if(!pos||pos.y<0&&blocks.some(t=>t.rest&&t.y<line))return
+  if(!pos||pos.y<0)return
   pending.shift()
   glassBlock({w,h,x:pos.x,y:Math.min(0,pos.y)})
   aim()
@@ -735,40 +742,6 @@ function tickPairs(dt,factor){
  }
  if(expired.size)transformStones([...expired])
 }
-function lastChance(){
- const playable=blocks.some(t=>t.mate&&!t.frozen)||(preview&&paired(preview))
- if(!playable){
-  deadline=null
-  if(blocks.some(a=>!a.rest))return
-  if(!preview)reserve()
-  if(preview){
-   // Even when only glass remains, keep one word and its answer accessible.
-   if(!wordTiles().length||!rescueWord(deck,boardWords(),next,ages())){
-    if(preview.pos){
-     // Keep a rescue word tappable even when glass fills the entire entry.
-     if(preview.pos.y<0){
-      preview.pos.y=0
-      preview.el.classList.add('rescue')
-     }
-     spawn()
-    }
-    return
-   }
-   reserve()
-   if(preview&&!paired(preview)){
-    const v=rescueWord(deck,boardWords(),next,ages())
-    if(chosen===preview)clear()
-    preview.el.remove();preview=make(v)
-    preview.el.classList.add('waitingWord')
-    field.append(preview.el);aim()
-   }
-  }
-  return
- }
- const interval=currentPace().interval
- if(deadline===null)deadline=elapsed+interval
- if(elapsed>=deadline)finish()
-}
 let reviewing=false,answer=null
 const hint=document.createElement('div')
 hint.id='reviewHint'
@@ -777,7 +750,6 @@ function clear(){
  chosen?.el.classList.remove('chosen')
  answer?.el.classList.remove('answer')
  chosen=answer=null
- cancelSelection.disabled=true
  if(reviewing)hint.textContent=blocks.some(paired)?'正解モード　調べたいブロックをタップ':'全ペア消去！ 残った単語もタップで確認できます'
 }
 function review(){
@@ -852,7 +824,6 @@ function reveal(b){
  if(b===previous)return
  chosen=b
  chosen.el.classList.add('chosen')
- cancelSelection.disabled=false
  answer=wordTiles().find(t=>match(t.v,b.v))
  if(answer){
   answer.el.classList.add('answer')
@@ -881,7 +852,6 @@ function select(b){
  if(a===b)return
  if(!a||a.v.lang===b.v.lang||!!a.frozen!==!!b.frozen){
   chosen=b;b.el.classList.add('chosen')
-  cancelSelection.disabled=false
   return
  }
  const good=match(a.v,b.v)
@@ -919,8 +889,7 @@ function select(b){
    preview=null
    due=elapsed+currentPace().interval
   }
-  if(deadline!==null)due=elapsed+currentPace().interval
-  deadline=null
+  lastPair=a.v.lang?[b.v.label,a.v.label]:[a.v.label,b.v.label]
   const previous=currentPace()
   ok++
   const updated=currentPace()
@@ -1021,10 +990,11 @@ window.visualViewport?.addEventListener('scroll',resize)
 if(window.ResizeObserver)new ResizeObserver(resize).observe(safe,{box:'border-box'})
 let frameWarning=null
 function boardInfo(){
+ showText('lastEn',lastPair?.[0]??'')
+ showText('lastJa',lastPair?.[1]??'')
  const disabled=!canSkip()
  if(skip.disabled!==disabled)skip.disabled=disabled
  if(skip.hidden!==reviewing)skip.hidden=reviewing
- if(cancelSelection.disabled!==!chosen)cancelSelection.disabled=!chosen
  const warning=!reviewing&&chosen?.phase==='warning'
  $('frame').classList.toggle('selectedWarning',!!warning)
  if(warning){
@@ -1089,7 +1059,7 @@ function advance(now){
    render();finish(data.duration+'分間クリア！');return
   }
   simulate(dt)
-  if(elapsed<limit)checkLesson()
+  if(active&&elapsed<limit)checkLesson()
  }
  if(!active)return
  render()
@@ -1098,7 +1068,7 @@ function advance(now){
 function simulate(dt){
   // Keep the existing fraction of the countdown when the board changes.
   const factor=crowdFactor(blocks.length)
-  if(deadline===null)due+=dt*(1-1/factor)
+  if(!rail.classList.contains("critical"))due+=dt*(1-1/factor)
   tickPairs(dt,factor)
   if(pending.length)dropPenalties()
   if(!preview)reserve()
@@ -1107,9 +1077,8 @@ function simulate(dt){
   const over=moving?step(blocks,dt/1000,currentPace().speed):blocks.some(b=>b.y<line)
   if(moving&&preview&&(entryCount(preview.h)!==preview.entryCount||blocks.every(b=>b.rest)))aim()
   rail.classList.toggle('critical',over)
-  if(over)lastChance()
-  else if(deadline!==null){deadline=null;due=elapsed+currentPace().interval}
-  else if(!pending.length&&elapsed>=due&&spawn())due=Math.max(due,elapsed-dt)+currentPace().interval
+  // A penalty that cannot fit must not stall the next word.
+  if(elapsed>=due&&spawn())due=Math.max(due,elapsed-dt)+currentPace().interval
 }
 const TURN=30000,WAIT=4000,ROUNDS=5
 const labels=['先攻','後攻']
@@ -1126,14 +1095,14 @@ $('solo').onclick=()=>mode(false)
 $('duel').onclick=()=>mode(true)
 function snapshot(){
  return {fullDeck,deck,blocks,elapsed,due,next,chosen,ok,ng,points,groups,locked,pending,
-  sequence,excluded,preview,deadline,guideAfter}
+  sequence,excluded,preview,lastPair,guideAfter}
 }
 function restore(state){
  ;({fullDeck,deck,blocks,elapsed,due,next,chosen,ok,ng,points,groups,locked,pending,
-  sequence,excluded,preview,deadline,guideAfter}=state)
+  sequence,excluded,preview,lastPair,guideAfter}=state)
  field.replaceChildren(rail,...blocks.map(b=>b.el))
  if(preview)field.append(preview.el)
- rail.classList.toggle('critical',deadline!==null)
+ rail.classList.toggle('critical',blocks.some(t=>t.rest&&t.y<line))
  aim();render()
 }
 function statusBar(){
@@ -1175,7 +1144,7 @@ function begin(){
 }
 function newBoard(pool){
  guideAfter=0
- deadline=null;chosen=null;rail.classList.remove('critical')
+ lastPair=null;chosen=null;rail.classList.remove('critical')
  field.replaceChildren(rail);preview=null;blocks=[];groups=Object.fromEntries(Object.keys(categories).map(key=>[key,new Map()]))
  pending=[];sequence=elapsed=next=ok=ng=points=locked=0;due=C.dropInterval
  beginCycle(pool)

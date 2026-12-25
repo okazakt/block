@@ -110,7 +110,7 @@ export function draw(pool,board,penalty=false,ages,excluded,choose=pick){
  const word=type?pickPartner(lists[1],board,ages):choose(lists[0])
  return {word,type,both:!!(lists[0].length&&lists[1].length),fallback:type!==want}
 }
-export const W=360,H=650,line=52
+export const W=360,H=650,maxTileHeight=66,line=maxTileHeight
 export function floor(b,blocks){
  let y=H
  for(const a of blocks)if(a!==b&&a.y>=b.y+b.h-.001&&a.x<b.x+b.w&&b.x<a.x+a.w)y=Math.min(y,a.y)
