@@ -47,7 +47,7 @@ const choices={
  duelMode:['対戦形式',[['fixed','5ラウンド'],['survival','エンドレス']]],
  level:['学習レベル',[[1,'中1'],[2,'中1〜中2'],[3,'中1〜中3'],[4,'高校 Lv.1 基礎'],[5,'高校 Lv.2 標準'],[6,'高校 Lv.3 中上級'],[7,'高校 Lv.4 発展・学術'],[8,'高校 全範囲'],[9,'中高 全範囲']]],
  difficulty:['難易度',Object.entries(difficulties).map(([key,d])=>[key,d.label])],
- duration:['モード',[[0,'エンドレス'],[5,'5分間'],[10,'10分間']]]
+ duration:['モード',[[5,'5分間'],[10,'10分間'],[0,'エンドレス']]]
 }
 function bindChoice(button,key,back=()=>modal.close()){
  const [title,options]=choices[key]
