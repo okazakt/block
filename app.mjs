@@ -446,7 +446,6 @@ function missed(a,b){
 const wordTiles=()=>blocks.filter(t=>!t.glass)
 const boardWords=()=>wordTiles().map(t=>t.v)
 const ages=()=>new Map(wordTiles().map(b=>[b.v,sequence-b.arrived]))
-const paired=b=>!b.glass&&blocks.some(a=>!a.glass&&match(a.v,b.v))
 function observe(b){
  if(b.s)return
  const v=b.v,history=battle?{}:data.history
@@ -769,7 +768,8 @@ function tickPairs(dt,factor){
  }
  if(expired.size)transformStones([...expired])
 }
-let reviewing=false,answer=null
+let reviewing=false,answer=null,reviewTiles=[]
+const hasReviewPair=()=>reviewTiles.some(b=>reviewTiles.some(a=>match(a.v,b.v)))
 const hint=document.createElement('div')
 hint.id='reviewHint'
 hint.setAttribute('aria-live','polite')
@@ -778,15 +778,21 @@ function clear(){
  answer?.el.classList.remove('answer')
  chosen=answer=null
  cancelSelection.disabled=true
- if(reviewing)hint.textContent=blocks.some(paired)?'正解モード　調べたいブロックをタップ':'全ペア消去！ 残った単語もタップで確認できます'
+ if(reviewing)hint.textContent=hasReviewPair()?'正解モード　調べたいブロックをタップ':'全ペア消去！ 残った単語もタップで確認できます'
 }
 function review(){
  modal.close()
  reviewing=true;syncScreen()
  for(const t of blocks)t.el.classList.remove('warning','frozen')
  rail.hidden=true
- if(preview)preview.el.hidden=true
- field.append(hint)
+ // Review the failed drop without changing the scored board or replaying its animation.
+ reviewTiles=wordTiles()
+ const blocked=!!preview?.el.classList.contains('blocked')
+ if(preview)preview.el.hidden=!blocked
+ if(blocked)reviewTiles.push(preview)
+ field.classList.toggle('reviewBlocked',blocked)
+ field.append(...reviewTiles.map(t=>t.el),hint)
+ resize()
  boardInfo()
  $('pause').textContent='結果へ'
  $('pause').setAttribute('aria-label','結果へ')
@@ -796,7 +802,10 @@ function endReview(){
  reviewing=false;syncScreen()
  clear()
  hint.remove()
+ reviewTiles=[]
+ field.classList.remove('reviewBlocked')
  rail.hidden=false
+ resize()
  $('pause').textContent='Ⅱ'
  $('pause').setAttribute('aria-label','一時停止')
 }
@@ -837,15 +846,15 @@ function recap(groups,board){
  }).join('')
 }
 function reveal(b){
- if(!blocks.includes(b))return
+ if(!reviewTiles.includes(b))return
  const previous=chosen
  if(b===answer){
   const pair=previous.v.lang?[b,previous]:[previous,b]
   for(const tile of pair)tile.el.remove()
-  blocks=blocks.filter(t=>!pair.includes(t))
+  reviewTiles=reviewTiles.filter(t=>!pair.includes(t))
   clear()
   boardInfo()
-  showPair(pair.map(t=>t.v.label),blocks.some(paired)?'✓ 正解':'✓ 全ペア消去！')
+  showPair(pair.map(t=>t.v.label),hasReviewPair()?'✓ 正解':'✓ 全ペア消去！')
   return
  }
  clear()
@@ -853,7 +862,7 @@ function reveal(b){
  chosen=b
  chosen.el.classList.add('chosen')
  cancelSelection.disabled=false
- answer=wordTiles().find(t=>match(t.v,b.v))
+ answer=reviewTiles.find(t=>match(t.v,b.v))
  if(answer){
   answer.el.classList.add('answer')
   hint.textContent='光っている答えをタップして消そう'
@@ -986,8 +995,9 @@ function resize(){
  set('bgW',landscape?height+Math.abs(top-bottom):width+Math.abs(left-right));set('bgH',landscape?width+Math.abs(left-right):height+Math.abs(top-bottom))
  root.setProperty('--angle',angle+'deg')
  if($('play').hidden)return
- const scale=Math.max(.1,Math.min((logicalWidth-24)/W,(logicalHeight-149)/(H+78),1.32))
- $('frame').style.paddingTop=78*scale+'px'
+ const headroom=field.classList.contains('reviewBlocked')?156:78
+ const scale=Math.max(.1,Math.min((logicalWidth-24)/W,(logicalHeight-149)/(H+headroom),1.32))
+ $('frame').style.paddingTop=headroom*scale+'px'
  $('frame').style.width=W*scale+'px';$('frame').style.height=H*scale+'px'
  $('boardInfo').style.width=document.querySelector('header').style.width=W*scale+6+'px'
  field.style.transform='scale('+scale+')'
