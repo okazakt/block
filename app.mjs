@@ -141,7 +141,7 @@ $('help').onclick=()=>popup('遊び方',`<span class="sample">apple</span> ＋ <
 <li>銀色ブロックの出現率は${silverRate*100}％です。正解すると落下中も含めて透明ブロックが全部消えます。</li>
 <li>10問正解ごとに上限なく少しずつ加速。混雑時は落下間隔や警告・凍結までの時間が最大25％延びます。</li>
 <li>赤い点線は2行ブロックの高さを示す警告の目安です。DANGER! 中は空きが少ないほど背景の赤い点滅が速くなります。点線を越えても続けられます。落下時に待機ブロックが入る場所がどこにもないと、そのブロックが点滅してゲームオーバーになります。</li>
-<li>時間制は指定時間まで生き残ればクリア。対戦は個人の学習履歴を使いません。</li></ol>`)
+<li>時間制は指定時間まで生き残ればクリア。対戦は個人の学習履歴を使いません。${duelRule}</li></ol>`)
 data.mix??={...defaultMix}
 const mixNames={fresh:'新規単語',quick:'即答',answered:'通常正解',expired:'凍結',ng:'誤答',hinted:'ヒント後正解'}
 function settings(){
@@ -1143,10 +1143,20 @@ function simulate(dt){
   if(moving&&preview&&(entryCount(preview.h)!==preview.entryCount||blocks.every(b=>b.rest)))aim()
   if(moving&&over&&blocks.every(t=>t.rest))dangerDirty=true
   updateDanger(over)
+  // Extra words use the normal deck and entry checks, with a separate timer.
+  if(battle&&battle.extra[battle.side]>0&&elapsed>=battle.extraDue){
+   if(spawn()){
+    battle.extra[battle.side]--
+    battle.extraDue=elapsed+EXTRA_INTERVAL
+   }
+   return
+  }
   // A penalty that cannot fit must not stall the next word.
   if(elapsed>=due&&spawn())due=Math.max(due,elapsed-dt)+currentPace().interval
 }
 const TURN=30000,WAIT=4000,ROUNDS=5
+const EXTRA_COST=100,EXTRA_INTERVAL=450
+const duelRule='一巡ごとの獲得点を比べ、低い側の次の手番に、点差'+EXTRA_COST+'点につき単語ブロックを1個追加します（端数切り上げ、同点は追加なし）。'
 const labels=['先攻','後攻']
 let battle=null,versus=false,waiting=false,remainingWait=0
 function mode(value){
@@ -1186,6 +1196,7 @@ function start(){
  if(battle){battle=null;statusBar()}
  if(!versus){begin();return}
  popup('ふたり対戦',`<p>先攻は青、後攻はオレンジ。各30秒で落下中でも停止し、4秒で交代します。次の自分の番で同じ位置から再開します。</p>
+ <p>${duelRule}</p>
  <small class="duelNote">ふたり対戦時は学習履歴・分析に反映されません。</small>
  <fieldset id="seating"><legend>交代方法</legend>
  <label><input type="radio" name="seat" value="pass"><span>手渡し<small>画面の向きを変えずに端末を渡す</small></span></label>
@@ -1203,7 +1214,7 @@ function begin(){
  active=false;waiting=false
  $('home').hidden=true;$('play').hidden=false
  const all=makeDeck()
- battle=versus?{survival:data.duelMode==='survival',side:0,round:1,states:[],decks:splitDeck(all),ended:false}:null
+ battle=versus?{survival:data.duelMode==='survival',side:0,round:1,states:[],earned:[0,0],extra:[0,0],decks:splitDeck(all),ended:false}:null
  statusBar()
  if(battle)passTo(0)
  else{newBoard(all);resume()}
@@ -1223,7 +1234,9 @@ function passTo(side){
  statusBar()
  document.body.classList.add('passing')
  const scores=battle.states.map((s,i)=>labels[i]+' '+s.points+'点').join('　')
- popup(labels[side]+'の番です','第'+battle.round+'ラウンド ／ '+(battle.survival?'∞':ROUNDS)+'<b id="handoff">4</b>開始までの秒数<br><small>'+scores+'</small>',{'一時停止':pause})
+ const report=battle.report?'<p class="roundReport">'+battle.report+'</p>':''
+ const extra=battle.extra[side]?'<b class="extraNotice">この手番に単語 ＋'+battle.extra[side]+'個</b>':''
+ popup(labels[side]+'の番です','第'+battle.round+'ラウンド ／ '+(battle.survival?'∞':ROUNDS)+report+extra+'<b id="handoff">4</b>開始までの秒数<br><small>'+(scores?'累計　':'')+scores+'</small>',{'一時停止':pause})
  last=performance.now();scheduleFrame()
 }
 function playTurn(){
@@ -1233,11 +1246,14 @@ function playTurn(){
  const state=battle.states[battle.side]
  if(state)restore(state)
  else newBoard(battle.decks[battle.side])
+ battle.startPoints=points
+ battle.extraDue=elapsed+EXTRA_INTERVAL
  resume()
 }
 function turnEnd(ended=false){
  active=false
  battle.ended ||= ended
+ battle.earned[battle.side]=points-battle.startPoints
  battle.states[battle.side]=snapshot()
  if(ended&&battle.survival){
   battle.loser=battle.side
@@ -1245,6 +1261,13 @@ function turnEnd(ended=false){
  }
  if(!battle.side)return passTo(1)
  if(battle.ended||(!battle.survival&&battle.round===ROUNDS))return results()
+ const [first,second]=battle.earned
+ const gap=Math.abs(first-second)
+ const loser=first<second?0:1
+ const count=Math.ceil(gap/EXTRA_COST)
+ battle.extra[loser]+=count
+ battle.report='第'+battle.round+'ラウンドの獲得点<br>先攻 '+first+'点　後攻 '+second+'点<br>'+
+  (gap?gap+'点差で'+labels[loser]+'に単語 ＋'+count+'個':'同点・追加なし')
  battle.round++
  passTo(0)
 }
