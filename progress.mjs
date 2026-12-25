@@ -96,7 +96,7 @@ function validRecord(name,key,value){
  if(!Array.isArray(key)||!validString(key[0]))return false
  if(name==='seen')return key.length===2&&validString(key[1])&&value===1
  return key.length===3&&['day','week','month'].includes(key[1])&&/^\d{4}-\d\d-\d\d$/.test(key[2])&&key[2]===value.date&&
-  ['ms','games','sum','wrong','quick','answered','hinted','miss','added'].every(k=>validNumber(value[k]))&&(value.high===null||validNumber(value.high))
+  ['ms','games','sum','wrong','quick','answered','hinted','miss','added'].every(k=>validNumber(value[k]))&&(value.maxCombo==null||validNumber(value.maxCombo))&&(value.high===null||validNumber(value.high))
 }
 export async function parseBackup(file){
  const {checksum,...body}=JSON.parse(await file.text())

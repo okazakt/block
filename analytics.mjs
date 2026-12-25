@@ -28,7 +28,7 @@ export function series(rows,unit,now=new Date()){
 }
 const units=['day','week','month']
 const counts=['ms','quick','answered','hinted','wrong','miss','sum','games']
-const empty=()=>({ms:0,quick:0,answered:0,hinted:0,wrong:0,miss:0,sum:0,games:0,high:null,added:0})
+const empty=()=>({ms:0,quick:0,answered:0,hinted:0,wrong:0,miss:0,sum:0,games:0,high:null,maxCombo:null,added:0})
 function scopes(mode,difficulty,level){
  const result=[]
  for(const m of ['*',mode])for(const d of ['*',difficulty])for(const l of ['*',level])result.push([m,d,l].join('/'))
@@ -160,6 +160,7 @@ function soloOnly(db,legacy){
 }
 function merge(row,delta){
  for(const field of counts)row[field]+=delta[field]
+ if(delta.maxCombo!=null)row.maxCombo=Math.max(row.maxCombo??0,delta.maxCombo)
  if(delta.games)row.high=Math.max(row.high??0,delta.high)
 }
 export function analytics(history){
@@ -197,7 +198,7 @@ export function analytics(history){
   start(mode,...args){flush();keys=['0','5','10'].includes(String(mode))?scopes(mode,...args):null},
   time(ms){if(!keys)return;touch();delta.ms+=ms;if(delta.ms>=10000)flush()},
   event(kind,...ids){if(!keys)return;touch();delta[kind]++;for(const id of ids)pairs.add(id);flush()},
-  score(points){if(!keys)return;touch();delta.games++;delta.sum+=points;delta.high=Math.max(delta.high??0,points);flush()},
+  score(points,maxCombo){if(!keys)return;touch();delta.maxCombo=maxCombo;delta.games++;delta.sum+=points;delta.high=Math.max(delta.high??0,points);flush()},
   flush,
   async connection(){
    await flush()
@@ -219,19 +220,19 @@ export function analytics(history){
 }
 
 const metrics={
- ms:['選択期間のプレイ時間','#1667be'],avg:['平均得点','#176ad1'],high:['最高得点','#ce4923'],
+ ms:['選択期間のプレイ時間','#1667be'],avg:['平均得点','#176ad1'],high:['最高得点','#ce4923'],maxCombo:['最高コンボ','#7940bc'],
  quick:['即答','#176ad1'],answered:['通常正解','#08836e'],hinted:['ヒント後','#d06800'],
  wrong:['誤答','#d52d50'],miss:['未回答','#7651ae'],questions:['出題数','#944517'],total:['累計回答ペア','#214584']
 }
-const sets={time:['ms'],score:['avg','high'],answers:['quick','answered','hinted','wrong','miss','questions','total']}
+const sets={time:['ms'],score:['avg','high','maxCombo'],answers:['quick','answered','hinted','wrong','miss','questions','total']}
 const shortDate=(s,unit)=>unit==='month'?s.slice(2,7).replace('-','/') : +s.slice(5,7)+'/'+ +s.slice(8)
 function format(key,n){
- if(n==null&&['avg','high'].includes(key))return '—'
+ if(n==null&&sets.score.includes(key))return '—'
  if(key==='ms'){
   const minutes=Math.floor((n||0)/60000)
   return Math.floor(minutes/60)+':'+pad(minutes%60)
  }
- return (n||0).toLocaleString('ja-JP',{maximumFractionDigits:1})+(['avg','high'].includes(key)?'点':key==='total'?'組':'回')
+ return (n||0).toLocaleString('ja-JP',{maximumFractionDigits:1})+(['avg','high'].includes(key)?'点':key==='maxCombo'?' COMBO':key==='total'?'組':'回')
 }
 export function analysisView(modal,store,options,back){
  const get=id=>modal.querySelector('#'+id)
@@ -241,9 +242,9 @@ export function analysisView(modal,store,options,back){
  '<div id="aFilters"></div><div id="aMenu" hidden></div>'+
  tabs('metric',{time:'プレイ時間',score:'得点',answers:'回答数'})+
  '<div id="aHead"><strong id="aDate"></strong><button id="latest">最新へ ›</button></div>'+
- '<div id="aPlot"><div id="aAxis"></div><div id="aScroll" tabindex="0" aria-label="時系列グラフ。左右にスクロール"><div id="aTrack"></div></div></div>'+
+ '<div id="aPlot"><div id="aAxis"></div><div id="aScroll" tabindex="0" aria-label="時系列グラフ。左右にスクロール"><div id="aTrack"></div></div><div id="comboAxis" hidden></div></div>'+
  '<small id="aInfo" role="status"></small><div id="aKeys"></div>'+
- '<div id="aTotal" hidden><span>総プレイ時間（全期間）</span><strong></strong></div><div id="aNotes"><h3>集計の見方</h3>端末の現地時間で集計。週は月曜始まりです。ひとり用のみが対象です。得点は終了したプレイごとに集計します。一時停止・案内中の時間は含みません。総プレイ時間は絞り込み条件に合う全期間の合計です。時間は集計後に秒を切り捨てて「時間：分」で表示します。<br>出題数は即答・通常正解・ヒント後正解・誤答・未回答の延べ回数の合計です。誤答は選び間違い1回、未回答は凍結したペアと終了時に残った回答可能なペアです。累計は初回からの正解・誤答・未回答で経験した英単語と訳の組数です。誤答時は選んだ両方の語を含みます。<br>対戦分の除外で初出日を特定できないペアは更新日の累計に含みます。以前の履歴で判別できるペアは、更新時に全条件合計の累計に引き継ぎます。日別の推移と絞り込みは分析機能の利用開始以降が対象です。</div></div>'
+ '<div id="aTotal" hidden><span>総プレイ時間（全期間）</span><strong></strong></div><div id="aNotes"><h3>集計の見方</h3>端末の現地時間で集計。週は月曜始まりです。ひとり用のみが対象です。得点と最高コンボはプレイ終了日に集計します。最高コンボは期間内の最長連続正解数です。記録がない期間は「—」で表示します。一時停止・案内中の時間は含みません。総プレイ時間は絞り込み条件に合う全期間の合計です。時間は集計後に秒を切り捨てて「時間：分」で表示します。<br>出題数は即答・通常正解・ヒント後正解・誤答・未回答の延べ回数の合計です。誤答は選び間違い1回、未回答は凍結したペアと終了時に残った回答可能なペアです。累計は初回からの正解・誤答・未回答で経験した英単語と訳の組数です。誤答時は選んだ両方の語を含みます。<br>対戦分の除外で初出日を特定できないペアは更新日の累計に含みます。以前の履歴で判別できるペアは、更新時に全条件合計の累計に引き継ぎます。日別の推移と絞り込みは分析機能の利用開始以降が対象です。</div></div>'
  get('aBack').onclick=back
  get("aHome").onclick=()=>modal.close()
  const prefKey='word-drop-view:'+location.pathname.replace(/index\.html$/,'')
@@ -268,7 +269,7 @@ export function analysisView(modal,store,options,back){
  }
  const scroller=get('aScroll'),track=get('aTrack'),menu=get('aMenu')
  const width=54,top=12,height=134
- let scale=1,divisor=1,offset=0
+ let scale=1,comboScale=1,divisor=1,offset=0
  const x=i=>offset+i*width+27
  function buttons(id,fn){
   const parent=get(id)
@@ -310,7 +311,7 @@ export function analysisView(modal,store,options,back){
   const start=Math.max(0,Math.floor((scroller.scrollLeft-offset)/width)-1)
   const end=Math.min(points.length,start+Math.ceil(scroller.clientWidth/width)+4)
   const left=Math.max(0,x(start)-27)
-  const y=n=>top+height-height*n/divisor/scale
+
   let html='<rect x="'+(x(selected)-23)+'" y="0" rx="7" width="46" height="172" fill="#fff0a5"/>'
   for(let j=0;j<=4;j++)html+='<path d="M'+left+' '+(top+height*j/4)+'h'+(scroller.clientWidth+width*4)+'" stroke="#bacfea" stroke-dasharray="4 3"/>'
   for(let i=start;i<end;i++)html+='<text x="'+x(i)+'" y="165" text-anchor="middle" font-size="11" fill="#203964">'+shortDate(points[i].date,unit)+'</text>'
@@ -319,7 +320,7 @@ export function analysisView(modal,store,options,back){
    for(let i=start;i<end;i++){
     const n=points[i][key]
     if(n==null&&group==='score'){move='M';continue}
-    const v=y(n||0)
+    const v=top+height-height*(n||0)/(key==='maxCombo'?comboScale:divisor*scale)
     d+=move+x(i)+' '+v;move='L'
     dots+='<circle cx="'+x(i)+'" cy="'+v+'" r="'+(i===selected?4.6:3)+'" stroke="white" stroke-width="1"/>'
    }
@@ -327,14 +328,25 @@ export function analysisView(modal,store,options,back){
   }
   track.innerHTML='<svg style="position:absolute;left:'+left+'px" width="'+(scroller.clientWidth+width*4)+'" height="174" viewBox="'+left+' 0 '+(scroller.clientWidth+width*4)+' 174">'+html+'</svg>'
  }
+ function axis(id,max,unit){
+  const raw=Math.max(1,max/4),power=10**Math.floor(Math.log10(raw))
+  const limit=Math.ceil(raw/power)*power*4
+  get(id).innerHTML=Array.from({length:5},(_,j)=>'<span style="top:'+(top+height*j/4)+'px">'+(limit*(4-j)/4)+'</span>').join('')+'<b>'+unit+'</b>'
+  return limit
+ }
  function chart(latest){
-  let max=0
-  for(const p of points)for(const key of enabled[group])max=Math.max(max,p[key]||0)
+  const keys=enabled[group]
+  let max=0,peak=0
+  for(const p of points)for(const key of keys){
+   if(key==='maxCombo')peak=Math.max(peak,p[key]||0)
+   else max=Math.max(max,p[key]||0)
+  }
   divisor=group==='time'?(max>=3600000?3600000:60000):1
   const unitText=group==='time'?({60000:'分',3600000:'時間'})[divisor]:group==='score'?'点':'回/組'
-  const raw=Math.max(1,max/divisor/4),power=10**Math.floor(Math.log10(raw))
-  scale=Math.ceil(raw/power)*power*4
-  get('aAxis').innerHTML=Array.from({length:5},(_,j)=>'<span style="top:'+(top+height*j/4)+'px">'+(scale*(4-j)/4)+'</span>').join('')+'<b>'+unitText+'</b>'
+  get('aAxis').hidden=keys.length===1&&keys[0]==='maxCombo'
+  get('comboAxis').hidden=!keys.includes('maxCombo')
+  scale=axis('aAxis',max/divisor,unitText)
+  if(!get('comboAxis').hidden)comboScale=axis('comboAxis',peak,'連続')
   offset=Math.max(0,scroller.clientWidth-points.length*width)
   track.style.width=offset+points.length*width+'px'
   if(latest){selected=points.length-1;scroller.scrollLeft=scroller.scrollWidth}

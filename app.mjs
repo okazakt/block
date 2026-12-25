@@ -97,31 +97,36 @@ function popup(title,body,buttons={'閉じる':()=>modal.close()}){
  modal.showModal();modal.scrollTop=0
 }
 data.bests??={}
+data.comboBests??={}
 const gameNames={0:'エンドレス',5:'5分間',10:'10分間',fixed:'対戦・5ラウンド',survival:'対戦・エンドレス'}
 function recordKey(mode,level=data.level,difficulty=data.difficulty){
  return [mode,level,difficulty].join('/')
 }
-function award(score,player=''){
+function award(score,player='',isCombo=false){
  const key=recordKey(battle?data.duelMode:data.duration)
- const old=data.bests[key]
- if(old&&score<=old.score)return ''
- data.bests[key]={score,player,time:Date.now()}
+ const records=isCombo?data.comboBests:data.bests
+ const old=records[key]
+ if((old&&score<=old.score)||(isCombo&&!score))return ''
+ records[key]={score,player,time:Date.now()}
  save()
  if(!score)return ''
- return '<div class="award" role="status">★ '+(player?player+'　':'')+(old?'最高得点更新！':'初記録おめでとう！')+'<small>'+score+' 点'+(old?'　前回より ＋'+(score-old.score)+' 点':'')+'</small></div>'
+ const title=isCombo?(old?'最高コンボ更新！':'初コンボ記録おめでとう！'):(old?'最高得点更新！':'初記録おめでとう！')
+ const unit=isCombo?' COMBO':' 点'
+ return '<div class="award" role="status">★ '+(player?player+'　':'')+title+'<small>'+score+unit+(old?'　前回より ＋'+(score-old.score)+unit:'')+'</small></div>'
 }
 $('records').onclick=()=>{
- let html='<small>この端末の記録です。対戦は両者のうち高い得点を記録します。</small>'
+ let html='<small>この端末の記録です。対戦では得点・コンボごとに両者の高い方を記録します。</small>'
  for(const [mode,name] of Object.entries(gameNames)){
   let entries=''
   for(const [level,grade] of choices.level[1])for(const [difficulty,rank] of choices.difficulty[1]){
    const best=data.bests[recordKey(mode,level,difficulty)]
    if(!best)continue
-   entries+='<div class="bestLine"><span>'+grade+'・'+rank+'</span><b>'+best.score+' 点</b><small>'+date(best.time)+'　'+best.player+'</small></div>'
+   const streak=data.comboBests[recordKey(mode,level,difficulty)]
+   entries+='<div class="bestLine"><span>'+grade+'・'+rank+'</span><b>'+best.score+' 点</b><small>'+date(best.time)+'　'+best.player+'</small>'+(streak?'<span>MAX COMBO</span><b>'+streak.score+'</b><small>'+date(streak.time)+'　'+streak.player+'</small>':'')+'</div>'
   }
   html+='<div class="bestGroup">'+name+'</div>'+(entries||'<small>記録なし</small>')
  }
- popup('最高得点',html,{'タイトルへ':()=>modal.close()})
+ popup('最高得点・最高コンボ',html,{'タイトルへ':()=>modal.close()})
 
 }
 $('help').onclick=()=>popup('遊び方',`<span class="sample">apple</span> ＋ <span class="sample jp">りんご</span><ol>
@@ -409,7 +414,7 @@ document.addEventListener('pointerdown',()=>{if(!screenLock&&needsScreen())syncS
 let durationLimit=Infinity,finalTitle=''
 const currentPace=()=>pace(data.difficulty,ok)
 const generation={fallback:0,held:0}
-let fullDeck,deck,blocks,elapsed,due,next,chosen,ok,ng,points,combo,groups,active=false,last,locked,pending,rows
+let fullDeck,deck,blocks,elapsed,due,next,chosen,ok,ng,points,combo,maxCombo,groups,active=false,last,locked,pending,rows
 const ctx=document.createElement('canvas').getContext('2d')
 ctx.font='bold 16px Arial,sans-serif'
 function make(v){
@@ -904,6 +909,7 @@ function select(b){
  const incoming=a.mate===b?b:a
  const stage=early?'preview':!incoming.rest&&!incoming.landed
  combo=good?combo+1:0
+ maxCombo=Math.max(maxCombo,combo)
  const gained=good?10*combo+pairScore(early?0:pairAge(a,b,elapsed,true),stage,a.mistakes+b.mistakes):C.incorrectScore
  points+=gained
  const msg=document.createElement('div')
@@ -1037,7 +1043,7 @@ function bounceCombo(){
  if(reducedMotion.matches)return
  comboJump=comboNumber.animate?.([
   {transform:'translateY(3px) scale(1.1,.68)'},
-  {transform:'translateY(-7px) scale(1.2,1.35) rotate(-7deg)',color:'white',offset:.3},
+  {transform:'translateY(-7px) scale(1.2,1.35)',color:'white',offset:.3},
   {transform:'translateY(2px) scale(1.1,.86)',offset:.62},
   {transform:'translateY(-2px) scale(.98,1.1)',offset:.8},
   {transform:'none'}
@@ -1154,11 +1160,11 @@ function mode(value){
 $('solo').onclick=()=>mode(false)
 $('duel').onclick=()=>mode(true)
 function snapshot(){
- return {fullDeck,deck,blocks,elapsed,due,next,chosen,ok,ng,points,combo,groups,locked,pending,
+ return {fullDeck,deck,blocks,elapsed,due,next,chosen,ok,ng,points,combo,maxCombo,groups,locked,pending,
   sequence,excluded,preview,guideAfter}
 }
 function restore(state){
- ;({fullDeck,deck,blocks,elapsed,due,next,chosen,ok,ng,points,combo,groups,locked,pending,
+ ;({fullDeck,deck,blocks,elapsed,due,next,chosen,ok,ng,points,combo,maxCombo,groups,locked,pending,
   sequence,excluded,preview,guideAfter}=state)
  field.replaceChildren(rail,...blocks.map(b=>b.el))
  if(preview)field.append(preview.el)
@@ -1206,7 +1212,7 @@ function newBoard(pool){
  guideAfter=0
  chosen=null;rail.classList.remove('critical')
  field.replaceChildren(rail);preview=null;blocks=[];groups=Object.fromEntries(Object.keys(categories).map(key=>[key,new Map()]))
- pending=[];sequence=elapsed=next=ok=ng=points=combo=locked=0;due=C.dropInterval
+ pending=[];sequence=elapsed=next=ok=ng=points=combo=maxCombo=locked=0;due=C.dropInterval
  beginCycle(pool)
  for(const v of initial(deck,false,practice?.choose)){const b=make(v);place(b,landing(b.w,b.h,blocks),true)}
  reserve();save();render()
@@ -1248,7 +1254,7 @@ function logResults(states){
  for(const state of states){
   if(!state)continue
   for(const tile of state.blocks)if(tile.mate&&!tile.missRecorded)statsStore.event('miss',tile.v.sense)
-  statsStore.score(state.points)
+  statsStore.score(state.points,state.maxCombo)
  }
 }
 function results(){
@@ -1257,11 +1263,13 @@ function results(){
  const winner=battle.survival?labels[1-battle.loser]+'の勝ち！':a.points===b.points?'引き分け':labels[+(a.points<b.points)]+'の勝ち！'
  const high=Math.max(a.points,b?.points??0)
  const player=b?.points===a.points?'両者':labels[+(high>a.points)]
- const summary=battle.states.map((s,i)=>'<p>'+labels[i]+'　<strong>'+s.points+' 点</strong>　正解 '+s.ok+'　誤答 '+s.ng+'</p>'+recap(s.groups,s.blocks)).join('')
+ const peak=Math.max(a.maxCombo,b?.maxCombo??0)
+ const leader=b?.maxCombo===a.maxCombo?'両者':labels[+(peak>a.maxCombo)]
+ const summary=battle.states.map((s,i)=>'<p>'+labels[i]+'　<strong>'+s.points+' 点</strong>　MAX COMBO '+s.maxCombo+'<br>正解 '+s.ok+'　誤答 '+s.ng+'</p>'+recap(s.groups,s.blocks)).join('')
  const buttons={'もう一度対戦':start,'先攻の正解モード':()=>inspectSide(0)}
  if(b)buttons['後攻の正解モード']=()=>inspectSide(1)
  buttons['タイトルへ']=home
- popup(winner,award(high,player)+(battle.survival?'<small>'+labels[battle.loser]+'がゲームオーバー</small>':'')+summary,buttons)
+ popup(winner,award(high,player)+award(peak,leader,true)+(battle.survival?'<small>'+labels[battle.loser]+'がゲームオーバー</small>':'')+summary,buttons)
 }
 function inspectSide(side){
  battle.side=side;statusBar();restore(battle.states[side]);review()
@@ -1277,10 +1285,10 @@ function home(){
 function resume(){modal.close();last=performance.now();active=true;syncScreen();scheduleFrame()}
 function finish(title='ゲームオーバー'){
  if(battle)return turnEnd(true)
- logResults([{blocks,points}])
+ logResults([{blocks,points,maxCombo}])
  save()
  active=false;syncScreen();finalTitle=title
- popup(title,award(points)+'<strong>'+points+' 点　'+clock(elapsed)+'</strong><p>正解 '+ok+' 回　誤答 '+ng+' 回　正答率 '+(ok+ng?Math.round(100*ok/(ok+ng))+'%':'—')+'</p>'+recap(groups,blocks),{'正解モード':review,'再挑戦':start,'タイトルへ':home})
+ popup(title,award(points)+award(maxCombo,'',true)+'<strong>'+points+' 点　'+clock(elapsed)+'</strong><div class="maxCombo">MAX COMBO '+maxCombo+'</div><p>正解 '+ok+' 回　誤答 '+ng+' 回　正答率 '+(ok+ng?Math.round(100*ok/(ok+ng))+'%':'—')+'</p>'+recap(groups,blocks),{'正解モード':review,'再挑戦':start,'タイトルへ':home})
 }
 function pause(){
  if(lesson)return
