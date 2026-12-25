@@ -1,6 +1,7 @@
+import {loadProgress,progressWriter,exportProgress,parseBackup,restoreProgress} from './progress.mjs'
 import {analytics,analysisView} from './analytics.mjs'
 let statsStore,scored=false
-import {encodeProgress,decodeProgress,defaultMix,nearestGlass,warningPeriod,senseDeck,migrateSenses,vocabulary,previousPractice,notePractice,soloPicker,config as C,dictionary,initial,draw,step,match,W,H,line,rescueWord,landing,pairPhase,excludeRecent,retirePair,difficulties,setDifficulty,splitDeck,pairAge,advancePair,pace,pairScore,crowdFactor,studyRows,reviewList} from './engine.mjs'
+import {decodeProgress,defaultMix,nearestGlass,warningPeriod,senseDeck,migrateSenses,vocabulary,previousPractice,notePractice,soloPicker,config as C,dictionary,initial,draw,step,match,W,H,line,rescueWord,landing,pairPhase,excludeRecent,retirePair,difficulties,setDifficulty,splitDeck,pairAge,advancePair,pace,pairScore,crowdFactor,studyRows,reviewList} from './engine.mjs'
 const silverRate=0.01
 const $=id=>document.getElementById(id)
 const modal=$('modal'),field=$('field')
@@ -21,29 +22,24 @@ function guardGesture(e){
 for(const event of ['gesturestart','gesturechange','gestureend','touchmove','dblclick','contextmenu','selectstart','dragstart']){
  document.addEventListener(event,guardGesture,{passive:false,capture:true})
 }
-let compactSave=false
+let writer,lastSettings
+function storageWarning(failed){
+ if(!failed){$('saveWarning')?.remove();return}
+ if($('saveWarning'))return
+ const warning=document.createElement('div')
+ warning.id='saveWarning'
+ warning.setAttribute('role','alert')
+ warning.textContent='保存できませんでした。空き容量とブラウザの保存設定をご確認ください。'
+ document.body.append(warning)
+}
 function save(){
- if(!compactSave){
-  const raw=JSON.stringify(data)
-  if(raw.length<1000000){
-   try{return localStorage.setItem(storageKey,raw)}
-   catch(e){if(e.name!=='QuotaExceededError')throw e}
-  }
-  compactSave=true
- }
- try{
-  localStorage.setItem(storageKey,encodeProgress(data))
-  $('saveWarning')?.remove()
- }catch(e){
-  if(e.name!=='QuotaExceededError')throw e
-  if(!$('saveWarning')){
-   const warning=document.createElement('div')
-   warning.id='saveWarning'
-   warning.setAttribute('role','alert')
-   warning.textContent='保存容量が不足しています。最新の学習履歴や設定を保存できませんでした。'
-   document.body.append(warning)
-  }
- }
+ if(!writer)return
+ writer.flush()
+ const {history,practice,...settings}=data
+ const raw=JSON.stringify(settings)
+ if(raw===lastSettings)return
+ try{localStorage.setItem(storageKey,raw);lastSettings=raw}
+ catch{storageWarning(true)}
 }
 if(![0,5,10].includes(data.duration))data.duration=0
 data.duelMode??='fixed'
@@ -176,7 +172,69 @@ function settings(){
   reset.textContent='次のプレイから再案内します'
   reset.disabled=true
  }
- $('sourceRow').append(sourceButton,reset)
+ const backup=document.createElement('button')
+ backup.textContent='学習履歴のバックアップ・復元'
+ backup.onclick=backupMenu
+ $('sourceRow').append(backup,sourceButton,reset)
+}
+let backupBusy=false,downloadUrl
+function releaseBackup(){
+ if(downloadUrl)URL.revokeObjectURL(downloadUrl)
+ downloadUrl=null
+}
+modal.addEventListener('close',releaseBackup)
+async function prepareBackup(){
+ await writer.drain()
+ return statsStore.connection()
+}
+function backupMenu(){
+ releaseBackup()
+ popup('学習データ','<div id="transfer"><p>単語ごとの学習履歴、出題に使う学習結果、日・週・月の分析をまとめて保存します。</p><small>設定と最高得点は対象外です。ファイルには学習内容が含まれます。ご自身で保管してください。</small><button id="makeBackup">バックアップを作成</button><button id="readBackup">ファイルから復元</button><input id="backupFile" type="file" accept=".json,application/json" hidden></div>',{'設定に戻る':settings})
+ $('makeBackup').onclick=async()=>{
+  if(backupBusy)return
+  busyTransfer('ファイルを作成しています…')
+  try{
+   const blob=await exportProgress(await prepareBackup())
+   downloadUrl=URL.createObjectURL(blob)
+   popup('バックアップ','<p>下のボタンから端末に保存してください。</p><a id="downloadBackup">ファイルを保存</a><small>復元にはこのJSONファイルを使います。</small>',{'戻る':backupMenu})
+   const link=$('downloadBackup')
+   link.href=downloadUrl
+   link.download='WordDrop-'+new Date().toISOString().slice(0,19).replaceAll(':','-')+'.json'
+  }catch{transferError('作成できませんでした。保存容量をご確認ください。')}
+  finally{backupBusy=false}
+ }
+ $('readBackup').onclick=()=>$('backupFile').click()
+ $('backupFile').onchange=async e=>{
+  const file=e.target.files[0]
+  if(!file||backupBusy)return
+  busyTransfer('ファイルを確認しています…')
+  try{
+   const {created,records}=await parseBackup(file)
+   const count=studyRows(Object.fromEntries(records.history)).length
+   const days=records.totals.filter(([key])=>key[0]==='*/*/*'&&key[1]==='day').length
+   popup('復元の確認','<p>作成日　'+date(Date.parse(created))+'</p><strong>学習履歴 '+count+'組　分析 '+days+'日分</strong><p class="duelNote">現在の学習履歴と分析はすべてファイルの内容に置き換わります。元に戻すには、事前にバックアップを保存してください。</p>',{
+    'キャンセル':backupMenu,
+    '置き換えて復元':async()=>{
+     if(backupBusy)return
+     busyTransfer('復元しています…')
+     try{
+      await restoreProgress(await prepareBackup(),data,records)
+      popup('復元しました','<p>学習履歴 '+count+'組と分析データを復元しました。</p>',{'学習履歴へ':$('stats').onclick,'設定へ':settings})
+     }catch{transferError('復元できませんでした。保存容量をご確認ください。')}
+     finally{backupBusy=false}
+    }
+   })
+  }catch{transferError('このファイルは読み込めません。WORD DROPで作成したバックアップを選んでください。')}
+  finally{backupBusy=false}
+ }
+}
+function busyTransfer(message){
+ backupBusy=true
+ popup('学習データ','<p role="status">'+message+'</p>')
+ modal.querySelector('.actions').hidden=true
+}
+function transferError(text){
+ popup('学習データ','<p>'+text+'</p><small>現在の記録は変更されていません。</small>',{'戻る':backupMenu})
 }
 async function showSources(){
  modal.classList.add('history')
@@ -342,7 +400,7 @@ function make(v){
 let sequence=0,excluded=null,practice
 data.practice??=previousPractice(data.history)
 function learn(v,result){
- if(!battle)notePractice(data.practice,v,result)
+ if(!battle){notePractice(data.practice,v,result);writer.mark(v,true)}
 }
 function missed(a,b){
  if(a.missRecorded)return
@@ -359,6 +417,7 @@ function observe(b){
  const v=b.v,history=battle?{}:data.history
  b.s=history[v.lang+v.sense]??={label:v.label,answers:[...v.links][0].label,n:0,ok:0,ng:0,ms:0}
  b.s.n++;b.s.last=Date.now()
+ if(!battle)writer.mark(v)
 }
 function place(b,pos,init=false){
  excluded=init?null:excludeRecent(b.v)
@@ -609,6 +668,7 @@ function tickPairs(dt,factor){
    for(const t of [a,b]){
     t.s.expired=(t.s.expired||0)+1
     t.s.lastExpired=frozenAt
+    if(!battle)writer.mark(t.v)
    }
    save()
    record(groups.missed,a,b)
@@ -831,6 +891,7 @@ function select(b){
     t.s.hinted=(t.s.hinted||0)+1
     t.s.lastHint=answeredAt
    }
+   if(!battle)writer.mark(t.v)
    t.el.remove();t.s.ok++;t.s.answerKind=result;t.s.success=answeredAt;t.s.ms+=early?0:elapsed-t.since
   }
   step(blocks,0)
@@ -1147,15 +1208,15 @@ modal.addEventListener('pointercancel',()=>{backdropStart=null})
 modal.addEventListener('click',e=>{
  const start=backdropStart
  backdropStart=null
- if(!start||!onBackdrop(e)||Math.hypot(e.clientX-start.clientX,e.clientY-start.clientY)>12)return
+ if(backupBusy||!start||!onBackdrop(e)||Math.hypot(e.clientX-start.clientX,e.clientY-start.clientY)>12)return
  if($('credits'))settings()
  else modal.close()
 })
-modal.oncancel=e=>{if($('analysis')){e.preventDefault();$('stats').onclick();return}if($('credits')){e.preventDefault();settings();return}if(!$('play').hidden)e.preventDefault()}
+modal.oncancel=e=>{if(backupBusy){e.preventDefault();return}if($('analysis')){e.preventDefault();$('stats').onclick();return}if($('credits')){e.preventDefault();settings();return}if(!$('play').hidden)e.preventDefault()}
 document.onvisibilitychange=()=>{if(document.hidden){pause();statsStore?.flush()}syncScreen()}
 window.addEventListener('pagehide',()=>statsStore?.flush())
 syncView()
-$('start').disabled=true
+for(const id of ['stats','settings','start'])$(id).disabled=true
 let updateReady=false
 if('serviceWorker' in navigator&&location.protocol!=='file:'){
  const sw=navigator.serviceWorker
@@ -1188,10 +1249,19 @@ let senior,conflicts,senses
 function makeDeck(){
  return senseDeck(vocabulary(rows,senior,data.level),data.level,conflicts,senses)
 }
-Promise.all(['words.json','senior.json','conflicts.json','senses.json'].map(path=>fetch(path).then(r=>r.json()))).then(d=>{
+Promise.all(['words.json','senior.json','conflicts.json','senses.json'].map(path=>fetch(path).then(r=>r.json()))).then(async d=>{
  ;[rows,senior,conflicts,senses]=d
  migrateSenses(data,vocabulary(rows,senior,9))
  statsStore=analytics(data.history)
+ try{
+  const db=await statsStore.connection()
+  await loadProgress(db,data)
+  writer=progressWriter(db,data,storageWarning)
+ }catch{
+  popup('学習記録を開けません','ほかのタブのゲームを閉じ、保存設定と空き容量を確認してから再読み込みしてください。',{'再読み込み':()=>location.reload()})
+  return
+ }
  save()
+ $('stats').disabled=$('settings').disabled=false
  $('start').disabled=false;$('start').onclick=start;requestAnimationFrame(loop)
 }).catch(()=>popup('教材を読み込めません','通信を確認し、再読み込みしてください。'))

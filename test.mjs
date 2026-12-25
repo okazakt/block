@@ -503,3 +503,29 @@ import {encodeProgress,decodeProgress} from './engine.mjs'
  assert.deepEqual(decodeProgress(JSON.stringify(save)),save)
  assert.deepEqual(decodeProgress(encodeProgress(save)),save)
 }
+
+import {progressWriter,parseBackup} from './progress.mjs'
+{
+ const puts=[],warnings=[]
+ let fail=true
+ const db={transaction(){
+  const tx={objectStore:store=>({put:(value,key)=>puts.push([store,key,value.n])})}
+  queueMicrotask(()=>fail?tx.onabort():tx.oncomplete())
+  return tx
+ }}
+ const data={history:{'0A':{n:2},'1A':{n:1},'0B':{n:1}},practice:{'0A':{n:1}}}
+ const writer=progressWriter(db,data,flag=>warnings.push(flag))
+ writer.mark({lang:0,sense:'A'},true)
+ writer.mark({lang:0,sense:'A'})
+ await assert.rejects(writer.drain())
+ fail=false
+ puts.length=0
+ writer.flush()
+ data.history['0A'].n++
+ writer.mark({lang:0,sense:'A'})
+ await writer.drain()
+ assert.deepEqual(puts,[['history','0A',2],['practice','0A',1],['history','0A',3]])
+ assert.deepEqual(warnings,[true,false,false])
+ await assert.rejects(parseBackup(new Blob(['{}'])))
+ await assert.rejects(parseBackup(new Blob(['{"format":"word-drop-learning-v1","created":"2026-01-01","records":{},"checksum":"invalid"}'])))
+}

@@ -166,9 +166,13 @@ export function analytics(history){
  const legacy=new Set(Object.entries(history).filter(([id,s])=>id.slice(1,2)==='['&&!s.legacy&&(s.ok||s.expired||s.ng)).map(([id])=>id.slice(1)))
  let db,error
  const opened=new Promise((resolve,reject)=>{
-  const request=indexedDB.open('word-drop-analysis:'+location.pathname.replace(/index\.html$/,''),1)
-  request.onupgradeneeded=()=>{for(const name of ['seen','totals','meta'])request.result.createObjectStore(name)}
-  request.onsuccess=()=>resolve(request.result)
+  const request=indexedDB.open('word-drop-analysis:'+location.pathname.replace(/index\.html$/,''),2)
+  request.onupgradeneeded=()=>{for(const name of ['seen','totals','meta','history','practice'])if(!request.result.objectStoreNames.contains(name))request.result.createObjectStore(name)}
+  request.onblocked=()=>reject(Error('blocked'))
+  request.onsuccess=()=>{
+   request.result.onversionchange=()=>request.result.close()
+   resolve(request.result)
+  }
   request.onerror=()=>reject(request.error)
  })
  let queue=opened.then(store=>{
@@ -195,6 +199,11 @@ export function analytics(history){
   event(kind,...ids){if(!keys)return;touch();delta[kind]++;for(const id of ids)pairs.add(id);flush()},
   score(points){if(!keys)return;touch();delta.games++;delta.sum+=points;delta.high=Math.max(delta.high??0,points);flush()},
   flush,
+  async connection(){
+   await flush()
+   if(error)throw error
+   return db
+  },
   async read(unit,filters){
    await flush()
    if(error)throw error
