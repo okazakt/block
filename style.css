@@ -64,7 +64,7 @@ body,#play,#play *{-webkit-user-select:none;user-select:none;-webkit-touch-callo
 html:has(#play:not([hidden])):not(:has(dialog[open])),
 body:has(#play:not([hidden])):not(:has(dialog[open])){touch-action:none;overscroll-behavior:none}
 .tile.warning.chosen{z-index:3;outline:3px solid #ffdf30;outline-offset:0}
-dialog.history[open]{display:flex;flex-direction:column;overflow:hidden;padding:0 16px 14px;max-height:calc(82 * var(--vh));max-height:calc(82 * var(--vh))}
+dialog.history[open]{display:flex;flex-direction:column;overflow:hidden;padding:0 16px 14px;max-height:calc(82 * var(--vh))}
 .historyTop{display:flex;flex:none;align-items:center;justify-content:space-between;padding:14px 0 16px;border-bottom:2px solid #b9c8df}
 .historyTop h2{margin:0;font-size:21px}
 .historyTop button{margin:0;width:auto;background:#ffdf47;box-shadow:inset 0 -4px #ffa320,0 3px var(--ink);font-size:14px;padding:7px 12px 10px}
@@ -110,7 +110,7 @@ dialog{max-width:var(--lw)}
 #filters button{font-size:clamp(11px,calc(3.35 * var(--vw)),14px);white-space:nowrap}
 .columns,#entries summary{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:9px 22px 9px 6px;align-items:center}
 .columns{font-size:13px;background:#e2edff;border-radius:8px;margin-top:8px;text-align:left}
-#entries{padding-top:0}
+#entries{flex:1;padding-top:0}
 #entries details{padding:0}
 #entries summary{position:relative;cursor:pointer}
 #entries summary::-webkit-details-marker{display:none}
@@ -253,7 +253,7 @@ dialog:not(.history)>h2{flex:none;font-size:clamp(18px,3vh,23px);margin-bottom:6
 #analysis #aKeys button:only-child{font-size:16px;opacity:1}
 #aNotes{font-size:12px;line-height:1.65;text-align:left;color:#40587a}
 #aNotes h3{margin:0 0 4px;color:var(--ink);font-size:14px}
-dialog.history:has(#analysis){max-height:calc(90 * var(--vh));padding:0 12px 10px}
+dialog.history:has(#analysis,#entries){height:calc(90 * var(--vh));max-height:calc(90 * var(--vh));padding:0 12px 10px}
 #analysis .aTabs,#analysis #aFilters{margin-bottom:8px}
 #analysis #aNotes{padding:3px 2px}
 @media(max-width:359px){
@@ -265,7 +265,7 @@ dialog.history:has(#analysis){max-height:calc(90 * var(--vh));padding:0 12px 10p
 #aTotal{display:flex;justify-content:space-between;align-items:center;padding:9px 8px;background:#e1f0ff;border-radius:9px;margin-bottom:12px;font-size:14px}
 #aTotal strong,#key_ms strong{font-variant-numeric:tabular-nums;white-space:nowrap}
 #analysis #aKeys #key_ms{font-size:14px}
-.historyTop:has(#aHome) button{padding-inline:clamp(5px,calc(10vw - 29px),12px);white-space:nowrap}
+.historyTop:has(#aHome,#backHome) button{padding-inline:clamp(5px,calc(10vw - 29px),12px);white-space:nowrap}
 #saveWarning{position:fixed;z-index:50;top:env(safe-area-inset-top,0);left:0;right:0;background:#98223b;color:white;font-size:13px;text-align:center;padding:5px;pointer-events:none}
 #transfer p,#transfer small{text-align:left}
 #transfer button,#downloadBackup{background:#e1f0ff;font-size:15px}
