@@ -134,7 +134,7 @@ $('help').onclick=()=>popup('遊び方',`<span class="sample">apple</span> ＋ <
 <li>正解するたびに、消したペアのどちらかに一番近い透明ブロックを1つ消せます。</li>
 <li>銀色ブロックの出現率は${silverRate*100}％です。正解すると落下中も含めて透明ブロックが全部消えます。</li>
 <li>10問正解ごとに上限なく少しずつ加速。混雑時は落下間隔や警告・凍結までの時間が最大25％延びます。</li>
-<li>赤い点線は2行ブロックの高さを示す警告の目安です。点線を越えても続けられます。落下時に待機ブロックが入る場所がどこにもないと、そのブロックが点滅してゲームオーバーになります。</li>
+<li>赤い点線は2行ブロックの高さを示す警告の目安です。DANGER! 中は空きが少ないほど背景の赤い点滅が速くなります。点線を越えても続けられます。落下時に待機ブロックが入る場所がどこにもないと、そのブロックが点滅してゲームオーバーになります。</li>
 <li>時間制は指定時間まで生き残ればクリア。対戦は個人の学習履歴を使いません。</li></ol>`)
 data.mix??={...defaultMix}
 const mixNames={fresh:'新規単語',quick:'即答',answered:'通常正解',expired:'凍結',ng:'誤答',hinted:'ヒント後正解'}
@@ -371,6 +371,7 @@ function needsScreen(){
  return !document.hidden&&(active||waiting||reviewing)
 }
 async function syncScreen(){
+ if(!active)document.body.classList.remove('dangerPulse')
  if(!needsScreen()){
   clearTimeout(screenRetry)
   screenRetry=null
@@ -492,7 +493,30 @@ function entryCount(height){
  for(const t of blocks)if(t.y<height)count++
  return count
 }
+// Count only space reachable from above, excluding gaps under shelves.
+let dangerDirty=true
+const skyline=new Uint16Array(W)
+function updateDanger(over){
+ rail.classList.toggle('critical',over)
+ const body=document.body
+ if(!over){
+  if(body.classList.contains('dangerPulse'))body.classList.remove('dangerPulse')
+  return
+ }
+ if(!dangerDirty&&body.classList.contains('dangerPulse'))return
+ dangerDirty=false
+ skyline.fill(H)
+ for(const t of blocks){
+  if(!t.rest)continue
+  for(let x=t.x;x<t.x+t.w;x++)skyline[x]=Math.min(skyline[x],t.y)
+ }
+ const free=skyline.reduce((sum,y)=>sum+y,0)/(W*H)
+ const period=800+Math.round(2000*Math.min(1,free/.5))
+ body.style.setProperty('--danger-period',period+'ms')
+ body.classList.add('dangerPulse')
+}
 function aim(){
+ dangerDirty=true
  if(!preview)return
  const pos=landing(preview.w,preview.h,blocks)
  preview.entryCount=entryCount(preview.h)
@@ -561,8 +585,9 @@ function spawn(){
   active=false
   clear()
   render()
+  document.body.classList.remove('dangerPulse')
   preview.el.classList.add('blocked')
-  setTimeout(()=>finish(),1050)
+  setTimeout(()=>finish(),2200)
   return false
  }
  const b=preview
@@ -1079,7 +1104,8 @@ function simulate(dt){
   // A stationary stack only changes on placement or removal (step(...,0)).
   const over=moving?step(blocks,dt/1000,currentPace().speed):blocks.some(b=>b.y<line)
   if(moving&&preview&&(entryCount(preview.h)!==preview.entryCount||blocks.every(b=>b.rest)))aim()
-  rail.classList.toggle('critical',over)
+  if(moving&&over&&blocks.every(t=>t.rest))dangerDirty=true
+  updateDanger(over)
   // A penalty that cannot fit must not stall the next word.
   if(elapsed>=due&&spawn())due=Math.max(due,elapsed-dt)+currentPace().interval
 }
