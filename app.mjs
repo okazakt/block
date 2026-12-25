@@ -778,21 +778,20 @@ function clear(){
  answer?.el.classList.remove('answer')
  chosen=answer=null
  cancelSelection.disabled=true
- if(reviewing)hint.textContent=hasReviewPair()?'正解モード　調べたいブロックをタップ':'全ペア消去！ 残った単語もタップで確認できます'
+ if(reviewing)hint.textContent=hasReviewPair()?'正解モード\n調べたいブロックをタップ':'全ペア消去！ 残った単語もタップで確認できます'
 }
 function review(){
  modal.close()
  reviewing=true;syncScreen()
  for(const t of blocks)t.el.classList.remove('warning','frozen')
- rail.hidden=true
  // Review the failed drop without changing the scored board or replaying its animation.
  reviewTiles=wordTiles()
  const blocked=!!preview?.el.classList.contains('blocked')
  if(preview)preview.el.hidden=!blocked
  if(blocked)reviewTiles.push(preview)
- field.classList.toggle('reviewBlocked',blocked)
- field.append(...reviewTiles.map(t=>t.el),hint)
- resize()
+ field.classList.add('reviewing')
+ field.append(...reviewTiles.map(t=>t.el))
+ $('pause').before(hint)
  boardInfo()
  $('pause').textContent='結果へ'
  $('pause').setAttribute('aria-label','結果へ')
@@ -803,9 +802,7 @@ function endReview(){
  clear()
  hint.remove()
  reviewTiles=[]
- field.classList.remove('reviewBlocked')
- rail.hidden=false
- resize()
+ field.classList.remove('reviewing')
  $('pause').textContent='Ⅱ'
  $('pause').setAttribute('aria-label','一時停止')
 }
@@ -995,7 +992,7 @@ function resize(){
  set('bgW',landscape?height+Math.abs(top-bottom):width+Math.abs(left-right));set('bgH',landscape?width+Math.abs(left-right):height+Math.abs(top-bottom))
  root.setProperty('--angle',angle+'deg')
  if($('play').hidden)return
- const headroom=field.classList.contains('reviewBlocked')?156:78
+ const headroom=78
  const scale=Math.max(.1,Math.min((logicalWidth-24)/W,(logicalHeight-149)/(H+headroom),1.32))
  $('frame').style.paddingTop=headroom*scale+'px'
  $('frame').style.width=W*scale+'px';$('frame').style.height=H*scale+'px'
