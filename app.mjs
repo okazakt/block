@@ -434,13 +434,31 @@ function place(b,pos,init=false){
 }
 const rail=document.createElement('div')
 rail.id='rail'
+const gauge=document.createElement('div')
+gauge.id='gauge'
+rail.append(gauge)
+let gaugePixels=-1
+function updateGauge(){
+ const px=Math.max(0,Math.min(W,Math.round(W*((deadline??due)-elapsed)/currentPace().interval)))
+ if(px===gaugePixels)return
+ gaugePixels=px
+ gauge.style.transform='scaleX('+px/W+')'
+}
 const cancelSelection=$('cancelSelection')
 cancelSelection.onclick=clear
 let preview,deadline=null
 const danger=()=>blocks.some(a=>a.rest&&a.y<=line+66)
+// Landing predictions change as a tile clears the spawn area, not at
+// every intermediate pixel. Insertions and removals call aim directly.
+function entryCount(height){
+ let count=0
+ for(const t of blocks)if(t.y<height)count++
+ return count
+}
 function aim(){
  if(!preview)return
  const pos=landing(preview.w,preview.h,blocks)
+ preview.entryCount=entryCount(preview.h)
  preview.pos=pos
  preview.x=pos?.x??preview.x??0
  preview.y=-preview.h-6
@@ -582,7 +600,7 @@ function endLesson(){
  document.body.classList.remove('teaching')
  field.classList.remove('teaching')
  lesson=null
- last=performance.now()
+ last=performance.now();scheduleFrame()
 }
 const introGuides=['basic','early','skip']
 function checkLesson(){
@@ -713,7 +731,6 @@ function lastChance(){
  }
  const interval=currentPace().interval
  if(deadline===null)deadline=elapsed+interval
- rail.style.setProperty('--remaining',Math.max(0,(deadline-elapsed)/interval)*100+'%')
  if(elapsed>=deadline)finish()
 }
 let reviewing=false,answer=null
@@ -962,9 +979,10 @@ window.visualViewport?.addEventListener('scroll',resize)
 if(window.ResizeObserver)new ResizeObserver(resize).observe(safe,{box:'border-box'})
 let frameWarning=null
 function boardInfo(){
- skip.disabled=!canSkip()
- skip.hidden=reviewing
- cancelSelection.disabled=!chosen
+ const disabled=!canSkip()
+ if(skip.disabled!==disabled)skip.disabled=disabled
+ if(skip.hidden!==reviewing)skip.hidden=reviewing
+ if(cancelSelection.disabled!==!chosen)cancelSelection.disabled=!chosen
  const warning=!reviewing&&chosen?.phase==='warning'
  $('frame').classList.toggle('selectedWarning',!!warning)
  if(warning){
@@ -978,22 +996,41 @@ function boardInfo(){
  }
  frameWarning=warning?chosen:null
 }
+function showText(id,value){
+ const node=$(id)
+ if(node.textContent!==String(value))node.textContent=value
+}
 function render(){
  boardInfo()
- for(const b of blocks)b.el.style.transform='translate('+(b.x+1)+'px,'+(b.y+1)+'px)'
- $('speed').textContent='正解'
- $('score').textContent=points;$('count').textContent=ok;$('time').textContent=battle?(Math.ceil((battle.round*TURN-elapsed)/100)/10).toFixed(1):Number.isFinite(durationLimit)?clock(Math.ceil((durationLimit-elapsed)/1000)*1000):clock(elapsed)
+ updateGauge()
+ for(const b of blocks){
+  if(b.drawY===b.y&&b.drawX===b.x)continue
+  b.drawX=b.x;b.drawY=b.y
+  b.el.style.transform='translate('+(b.x+1)+'px,'+(b.y+1)+'px)'
+ }
+ showText('speed','正解')
+ showText('score',points)
+ showText('count',ok)
+ showText('time',battle?(Math.ceil((battle.round*TURN-elapsed)/100)/10).toFixed(1):Number.isFinite(durationLimit)?clock(Math.ceil((durationLimit-elapsed)/1000)*1000):clock(elapsed))
  $('time').classList.toggle('hurry',(battle?battle.round*TURN:durationLimit)-elapsed<=5000)
 }
+let frameId=null
+function scheduleFrame(){
+ if(frameId===null&&!document.hidden&&!lesson&&(active||waiting))frameId=requestAnimationFrame(loop)
+}
 function loop(){
- advance(performance.now())
- requestAnimationFrame(loop)
+ frameId=null
+ if(document.hidden||lesson||(!active&&!waiting))return
+ const now=performance.now()
+ // Avoid redundant updates on high-refresh displays. Keep elapsed time exact.
+ if(now-last>=15)advance(now)
+ scheduleFrame()
 }
 function advance(now){
  if(lesson){last=now;return}
  if(waiting){
   remainingWait=Math.max(0,remainingWait-Math.max(0,now-last));last=now
-  $('handoff').textContent=Math.ceil(remainingWait/1000)
+  showText('handoff',Math.ceil(remainingWait/1000))
   if(!remainingWait)playTurn()
   return
  }
@@ -1020,13 +1057,13 @@ function simulate(dt){
   // Keep the existing fraction of the countdown when the board changes.
   const factor=crowdFactor(blocks.length)
   if(deadline===null)due+=dt*(1-1/factor)
-  rail.style.setProperty('--remaining',Math.max(0,(due-elapsed)/currentPace().interval)*100+'%')
   tickPairs(dt,factor)
   if(pending.length)dropPenalties()
   if(!preview)reserve()
   const moving=blocks.some(b=>!b.rest)
-  const over=step(blocks,dt/1000,currentPace().speed)
-  if(moving&&preview&&(!preview.pos||blocks.every(b=>b.rest)||blocks.some(b=>!b.rest&&b.y<100)))aim()
+  // A stationary stack only changes on placement or removal (step(...,0)).
+  const over=moving?step(blocks,dt/1000,currentPace().speed):blocks.some(b=>b.y<line)
+  if(moving&&preview&&(entryCount(preview.h)!==preview.entryCount||blocks.every(b=>b.rest)))aim()
   rail.classList.toggle('critical',over)
   if(over)lastChance()
   else if(deadline!==null){deadline=null;due=elapsed+currentPace().interval}
@@ -1110,7 +1147,7 @@ function passTo(side){
  document.body.classList.add('passing')
  const scores=battle.states.map((s,i)=>labels[i]+' '+s.points+'点').join('　')
  popup(labels[side]+'の番です','第'+battle.round+'ラウンド ／ '+(battle.survival?'∞':ROUNDS)+'<b id="handoff">4</b>開始までの秒数<br><small>'+scores+'</small>',{'一時停止':pause})
- last=performance.now()
+ last=performance.now();scheduleFrame()
 }
 function playTurn(){
  waiting=false
@@ -1166,7 +1203,7 @@ function home(){
  statusBar();modal.close();$('play').hidden=true;$('home').hidden=false
  if(updateReady)location.reload()
 }
-function resume(){modal.close();last=performance.now();active=true;syncScreen()}
+function resume(){modal.close();last=performance.now();active=true;syncScreen();scheduleFrame()}
 function finish(title='ゲームオーバー'){
  if(battle)return turnEnd(true)
  logResults([{blocks,points}])
@@ -1211,7 +1248,14 @@ modal.addEventListener('click',e=>{
  else modal.close()
 })
 modal.oncancel=e=>{if(backupBusy){e.preventDefault();return}if($('analysis')){e.preventDefault();$('stats').onclick();return}if($('credits')){e.preventDefault();settings();return}if(!$('play').hidden)e.preventDefault()}
-document.onvisibilitychange=()=>{if(document.hidden){pause();statsStore?.flush()}syncScreen()}
+document.onvisibilitychange=()=>{
+ if(document.hidden){
+  if(frameId!==null)cancelAnimationFrame(frameId)
+  frameId=null
+  pause();statsStore?.flush()
+ }else scheduleFrame()
+ syncScreen()
+}
 window.addEventListener('pagehide',()=>statsStore?.flush())
 syncView()
 for(const id of ['stats','settings','start'])$(id).disabled=true
@@ -1261,5 +1305,5 @@ Promise.all(['words.json','senior.json','conflicts.json','senses.json'].map(path
  }
  save()
  $('stats').disabled=$('settings').disabled=false
- $('start').disabled=false;$('start').onclick=start;requestAnimationFrame(loop)
+ $('start').disabled=false;$('start').onclick=start
 }).catch(()=>popup('教材を読み込めません','通信を確認し、再読み込みしてください。'))
