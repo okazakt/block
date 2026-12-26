@@ -1,14 +1,39 @@
 <!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#4bacff"><meta name="apple-mobile-web-app-capable" content="yes">
-<title>WORD DROP | 英単語パズル</title>
+<title>PairWords | 単語合わせゲーム</title>
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="192.png"><link rel="stylesheet" href="style.css">
 <main id="home">
 <div class="homeBar">
 <button id="records">★ 最高得点</button>
-<span id="version">v1.29.4</span>
+<span id="version">v1.30.0</span>
 </div>
-<img src="logo.png" alt="WORD DROP" id="logo">
-<div class="tag">英 単 語 パ ズ ル</div>
+<svg id="logo" viewBox="0 0 110 79" role="img" aria-label="PairWords" shape-rendering="crispEdges">
+ <svg x="3" width="104" height="27" overflow="hidden"><image href="logo.png" width="104" height="76"/></svg>
+ <defs>
+  <path id="letterP" fill-rule="evenodd" d="M0 0H6V1H7V4H6V5H2V7H0ZM2 1.5V3.5H5V1.5Z"/>
+  <path id="letterA" fill-rule="evenodd" d="M0 1H1V0H6V1H7V7H5V5H2V7H0ZM2 1.5V3.5H5V1.5Z"/>
+  <path id="letterI" d="M0 0H6V1.5H4V5.5H6V7H0V5.5H2V1.5H0Z"/>
+  <path id="letterR" fill-rule="evenodd" d="M0 0H6V1H7V4H5V5H6V6H7V7H4.5V6H3.5V5H2V7H0ZM2 1.5V3.5H5V1.5Z"/>
+  <path id="letterW" d="M0 0H1.75V5H2.75V2H4.25V5H5.25V0H7V6H6V7H4V6H3V7H1V6H0Z"/>
+  <path id="letterO" fill-rule="evenodd" d="M0 1H1V0H6V1H7V6H6V7H1V6H0ZM2 1.5V5.5H5V1.5Z"/>
+  <path id="letterD" fill-rule="evenodd" d="M0 0H6V1H7V6H6V7H0ZM2 1.5V5.5H5V1.5Z"/>
+  <path id="letterS" d="M1 0H7V1.5H2V2.75H6V3.75H7V6H6V7H0V5.5H5V4.25H1V3.25H0V1H1Z"/>
+  <g id="pairText" transform="translate(4 29) scale(3.29 2.8)">
+   <use href="#letterP"/><use href="#letterA" x="8.25"/><use href="#letterI" x="16.5"/><use href="#letterR" x="23.75"/>
+  </g>
+  <g id="wordsText" transform="translate(4 53) scale(2.6 2.8)">
+   <use href="#letterW"/><use href="#letterO" x="8"/><use href="#letterR" x="16"/><use href="#letterD" x="24"/><use href="#letterS" x="32"/>
+  </g>
+ </defs>
+ <path fill="#15295a" d="M4 27H105V76H4Z"/>
+ <g fill="#15295a" stroke="#15295a" stroke-width="1.8">
+  <use href="#pairText"/><use href="#pairText" y="3"/>
+  <use href="#wordsText"/><use href="#wordsText" y="3"/>
+ </g>
+ <use href="#pairText" y="1" fill="#99b6ea"/><use href="#pairText" fill="white"/>
+ <use href="#wordsText" y="1" fill="#ff9420"/><use href="#wordsText" fill="#ffe347"/>
+</svg>
+<div class="tag">単語合わせゲーム</div>
 <div class="menu">
 <div id="modes"><button id="solo" aria-pressed="true">ひとり</button><button id="duel" aria-pressed="false">ふたり対戦</button></div>
 <button class="level" id="level"></button>

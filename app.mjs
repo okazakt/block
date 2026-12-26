@@ -230,7 +230,7 @@ function backupMenu(){
      finally{backupBusy=false}
     }
    })
-  }catch{transferError('このファイルは読み込めません。WORD DROPで作成したバックアップを選んでください。')}
+  }catch{transferError('このファイルは読み込めません。PairWordsで作成したバックアップを選んでください。')}
   finally{backupBusy=false}
  }
 }
