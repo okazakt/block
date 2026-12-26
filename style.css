@@ -319,7 +319,3 @@ dialog:has(.recap,.emptyGroup) .popupBody{flex:1}
 #aKeys #key_maxCombo{grid-column:1/-1}
 .roundReport{margin:7px 0;padding:5px;background:#e4efff;border-radius:9px;font-size:14px}
 .extraNotice{display:block;color:#a52b19;background:#ffebad;border-radius:8px;font-size:15px}
-.reviewInvite{flex:none;margin:5px 0 0;padding:7px;border-radius:9px;background:#e0efff;font-size:14px;line-height:1.4}
-dialog[open]:has(.reviewInvite)::after{content:'';position:absolute;inset:0;background:#051331b8;z-index:1}
-.reviewInvite,.actions .reviewTarget{position:relative;z-index:2}
-.reviewInvite{border:2px solid var(--ink);background:#fffdf3;box-shadow:inset 0 -4px #ffe252;padding:10px}

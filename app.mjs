@@ -786,33 +786,11 @@ function clear(){
  cancelSelection.disabled=true
  if(reviewing)hint.textContent=hasReviewPair()?'正解モード\n調べたいブロックをタップ':'全ペア消去！ 残った単語もタップで確認できます'
 }
-function reviewExample(board,last){
- const tiles=board.filter(t=>!t.glass)
- if(last?.el.classList.contains('blocked'))tiles.push(last)
+function reviewExample(tiles){
  const ordinary=tiles.filter(t=>!t.rare)
  const paired=t=>ordinary.some(other=>match(t.v,other.v))
  return ordinary.find(t=>t.frozen&&paired(t))||ordinary.find(paired)||
   ordinary.find(t=>!tiles.some(other=>match(t.v,other.v)))
-}
-function inviteReview(){
- if(data.lessons.review)return
- const actions=modal.querySelector('.actions')
- const targets=[...actions.children].filter(b=>b.textContent.includes('正解モード'))
- const eligible=targets.filter((button,i)=>{
-  const state=battle?.states[i]??{blocks,preview}
-  return reviewExample(state.blocks,state.preview)
- })
- if(!eligible.length)return
- const note=document.createElement('div')
- note.className='reviewInvite'
- note.textContent='正解モードで、残った単語をおさらいしよう！'
- actions.before(note)
- modal.querySelector('.popupBody').inert=true
- for(const button of actions.children){
-  if(eligible.includes(button))button.classList.add('reviewTarget')
-  else button.disabled=true
- }
- eligible[0].focus({preventScroll:true})
 }
 function review(){
  modal.close()
@@ -830,8 +808,8 @@ function review(){
  $('pause').textContent='結果へ'
  $('pause').setAttribute('aria-label','結果へ')
  clear()
- if(!data.lessons.review&&modal.querySelector('.reviewInvite')){
-  const example=reviewExample(blocks,preview)
+ if(!data.lessons.review){
+  const example=reviewExample(reviewTiles)
   if(example)focusLesson('review',[example],'このブロックをタップして、答えを見てみよう！復習できるよ')
  }
 }
@@ -1342,7 +1320,6 @@ function results(){
  if(b)buttons['後攻の正解モード']=()=>inspectSide(1)
  buttons['タイトルへ']=home
  popup(winner,award(high,player)+award(peak,leader,true)+(battle.survival?'<small>'+labels[battle.loser]+'がゲームオーバー</small>':'')+summary,buttons)
- if(battle.ended)inviteReview()
 }
 function inspectSide(side){
  battle.side=side;statusBar();restore(battle.states[side]);review()
@@ -1362,7 +1339,6 @@ function finish(title='ゲームオーバー'){
  save()
  active=false;syncScreen();finalTitle=title
  popup(title,award(points)+award(maxCombo,'',true)+'<strong>'+points+' 点　'+clock(elapsed)+'</strong><div class="maxCombo">MAX COMBO '+maxCombo+'</div><p>正解 '+ok+' 回　誤答 '+ng+' 回　正答率 '+(ok+ng?Math.round(100*ok/(ok+ng))+'%':'—')+'</p>'+recap(groups,blocks),{'正解モード':review,'再挑戦':start,'タイトルへ':home})
- if(title==='ゲームオーバー')inviteReview()
 }
 function pause(){
  if(lesson)return
