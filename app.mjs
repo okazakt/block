@@ -786,16 +786,33 @@ function clear(){
  cancelSelection.disabled=true
  if(reviewing)hint.textContent=hasReviewPair()?'正解モード\n調べたいブロックをタップ':'全ペア消去！ 残った単語もタップで確認できます'
 }
+function reviewExample(board,last){
+ const tiles=board.filter(t=>!t.glass)
+ if(last?.el.classList.contains('blocked'))tiles.push(last)
+ const ordinary=tiles.filter(t=>!t.rare)
+ const paired=t=>ordinary.some(other=>match(t.v,other.v))
+ return ordinary.find(t=>t.frozen&&paired(t))||ordinary.find(paired)||
+  ordinary.find(t=>!tiles.some(other=>match(t.v,other.v)))
+}
 function inviteReview(){
  if(data.lessons.review)return
  const actions=modal.querySelector('.actions')
+ const targets=[...actions.children].filter(b=>b.textContent.includes('正解モード'))
+ const eligible=targets.filter((button,i)=>{
+  const state=battle?.states[i]??{blocks,preview}
+  return reviewExample(state.blocks,state.preview)
+ })
+ if(!eligible.length)return
  const note=document.createElement('div')
  note.className='reviewInvite'
  note.textContent='正解モードで、残った単語をおさらいしよう！'
  actions.before(note)
+ modal.querySelector('.popupBody').inert=true
  for(const button of actions.children){
-  if(button.textContent.includes('正解モード'))button.classList.add('reviewTarget')
+  if(eligible.includes(button))button.classList.add('reviewTarget')
+  else button.disabled=true
  }
+ eligible[0].focus({preventScroll:true})
 }
 function review(){
  modal.close()
@@ -814,11 +831,8 @@ function review(){
  $('pause').setAttribute('aria-label','結果へ')
  clear()
  if(!data.lessons.review&&modal.querySelector('.reviewInvite')){
-  const ordinary=reviewTiles.filter(t=>!t.rare)
-  const paired=t=>ordinary.some(other=>match(t.v,other.v))
-  const example=ordinary.find(t=>t.frozen&&paired(t))||ordinary.find(paired)||
-   ordinary.find(t=>!reviewTiles.some(other=>match(t.v,other.v)))
-  if(example)focusLesson('review',[example],'このブロックをタップして、答えを見てみよう！')
+  const example=reviewExample(blocks,preview)
+  if(example)focusLesson('review',[example],'このブロックをタップして、答えを見てみよう！復習できるよ')
  }
 }
 function endReview(){
@@ -869,9 +883,8 @@ function recap(groups,board){
 function reveal(b){
  if(!reviewTiles.includes(b))return
  const previous=chosen
- const guiding=lesson?.kind==='review'
+ if(lesson?.kind==='review'){endLesson();save()}
  if(b===answer){
-  if(guiding){endLesson();save()}
   const pair=previous.v.lang?[b,previous]:[previous,b]
   for(const tile of pair)tile.el.remove()
   reviewTiles=reviewTiles.filter(t=>!pair.includes(t))
@@ -889,15 +902,7 @@ function reveal(b){
  if(answer){
   answer.el.classList.add('answer')
   hint.textContent='光っている答えをタップして消そう'
-  if(guiding){
-   b.el.classList.remove('focusTile')
-   lesson.tiles=[answer]
-   positionCoach([b,answer],'緑に光ったブロックが答えだよ。タップして消してみよう！')
-  }
- }else{
-  if(guiding){endLesson();save()}
-  showPair(translation(b),guiding?'相手がなくても、ここで答えを確認できるよ！':'盤面に相手なし')
- }
+ }else showPair(translation(b),'盤面に相手なし')
 }
 // Settle the clock before dispatching any tap or movement at the boundary.
 for(const type of ['pointerdown','pointermove','keydown','click']){
