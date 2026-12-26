@@ -660,11 +660,14 @@ function focusLesson(kind,tiles,text){
  document.body.classList.add('teaching')
  field.classList.add('teaching')
  for(const b of tiles)b.el.classList.add('focusTile')
+ positionCoach(tiles,text)
+ last=performance.now()
+}
+function positionCoach(tiles,text){
  coach.textContent=text
  const gaps=[80,245,410,530]
  coach.style.top=gaps.find(y=>tiles.every(t=>t.y+t.h<y-8||t.y>y+94))+'px'
  field.append(coach)
- last=performance.now()
 }
 function endLesson(){
  if(!lesson)return
@@ -783,10 +786,21 @@ function clear(){
  cancelSelection.disabled=true
  if(reviewing)hint.textContent=hasReviewPair()?'正解モード\n調べたいブロックをタップ':'全ペア消去！ 残った単語もタップで確認できます'
 }
+function inviteReview(){
+ if(data.lessons.review)return
+ const actions=modal.querySelector('.actions')
+ const note=document.createElement('div')
+ note.className='reviewInvite'
+ note.textContent='正解モードで、残った単語をおさらいしよう！'
+ actions.before(note)
+ for(const button of actions.children){
+  if(button.textContent.includes('正解モード'))button.classList.add('reviewTarget')
+ }
+}
 function review(){
  modal.close()
  reviewing=true;syncScreen()
- for(const t of blocks)t.el.classList.remove('warning','frozen')
+ for(const t of blocks)t.el.classList.remove('warning')
  // Review the failed drop without changing the scored board or replaying its animation.
  reviewTiles=wordTiles()
  const blocked=!!preview?.el.classList.contains('blocked')
@@ -799,6 +813,13 @@ function review(){
  $('pause').textContent='結果へ'
  $('pause').setAttribute('aria-label','結果へ')
  clear()
+ if(!data.lessons.review&&modal.querySelector('.reviewInvite')){
+  const ordinary=reviewTiles.filter(t=>!t.rare)
+  const paired=t=>ordinary.some(other=>match(t.v,other.v))
+  const example=ordinary.find(t=>t.frozen&&paired(t))||ordinary.find(paired)||
+   ordinary.find(t=>!reviewTiles.some(other=>match(t.v,other.v)))
+  if(example)focusLesson('review',[example],'このブロックをタップして、答えを見てみよう！')
+ }
 }
 function endReview(){
  reviewing=false;syncScreen()
@@ -848,7 +869,9 @@ function recap(groups,board){
 function reveal(b){
  if(!reviewTiles.includes(b))return
  const previous=chosen
+ const guiding=lesson?.kind==='review'
  if(b===answer){
+  if(guiding){endLesson();save()}
   const pair=previous.v.lang?[b,previous]:[previous,b]
   for(const tile of pair)tile.el.remove()
   reviewTiles=reviewTiles.filter(t=>!pair.includes(t))
@@ -866,7 +889,15 @@ function reveal(b){
  if(answer){
   answer.el.classList.add('answer')
   hint.textContent='光っている答えをタップして消そう'
- }else showPair(translation(b),'盤面に相手なし')
+  if(guiding){
+   b.el.classList.remove('focusTile')
+   lesson.tiles=[answer]
+   positionCoach([b,answer],'緑に光ったブロックが答えだよ。タップして消してみよう！')
+  }
+ }else{
+  if(guiding){endLesson();save()}
+  showPair(translation(b),guiding?'相手がなくても、ここで答えを確認できるよ！':'盤面に相手なし')
+ }
 }
 // Settle the clock before dispatching any tap or movement at the boundary.
 for(const type of ['pointerdown','pointermove','keydown','click']){
@@ -1306,6 +1337,7 @@ function results(){
  if(b)buttons['後攻の正解モード']=()=>inspectSide(1)
  buttons['タイトルへ']=home
  popup(winner,award(high,player)+award(peak,leader,true)+(battle.survival?'<small>'+labels[battle.loser]+'がゲームオーバー</small>':'')+summary,buttons)
+ if(battle.ended)inviteReview()
 }
 function inspectSide(side){
  battle.side=side;statusBar();restore(battle.states[side]);review()
@@ -1325,6 +1357,7 @@ function finish(title='ゲームオーバー'){
  save()
  active=false;syncScreen();finalTitle=title
  popup(title,award(points)+award(maxCombo,'',true)+'<strong>'+points+' 点　'+clock(elapsed)+'</strong><div class="maxCombo">MAX COMBO '+maxCombo+'</div><p>正解 '+ok+' 回　誤答 '+ng+' 回　正答率 '+(ok+ng?Math.round(100*ok/(ok+ng))+'%':'—')+'</p>'+recap(groups,blocks),{'正解モード':review,'再挑戦':start,'タイトルへ':home})
+ if(title==='ゲームオーバー')inviteReview()
 }
 function pause(){
  if(lesson)return

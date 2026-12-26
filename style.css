@@ -319,3 +319,9 @@ dialog:has(.recap,.emptyGroup) .popupBody{flex:1}
 #aKeys #key_maxCombo{grid-column:1/-1}
 .roundReport{margin:7px 0;padding:5px;background:#e4efff;border-radius:9px;font-size:14px}
 .extraNotice{display:block;color:#a52b19;background:#ffebad;border-radius:8px;font-size:15px}
+.reviewInvite{flex:none;margin:5px 0 0;padding:7px;border-radius:9px;background:#e0efff;font-size:14px;line-height:1.4}
+#field.reviewing.teaching .chosen,#field.reviewing.teaching .answer{z-index:12}
+@media(prefers-reduced-motion:no-preference){
+ .actions .reviewTarget{animation:reviewNudge .85s ease-in-out infinite alternate}
+ @keyframes reviewNudge{to{box-shadow:0 4px var(--ink),0 0 0 3px #ffbd29}}
+}
