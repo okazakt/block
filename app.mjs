@@ -1225,7 +1225,20 @@ function newBoard(pool){
  field.replaceChildren(rail);preview=null;blocks=[];groups=Object.fromEntries(Object.keys(categories).map(key=>[key,new Map()]))
  pending=[];sequence=elapsed=next=ok=ng=points=combo=maxCombo=locked=0;due=C.dropInterval
  beginCycle(pool)
- for(const v of initial(deck,false,practice?.choose)){const b=make(v);place(b,landing(b.w,b.h,blocks),true)}
+ const opening=initial(deck,false,practice?.choose)
+ const easy=data.difficulty==='easy'
+ if(easy){
+  // Mix both languages before filtering out tiles that need a third layer.
+  const first=opening.filter(v=>v.lang===opening[0].lang)
+  const second=opening.filter(v=>v.lang!==opening[0].lang)
+  opening.splice(0,opening.length,...first.flatMap((v,i)=>[v,second[i]]))
+ }
+ for(const v of opening){
+  const b=make(v),pos=landing(b.w,b.h,blocks)
+  // A second-layer tile must rest directly on a bottom-layer tile.
+  if(easy&&pos.y+b.h<H-maxTileHeight)continue
+  place(b,pos,true)
+ }
  reserve();save();render()
 }
 function passTo(side){
