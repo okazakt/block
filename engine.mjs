@@ -1,4 +1,4 @@
-export const config={initialEnglishCount:8,initialJapaneseCount:8,immediateRate:.05,pairGenerationRate:.5,dropInterval:4000,fallSpeed:150,penaltyBlockCount:1,warnAfter:20000,freezeAfter:30000,frozenDuration:10000,freezePenalty:2,correctScore:100,incorrectScore:0,restrictHomophones:true,allowFallingSelection:true}
+export const config={initialEnglishCount:8,initialJapaneseCount:8,immediateRate:.05,pairGenerationRate:.5,dropInterval:4000,fallSpeed:150,penaltyBlockCount:1,warnAfter:20000,freezeAfter:30000,freezePenalty:2,correctScore:100,incorrectScore:0,restrictHomophones:true,allowFallingSelection:true}
 export const difficulties={
  easy:{freezePenalty:1,label:'イージー',dropInterval:7000,fallSpeed:105,warnAfter:40000,freezeAfter:60000},
  normal:{freezePenalty:2,label:'ノーマル',dropInterval:4000,fallSpeed:150,warnAfter:20000,freezeAfter:30000},
@@ -149,7 +149,6 @@ export function landing(width,height,board,target=null){
 
 export function pairPhase(age){
  age=Math.round(age*1000)/1000 // Ignore sub-microsecond drift from fractional frame times.
- if(age>=config.freezeAfter+config.frozenDuration)return 'expired'
  if(age>=config.freezeAfter)return 'frozen'
  if(age>=config.warnAfter)return 'warning'
  return 'live'
@@ -234,7 +233,7 @@ export function reviewList(rows,key){
  return rows.filter(row=>row.result===key&&!row.stats.some(s=>s.legacy)).sort((a,b)=>b.priority-a.priority||b.resultTime-a.resultTime)
 }
 
-// Preserve actual answer times and run the frozen phase at normal speed.
+// Apply crowd relief only until the pair freezes.
 export function advancePair(a,b,now,dt,factor){
  const age=pairAge(a,b,now,true)
  const remaining=Math.max(0,config.freezeAfter-(age-dt))

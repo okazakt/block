@@ -136,7 +136,7 @@ $('help').onclick=()=>popup('遊び方',`<span class="sample">apple</span> ＋ <
 <li>連続正解でコンボ！ 1回目は＋10点、2回目は＋20点と、毎回コンボ数×10点が加算されます。誤答か凍結でリセットされます。</li>
 <li>誤答すると2枚目と同じ形の透明ブロックが1個落ちます。誤答したブロックの得点は毎回半減します（最低2点）。</li>
 <li>ペアが盤面に揃うと通常は${C.warnAfter/1000}秒でオレンジに点滅し、${C.freezeAfter/1000}秒で石になり、透明ブロックが${C.freezePenalty}個落ちます。点滅は凍結が近いほど速くなります。</li>
-<li>石のペアを復習すると、その場で2枚とも透明になります。復習しなくても10秒後に透明になります。復習は得点になりません。</li>
+<li>石をタップすると、対になる石が緑に光ります。光った石をタップして復習すると、2枚とも透明になります。復習するまで石は残ります。復習は得点になりません。</li>
 <li>正解するたびに、消したペアのどちらかに一番近い透明ブロックを1つ消せます。</li>
 <li>銀色ブロックの出現率は${silverRate*100}％です。正解すると落下中も含めて透明ブロックが全部消えます。</li>
 <li>10問正解ごとに上限なく少しずつ加速。混雑時は落下間隔や警告・凍結までの時間が最大25％延びます。</li>
@@ -715,7 +715,7 @@ function checkLesson(){
  }
  if(!done.stone){
   const stone=blocks.find(t=>ordinary(t)&&t.frozen&&elapsed-t.seenAt>=1000)
-  if(stone)return focusLesson('stone',[stone,stone.mate],'期限が過ぎて石になったペアを選ぼう。復習すると透明ブロックに変わるよ')
+  if(stone)return focusLesson('stone',[stone,stone.mate],'石を選んで、緑に光る相手をタップしよう。復習すると2枚とも透明になるよ')
  }
  if(!done.silver){
   const ready=t=>t.rare&&elapsed-t.seenAt>=2000
@@ -732,10 +732,9 @@ for(const type of ['pointerdown','click','keydown']){
  },true)
 }
 function tickPairs(dt,factor){
- const expired=new Set()
  for(const a of blocks){
   const b=a.mate
-  if(!b)continue
+  if(!b||a.frozen)continue
   const age=advancePair(a,b,elapsed,dt,factor)
   const phase=pairPhase(age)
   if(phase==='warning'){
@@ -769,11 +768,8 @@ function tickPairs(dt,factor){
    msg.className='pop freezeNotice'
    msg.textContent='凍結　＋'+C.freezePenalty+'個'
    field.append(msg);setTimeout(()=>msg.remove(),1300)
-  }else if(phase==='expired'){
-   expired.add(a);expired.add(b)
   }
  }
- if(expired.size)transformStones([...expired])
 }
 let reviewing=false,answer=null,reviewTiles=[]
 const hasReviewPair=()=>reviewTiles.some(b=>reviewTiles.some(a=>match(a.v,b.v)))
@@ -894,10 +890,14 @@ function select(b){
  if(a===b)return
  if(!a||a.v.lang===b.v.lang||!!a.frozen!==!!b.frozen){
   chosen=b;b.el.classList.add('chosen')
+  if(b.frozen){
+   answer=b.mate||blocks.find(t=>t.mate===b)
+   answer?.el.classList.add('answer')
+  }
   cancelSelection.disabled=false
   return
  }
- const good=match(a.v,b.v)
+ const good=b.frozen?(a.mate===b||b.mate===a):match(a.v,b.v)
  locked=elapsed+240
  if(good&&b.frozen){
   endLesson()
@@ -1171,11 +1171,11 @@ $('solo').onclick=()=>mode(false)
 $('duel').onclick=()=>mode(true)
 function snapshot(){
  return {fullDeck,deck,blocks,elapsed,due,next,chosen,ok,ng,points,combo,maxCombo,groups,locked,pending,
-  sequence,excluded,preview,guideAfter}
+  sequence,excluded,preview,answer,guideAfter}
 }
 function restore(state){
  ;({fullDeck,deck,blocks,elapsed,due,next,chosen,ok,ng,points,combo,maxCombo,groups,locked,pending,
-  sequence,excluded,preview,guideAfter}=state)
+  sequence,excluded,preview,answer,guideAfter}=state)
  field.replaceChildren(rail,...blocks.map(b=>b.el))
  if(preview)field.append(preview.el)
  rail.classList.toggle('critical',blocks.some(t=>t.rest&&t.y<line))
@@ -1221,7 +1221,7 @@ function begin(){
 }
 function newBoard(pool){
  guideAfter=0
- chosen=null;rail.classList.remove('critical')
+ chosen=answer=null;rail.classList.remove('critical')
  field.replaceChildren(rail);preview=null;blocks=[];groups=Object.fromEntries(Object.keys(categories).map(key=>[key,new Map()]))
  pending=[];sequence=elapsed=next=ok=ng=points=combo=maxCombo=locked=0;due=C.dropInterval
  beginCycle(pool)

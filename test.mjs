@@ -121,7 +121,7 @@ for(const fn of [()=>draw(en,waiting,false,ages).word,()=>rescueWord([en,ja],wai
 
 const {pairPhase}=await import('./engine.mjs')
 assert.deepEqual([0,19999,20000,29999,30000,39999,40000].map(pairPhase),
- ['live','live','warning','warning','frozen','frozen','expired'])
+ ['live','live','warning','warning','frozen','frozen','frozen'])
 
 // Only one unmatched tile: even at high pressure, immediate matches are gated.
 const {excludeRecent}=await import('./engine.mjs')
@@ -179,7 +179,7 @@ for(const [mode,interval,speed,warn,freeze] of [['easy',7000,105,40000,60000],['
  assert.equal(pairPhase(warn),'warning')
  assert.equal(pairPhase(freeze-1),'warning')
  assert.equal(pairPhase(freeze),'frozen')
- assert.equal(pairPhase(freeze+10000),'expired')
+ assert.equal(pairPhase(freeze+3600000),'frozen')
 }
 
 const {splitDeck,pairAge}=await import('./engine.mjs')
@@ -241,7 +241,7 @@ for(const count of [16,30,40,50]){
  const a={},b={},factor=crowdFactor(count)
  pairAge(a,b,0,true)
  let now=0
- for(const [base,phase] of [[scoring.warnAfter,'warning'],[scoring.freezeAfter,'frozen'],[scoring.freezeAfter+10000,'expired']]){
+ for(const [base,phase] of [[scoring.warnAfter,'warning'],[scoring.freezeAfter,'frozen'],[scoring.freezeAfter+10000,'frozen']]){
   const end=base+(factor-1)*Math.min(scoring.freezeAfter,base)
   assert.equal(pairPhase(advancePair(a,b,end,end-now,factor)),phase)
   assert.equal(pairAge(b,a,end,true),base)
