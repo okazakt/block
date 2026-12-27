@@ -1,7 +1,8 @@
+import {courses,buildCourse} from './courses.mjs'
 import {loadProgress,progressWriter,exportProgress,parseBackup,restoreProgress} from './progress.mjs'
 import {analytics,analysisView} from './analytics.mjs'
 let statsStore,scored=false
-import {decodeProgress,defaultMix,nearestGlass,warningPeriod,senseDeck,migrateSenses,vocabulary,previousPractice,notePractice,soloPicker,config as C,dictionary,initial,draw,step,match,W,H,line,maxTileHeight,rescueWord,landing,pairPhase,excludeRecent,retirePair,difficulties,setDifficulty,splitDeck,pairAge,advancePair,pace,pairScore,crowdFactor,studyRows,reviewList} from './engine.mjs'
+import {decodeProgress,defaultMix,nearestGlass,warningPeriod,migrateSenses,vocabulary,previousPractice,notePractice,soloPicker,config as C,dictionary,initial,draw,step,match,W,H,line,maxTileHeight,rescueWord,landing,pairPhase,excludeRecent,retirePair,difficulties,setDifficulty,splitDeck,pairAge,advancePair,pace,pairScore,crowdFactor,studyRows,reviewList} from './engine.mjs'
 const silverRate=0.01
 const $=id=>document.getElementById(id)
 const modal=$('modal'),field=$('field')
@@ -45,10 +46,12 @@ if(![0,5,10].includes(data.duration))data.duration=0
 data.duelMode??='fixed'
 const choices={
  duelMode:['対戦形式',[['fixed','5ラウンド'],['survival','エンドレス']]],
- level:['学習レベル',[[1,'中1'],[2,'中1〜中2'],[3,'中1〜中3'],[4,'高校 Lv.1 基礎'],[5,'高校 Lv.2 標準'],[6,'高校 Lv.3 中上級'],[7,'高校 Lv.4 発展・学術'],[8,'高校 全範囲'],[9,'中高 全範囲']]],
+ level:['学習範囲',courses],
  difficulty:['難易度',Object.entries(difficulties).map(([key,d])=>[key,d.label])],
  duration:['モード',[[5,'5分間'],[10,'10分間'],[0,'エンドレス']]]
 }
+if(!courses.some(([id])=>id===data.level))data.level=31
+let packCounts
 function bindChoice(button,key,back=()=>modal.close()){
  const [title,options]=choices[key]
  button.setAttribute('aria-haspopup','dialog')
@@ -58,9 +61,10 @@ function bindChoice(button,key,back=()=>modal.close()){
   for(const [value,label] of options){
    const option=document.createElement('button')
    option.textContent=label
-   if(key==='level'&&value>3){
+   if(key==='level'&&packCounts){
     const desc=document.createElement('small')
-    desc.textContent=['NGSL 1〜1,000位','NGSL 1,001〜2,000位','NGSL 2,001〜2,800位','NAWL 全957語','Lv.1〜4・3,757語','重複を除く3,976語'][value-4]
+    const parts=courses.find(([id])=>id===value)[2].split(' ')
+    desc.textContent=parts.reduce((sum,k)=>sum+packCounts[k],0).toLocaleString('ja-JP')+' 組'
     option.append(desc)
    }
    option.setAttribute('aria-pressed',value===data[key])
@@ -249,8 +253,7 @@ async function showSources(){
  $('backSettings').focus()
  const panel=$('credits')
  const cards=[
-  ['中学校の英単語','','中学英語教材から単語を抜き出し、ブロックに収まるよう一部の和訳を短くしました。'],
-  ['高校の英単語','NGSL 1.2 ・ NAWL 1.2','NGSLの上位2,800語を3段階に分け、NAWLの957語を発展・学術に収録しています。'],
+  ['英単語と和訳','NGSL 1.2 ・ NAWL 1.2 ・ WordNet ・ wordfreq','見出し語を選び、生成AIによる訳案をもとに語義ごとに整理しました。難易度は独自の目安です。教材は試作中です。'],
   ['和訳と同時出現の制御','EJDict ・ WordNet ・ 日本語WordNet','英和辞書の訳語と日英の同義語データを照合し、紛らわしい組み合わせを同じ盤面に出さないようにしています。']
  ]
  for(const [title,name,body] of cards){
@@ -428,7 +431,9 @@ function make(v){
   const split=i=>[chars.slice(0,i).join(''),chars.slice(i).join('')]
   lines=split(cut)
   const balanced=split(Math.ceil(chars.length/2))
-  if(ctx.measureText(lines[1]).width>91||
+  const form=v.label.indexOf("（")
+  if(form>0&&v.label.endsWith("）"))lines=split(form)
+  else if(ctx.measureText(lines[1]).width>91||
      (lines[1].length<3&&balanced.every(t=>ctx.measureText(t).width<=91)))lines=balanced
  }
  const w=Math.max(52,Math.ceil(Math.max(...lines.map(s=>ctx.measureText(s).width)))+20),h=lines.length===1?46:maxTileHeight
@@ -536,7 +541,7 @@ function beginCycle(pool){
  // translations, exclusions and duel ownership across the cycle boundary.
  fullDeck=deck=pool
  for(const face of deck)for(const word of face)word.solved.clear()
- practice=battle?null:soloPicker(deck,data.practice,Date.now(),Math.random,Object.values(data.mix).some(Boolean)?data.mix:defaultMix)
+ practice=battle?null:soloPicker(deck,data.practice,Date.now(),Math.random,Object.values(data.mix).some(Boolean)?data.mix:defaultMix,true)
 }
 function reserve(){
  if(preview===chosen&&chosen)clear()
@@ -1206,7 +1211,28 @@ function statusBar(){
  }else delete document.body.dataset.side
  syncView()
 }
-function start(){
+let loaded
+async function start(){
+ if(loaded?.level!==data.level){
+  const level=data.level
+  const parts=courses.find(([id])=>id===level)[2].split(' ')
+  popup('教材を準備中','<p id="loadingPack">しばらくお待ちください</p>',{'タイトルへ':home})
+  const token=$('loadingPack')
+  try{
+   const packs=await Promise.all(parts.map(async key=>{
+    const response=await fetch('packs/'+key+'.json')
+    if(!response.ok)throw Error()
+    const pack=await response.json()
+    if(pack.length!==packCounts[key])throw Error()
+    return pack
+   }))
+   if(!modal.open||$('loadingPack')!==token)return
+   loaded={level,packs}
+  }catch{
+   if(modal.open&&$('loadingPack')===token)popup('教材を読み込めません','初めて使う範囲は通信が必要です。接続を確認してください。',{'再試行':start,'タイトルへ':home})
+   return
+  }
+ }
  if(battle){battle=null;statusBar()}
  if(!versus){begin();return}
  popup('ふたり対戦',`<p>先攻は青、後攻はオレンジ。各30秒で落下中でも停止し、4秒で交代します。次の自分の番で同じ位置から再開します。</p>
@@ -1239,13 +1265,13 @@ function newBoard(pool){
  field.replaceChildren(rail);preview=null;blocks=[];groups=Object.fromEntries(Object.keys(categories).map(key=>[key,new Map()]))
  pending=[];sequence=elapsed=next=ok=ng=points=combo=maxCombo=locked=0;due=C.dropInterval
  beginCycle(pool)
- const opening=initial(deck,false,practice?.choose)
+ const opening=initial(deck,deck[0].length<40,practice?.choose)
  const easy=data.difficulty==='easy'
  if(easy){
   // Mix both languages before filtering out tiles that need a third layer.
   const first=opening.filter(v=>v.lang===opening[0].lang)
   const second=opening.filter(v=>v.lang!==opening[0].lang)
-  opening.splice(0,opening.length,...first.flatMap((v,i)=>[v,second[i]]))
+  opening.splice(0,opening.length,...first.flatMap((v,i)=>[v,second[i]].filter(Boolean)))
  }
  for(const v of opening){
   const b=make(v),pos=landing(b.w,b.h,blocks)
@@ -1418,10 +1444,10 @@ if('serviceWorker' in navigator&&location.protocol!=='file:'){
 }
 let senior,conflicts,senses
 function makeDeck(){
- return senseDeck(vocabulary(rows,senior,data.level),data.level,conflicts,senses)
+ return buildCourse(data.level,loaded.packs,conflicts,senses)
 }
-Promise.all(['words.json','senior.json','conflicts.json','senses.json'].map(path=>fetch(path).then(r=>r.json()))).then(async d=>{
- ;[rows,senior,conflicts,senses]=d
+Promise.all(['words.json','senior.json','conflicts.json','senses.json','packs/counts.json'].map(path=>fetch(path).then(r=>r.json()))).then(async d=>{
+ ;[rows,senior,conflicts,senses,packCounts]=d
  migrateSenses(data,vocabulary(rows,senior,9))
  statsStore=analytics(data.history)
  try{

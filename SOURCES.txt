@@ -1,9 +1,22 @@
 PairWords — 教材の出典と利用条件
 
-中学教材 words.json
+学習範囲別教材 packs（試作）
+NGSL 1.2、NAWL 1.2、Princeton WordNet 3.0 などから見出し語を選び、
+生成AIの和訳案を編集し、難易度・別訳・出題制限を独自に設定しました。
+頻度の参考資料は Robyn Speer の wordfreq（SUBTLEX は Marc Brysbaert ほか）。
+https://github.com/rspeer/wordfreq
+SUBTLEX は Marc Brysbaert ほかによる無償公開データです。
+http://crr.ugent.be/programs-data/subtitle-frequencies
+OpenSubtitles — https://www.opensubtitles.org/
+頻度値自体は配布せず、語彙選定の参考に用いました。
+wordfreq データと範囲別教材の独自加工部分は CC BY-SA 4.0。
+https://creativecommons.org/licenses/by-sa/4.0/
+原資料の著者による監修や公式の学年区分を示すものではありません。
+
+旧中学教材 words.json
 中学英語教材から単語を抜き出し、ブロックに収まるよう一部の和訳を短くしました。
 
-高校教材 senior.json
+旧高校教材 senior.json
 New General Service List Project (2013), Charles Browne, Brent Culligan, Joseph Phillips
 NGSL 1.2 — https://www.newgeneralservicelist.com/new-general-service-list
 NAWL 1.2 — https://www.newgeneralservicelist.com/new-academic-word-list

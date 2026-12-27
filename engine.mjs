@@ -273,9 +273,24 @@ export function studyWeight(record,now){
  return base*repeat*(1+days/(days+60))
 }
 export const defaultMix={fresh:5,quick:1,answered:3,expired:10,ng:8,hinted:6}
-export function soloPicker(deck,records,now=Date.now(),random=Math.random,mix){
+export function soloPicker(deck,records,now=Date.now(),random=Math.random,mix,balance=false){
  const category=new Map(deck.flat().map(v=>[v,records['0'+(v.sense??englishFaces(v)[0].label)]?.result||'fresh']))
  const weights=new Map(deck.flat().map(v=>[v,Math.max(...englishFaces(v).map(w=>studyWeight(records['0'+(w.sense??w.label)],now)))]))
+ // Each headword gets one turn per weighted round within its history category.
+ // A blocked spelling keeps its turn. Only eligible senses enter the final draw.
+ const turns=new Map()
+ if(balance){
+  const groups=new Map()
+  for(const word of deck[0]){
+   const key=category.get(word)+'/'+word.label
+   if(!groups.has(key))groups.set(key,{uses:0,rate:0})
+   const turn=groups.get(key)
+   turn.rate=Math.max(turn.rate,weights.get(word))
+   turns.set(word,turn)
+   for(const jp of word.links)turns.set(jp,turn)
+  }
+  for(const turn of groups.values())turn.rank=random()/turn.rate
+ }
  const retry=new Map()
  function choose(options,sequence=0,normal=true){
   const regular=[],ready=[]
@@ -299,6 +314,15 @@ export function soloPicker(deck,records,now=Date.now(),random=Math.random,mix){
     let draw=random()*[...buckets.keys()].reduce((sum,k)=>sum+mix[k],0)
     for(const [key,list] of buckets)if((draw-=mix[key])<0){pool=list;break}
    }
+  }
+  if(balance){
+   let first=turns.get(pool[0])
+   for(const v of pool){
+    const turn=turns.get(v)
+    if(turn.rank<first.rank)first=turn
+   }
+   first.rank=(++first.uses+random())/first.rate
+   pool=pool.filter(v=>turns.get(v)===first)
   }
   let ticket=random()*pool.reduce((sum,v)=>sum+weights.get(v),0)
   for(const v of pool)if((ticket-=weights.get(v))<0)return v
@@ -340,7 +364,7 @@ function excludeConflicts(by,conflicts){
 
 // The two faces of a question share a key, not an object with other senses.
 const senseKey=(english,japanese)=>JSON.stringify([english,japanese])
-export function senseDeck(rows,level,conflicts,senses){
+export function senseDeck(rows,level,conflicts,senses,explicit=false){
  const deck=[[],[]],index=[new Map(),new Map()],known=new Set()
  function add(english,japanese,grade){
   const sense=senseKey(english,japanese)
@@ -379,10 +403,20 @@ export function senseDeck(rows,level,conflicts,senses){
   }
  }
  // Preserve prior exclusions, including those inherited via a shared Japanese label.
+ if(explicit){
+  // Keep exclusions local to the sense. Building transitive families across
+  // thousands of polysemous entries would connect unrelated meanings.
+  for(const r of rows){
+   const pair=index[0].get(r.english).find(p=>p[1].label===r.japanese)
+   for(const other of r.blocked)for(const b of index[0].get(other)||[])separate(pair,b)
+  }
+  for(const group of Object.values(conflicts))separateAll(group.flatMap(w=>index[0].get(w)||[]))
+ }else{
  const [original]=dictionary(rows.filter(r=>r.level<=level),level,true,conflicts)
  for(const v of original)for(const w of v.ban){
   if(w.lang||v.label>=w.label)continue
   for(const a of index[0].get(v.label))for(const b of index[0].get(w.label))separate(a,b)
+ }
  }
  // A possible alternative translation in either direction is a board
  // exclusion only. It must not silently become a correct answer.

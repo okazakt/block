@@ -1,7 +1,7 @@
-const version='v1.30.0'
+const version='v1.31.0'
 const prefix='word-drop-'+self.registration.scope+'-'
 const key=prefix+version
-const assets=['./','index.html','app.mjs','engine.mjs','analytics.mjs','progress.mjs','words.json','senior.json','conflicts.json','senses.json','SOURCES.txt','style.css','sky.png','logo.png','192.png','512.png','manifest.webmanifest']
+const assets=['./','index.html','app.mjs','courses.mjs','packs/counts.json','packs/J1.json','engine.mjs','analytics.mjs','progress.mjs','words.json','senior.json','conflicts.json','senses.json','SOURCES.txt','style.css','sky.png','logo.png','192.png','512.png','manifest.webmanifest']
 self.skipWaiting()
 self.oninstall=e=>e.waitUntil((async()=>{
  const cache=await caches.open(key)
@@ -30,5 +30,14 @@ self.onmessage=e=>{
 }
 self.onfetch=e=>{
  if(e.request.method==='GET'&&e.request.url.startsWith(self.registration.scope))
-  e.respondWith(caches.open(key).then(c=>c.match(e.request,{ignoreSearch:true})).then(r=>r||fetch(e.request)))
+  e.respondWith((async()=>{
+   const cache=await caches.open(key)
+   const hit=await cache.match(e.request,{ignoreSearch:true})
+   if(hit)return hit
+   const response=await fetch(e.request)
+   if(response.ok&&e.request.url.startsWith(self.registration.scope+'packs/')){
+    try{await cache.put(e.request,response.clone())}catch{}
+   }
+   return response
+  })())
 }
