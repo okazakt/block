@@ -1060,7 +1060,7 @@ function resize(){
  root.setProperty('--angle',angle+'deg')
  if($('play').hidden)return
  const headroom=78
- const scale=Math.max(.1,Math.min((logicalWidth-24)/W,(logicalHeight-149)/(H+headroom),1.32))
+ const scale=Math.max(.1,Math.min((logicalWidth-24)/W,(logicalHeight-159)/(H+headroom),1.32))
  $('frame').style.paddingTop=headroom*scale+'px'
  $('frame').style.width=W*scale+'px';$('frame').style.height=H*scale+'px'
  $('boardInfo').style.width=document.querySelector('header').style.width=W*scale+6+'px'
@@ -1291,6 +1291,7 @@ async function start(){
  $('seating').onchange=e=>{data.faceToFace=e.target.value==='face';save()}
 }
 function begin(){
+ $('playInfo').textContent=courses.find(([id])=>id===data.level)[1]+'　／　'+difficulties[data.difficulty].label
  scored=false
  statsStore.start(versus?null:data.duration,data.difficulty,data.level)
  durationLimit=!versus&&data.duration?data.duration*60000:Infinity
