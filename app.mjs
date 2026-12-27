@@ -98,7 +98,21 @@ function popup(title,body,buttons={'閉じる':()=>modal.close()}){
   b.textContent=label;b.onclick=fn;actions.append(b)
  }
  actions.firstChild.className='yellow'
+ const content=modal.querySelector('.popupBody')
+ const result=content.querySelector('.resultCard')
+ if(result){
+  // Otherwise showModal can focus the first summary and scroll past the score.
+  const heading=modal.firstElementChild
+  heading.tabIndex=-1
+  heading.autofocus=true
+  if(result.classList.contains('celebrate')&&!matchMedia('(prefers-reduced-motion: reduce)').matches)
+   content.dataset.stage='score'
+ }
  modal.showModal();modal.scrollTop=0
+ if(result){
+  content.scrollTop=0
+  if(content.dataset.stage)presentResult(content)
+ }
 }
 data.bests??={}
 data.comboBests??={}
@@ -515,25 +529,36 @@ function adviceCard(){
   first?'新しく'+numberText(first)+'組に挑戦しました！ ':''
  return '<aside class="advice"><b>★ 学習アドバイス</b><div class="adviceLine">'+progress+message+'</div>'+rangeSummary(counts,total)+'</aside>'
 }
-function revealAdvice(){
- const card=modal.querySelector('.celebrate')
- if(!card||matchMedia('(prefers-reduced-motion: reduce)').matches)return
- const advice=modal.querySelector('.advice')
+async function presentResult(content){
+ const animations=content.getAnimations({subtree:true})
+ await Promise.allSettled(animations.map(animation=>animation.finished))
+ if(!content.isConnected||!modal.open)return
+ const advice=content.querySelector('.advice')
+ if(!advice||matchMedia('(prefers-reduced-motion: reduce)').matches){
+  delete content.dataset.stage
+  return
+ }
+ content.dataset.stage='comment'
  const line=advice.querySelector('.adviceLine')
  const text=line.textContent
  // Keep the complete text in the layout so the review list never moves.
  const chars=Array.from(text)
  const step=Math.min(35,2600/chars.length)
- const delay=Math.max(0,...card.getAnimations({subtree:true}).map(a=>a.effect.getComputedTiming().endTime))
  line.replaceChildren(...chars.map((char,i)=>{
   const span=document.createElement('span')
   span.textContent=char
-  span.style.setProperty('--reveal',delay+i*step+'ms')
+  span.style.setProperty('--reveal',i*step+'ms')
   return span
  }))
- const showAll=()=>{line.textContent=text}
+ const showAll=()=>{
+  line.textContent=text
+  delete content.dataset.stage
+  advice.removeEventListener('click',showAll)
+ }
  advice.addEventListener('click',showAll,{once:true})
- line.lastChild.addEventListener('animationend',showAll,{once:true})
+ const lastLetter=line.lastChild.getAnimations()[0]
+ if(lastLetter)lastLetter.finished.then(showAll,showAll)
+ else showAll()
 }
 function recordTimeout(a,b){
  if(a.timeoutRecorded)return
@@ -1455,12 +1480,13 @@ function results(){
  const player=b?.points===a.points?'両者':labels[+(high>a.points)]
  const peak=Math.max(a.maxCombo,b?.maxCombo??0)
  const leader=b?.maxCombo===a.maxCombo?'両者':labels[+(peak>a.maxCombo)]
- const summary=battle.states.map((s,i)=>resultCard(s,battle.survival,!battle.presented,labels[i])+recap(s.groups)).join('')
+ const cards=battle.states.map((s,i)=>resultCard(s,battle.survival,!battle.presented,labels[i])).join('')
+ const summary=battle.states.map((s,i)=>'<h3>'+labels[i]+'の単語</h3>'+recap(s.groups)).join('')
  battle.presented=true
  const buttons={'もう一度対戦':start,'先攻の正解モード':()=>inspectSide(0)}
  if(b)buttons['後攻の正解モード']=()=>inspectSide(1)
  buttons['タイトルへ']=home
- popup(winner,award(high,player)+award(peak,leader,true)+(battle.survival?'<small>'+labels[battle.loser]+'がゲームオーバー</small>':'')+summary,buttons)
+ popup(winner,cards+award(high,player)+award(peak,leader,true)+(battle.survival?'<small>'+labels[battle.loser]+'がゲームオーバー</small>':'')+summary,buttons)
 }
 function inspectSide(side){
  battle.side=side;statusBar();restore(battle.states[side]);review()
@@ -1483,8 +1509,7 @@ function finish(title='ゲームオーバー'){
  }
  save()
  active=false;syncScreen();finalTitle=title
- popup(title,card+award(points)+award(maxCombo,'',true)+adviceCard()+recap(groups),{'正解モード':review,'再挑戦':start,'タイトルへ':home})
- revealAdvice()
+ popup(title,card+adviceCard()+award(points)+award(maxCombo,'',true)+recap(groups),{'正解モード':review,'再挑戦':start,'タイトルへ':home})
 }
 function pause(){
  if(lesson)return

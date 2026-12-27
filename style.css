@@ -359,3 +359,10 @@ dialog:has(.recap,.emptyGroup) .popupBody{flex:1}
  .adviceLine span{animation:adviceLetter 1ms step-end var(--reveal) backwards}
 }
 @keyframes adviceLetter{from{color:transparent}to{color:inherit}}
+
+/* Keep the dialog and controls fixed while the result grows from the top. */
+dialog:has(.resultCard)>h2:focus{outline:none}
+.popupBody:has(.resultCard){overflow-anchor:none}
+.popupBody[data-stage="score"]>:not(.resultCard),
+.popupBody[data-stage="comment"]>:not(.resultCard,.advice),
+.popupBody[data-stage="comment"] .rangeSummary{display:none}
