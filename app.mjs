@@ -162,7 +162,8 @@ $('records').onclick=()=>{
 $('help').onclick=()=>popup('遊び方',`<span class="sample">apple</span> ＋ <span class="sample jp">りんご</span><ol>
 <li>青と赤から同じ意味のペアを選ぼう。上の待機中なら100点、落下中は90点、着地後は残り時間に応じて89〜2点です。</li>
 <li>右下のSKIP ▼▼を押すと、待ち時間だけを飛ばし、今の速度ですぐに落下を始めます。落下中も回答でき、次の単語を落とす空きがあれば続けてSKIPできます。</li>
-<li>ポーズで「保存済み」と表示されたら、そのまま閉じても同じ端末の同じアプリから再開できます。「タイトルへ」で中断データは消えます。</li>
+<li>ポーズで「保存済み」と表示されたら、そのまま閉じても同じ端末の同じアプリから再開できます。「タイトルへ」でプレイを終了すると、続きからは遊べません。</li>
+<li>ひとりプレイでは「タイトルへ」でも学習履歴が残り、プレイ時間・回答・時間切れが学習分析に反映されます。得点・最高コンボ・プレイ回数も記録するには「終了して結果へ」を選んでください。</li>
 <li>選択中は黄色の枠が付きます。選んだ単語、背景、左下の「選択解除 ×」で解除できます。</li>
 <li>連続正解でコンボ！ 1回目は＋10点、2回目は＋20点と、毎回コンボ数×10点が加算されます。誤答か時間切れでリセットされます。</li>
 <li>誤答すると2枚目と同じ形の透明ブロックが1個落ちます。誤答したブロックの得点は毎回半減します（最低2点）。</li>
@@ -830,7 +831,7 @@ function checkLesson(){
  if(!active||lesson)return
  const done=data.lessons
  if(!done.pause&&!battle&&durationLimit===Infinity&&elapsed>=12*60000){
-  return focusLesson('pause',[{el:$('pause'),y:-80,h:50}],'ポーズボタンで休憩できるよ。ここから好きなタイミングで終了して、採点もできるよ。')
+  return focusLesson('pause',[{el:$('pause'),y:-80,h:50}],'ポーズボタンで休憩できるよ。得点を記録して終わるときは「終了して結果へ」を選んでね。')
  }
  const nextGuide=introGuides.find(key=>!done[key])
  if(!nextGuide&&done.skip&&done.glass&&done.stone&&done.silver)return
@@ -1470,7 +1471,10 @@ function handoffMenu(){
  },'タイトルへ':home})
 }
 function pauseNotice(){
- return '<br><small>'+(pauseSaved?'保存済み。このまま閉じても再開できます。「タイトルへ」で中断データは消えます。':'保存できませんでした。閉じずに続けてください。')+'</small>'
+ const status=pauseSaved?'中断データ保存済み。このまま閉じても再開できます。':'中断データを保存できませんでした。閉じずに続けてください。'
+ const note=battle?'「タイトルへ」で対戦は終了します。対戦は学習履歴・分析の対象外です。':
+  '「タイトルへ」で終了しても、学習履歴は残り、プレイ時間・回答・時間切れは学習分析に反映されます。<br>得点・最高コンボ・プレイ回数も記録するには「終了して結果へ」を選んでください。'
+ return '<br><small>'+status+'<br>「タイトルへ」を選ぶと再開できません。</small><p class="pauseNote">'+note+'</p>'
 }
 let loaded
 function start(){return loadGame(null)}
@@ -1677,7 +1681,7 @@ function pause(){
 function pauseMenu(){
  const buttons={'つづける':resume}
  if(!battle)buttons['終了して結果へ']=()=>{
-  popup('ここで終了しますか？','今の得点で採点します。終了後はこのプレイを再開できません。',{
+  popup('ここで終了しますか？','得点・最高コンボ・プレイ回数を記録します。終了後はこのプレイを再開できません。',{
    '戻る':pauseMenu,
    '終了して結果へ':()=>{
     field.classList.remove('paused')

@@ -371,3 +371,4 @@ dialog:has(.resultCard,#options)>h2:focus{outline:none}
 #options.ranges button.fullHighSchool{grid-column:1/-1}
 #field.paused{filter:blur(11px);pointer-events:none}
 #field.paused .tile,#field.paused .tile *{-webkit-text-fill-color:transparent;text-shadow:none}
+.pauseNote{font-size:14px;line-height:1.55;text-align:left;background:#e4f2ff;border-radius:10px;padding:10px;margin:10px 0 0}
