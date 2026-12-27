@@ -1409,6 +1409,23 @@ function logResults(states){
   statsStore.score(state.points,state.maxCombo)
  }
 }
+// Roll each digit independently. Keep the final value available to screen readers.
+function resultCard({points,maxCombo,ok,ng,elapsed},endless,animate,player=''){
+ function stat(label,value,delay){
+  const digits=value.replace(/\d/g,(d,i)=>{
+   const trail=Array.from({length:7},(_,j)=>(Number(d)+j+3)%10).join('')
+   return '<span class="digit"><span style="--lag:'+Math.min(120,i*23)+'ms" data-trail="'+trail+'">'+d+'</span></span>'
+  })
+  return '<div class="stat" style="--delay:'+delay+'ms;--chars:'+value.length+'"><div>'+label+'</div><div class="amount"><span class="resultText">'+value+'</span><span aria-hidden="true">'+digits+'</span></div></div>'
+ }
+ const accuracy=ok+ng?Math.round(100*ok/(ok+ng))+'%':'—'
+ return '<div class="resultCard'+(animate?' celebrate':'')+'">'+
+  stat((player?player+' ・ ':'')+'スコア',numberText(points),0)+
+  '<div class="resultStats">'+stat('MAX COMBO',numberText(maxCombo),85)+stat('正答率',accuracy,165)+
+  (endless?stat('プレイ時間',clock(elapsed),240):'')+'</div>'+
+  '<div class="resultCounts">正解 '+numberText(ok)+' 回　誤答 '+numberText(ng)+' 回'+
+  (endless||player?'':'　'+clock(elapsed))+'</div></div>'
+}
 function results(){
  syncScreen()
  const [a,b]=battle.states
@@ -1417,7 +1434,8 @@ function results(){
  const player=b?.points===a.points?'両者':labels[+(high>a.points)]
  const peak=Math.max(a.maxCombo,b?.maxCombo??0)
  const leader=b?.maxCombo===a.maxCombo?'両者':labels[+(peak>a.maxCombo)]
- const summary=battle.states.map((s,i)=>'<p>'+labels[i]+'　<strong>'+numberText(s.points)+' 点</strong>　MAX COMBO '+numberText(s.maxCombo)+'<br>正解 '+numberText(s.ok)+'　誤答 '+numberText(s.ng)+'</p>'+recap(s.groups,s.blocks)).join('')
+ const summary=battle.states.map((s,i)=>resultCard(s,battle.survival,!battle.presented,labels[i])+recap(s.groups,s.blocks)).join('')
+ battle.presented=true
  const buttons={'もう一度対戦':start,'先攻の正解モード':()=>inspectSide(0)}
  if(b)buttons['後攻の正解モード']=()=>inspectSide(1)
  buttons['タイトルへ']=home
@@ -1437,10 +1455,11 @@ function home(){
 function resume(){modal.close();last=performance.now();active=true;syncScreen();scheduleFrame()}
 function finish(title='ゲームオーバー'){
  if(battle)return turnEnd(true)
+ const card=resultCard({points,maxCombo,ok,ng,elapsed},!Number.isFinite(durationLimit),!scored)
  logResults([{blocks,points,maxCombo}])
  save()
  active=false;syncScreen();finalTitle=title
- popup(title,award(points)+award(maxCombo,'',true)+'<strong>'+numberText(points)+' 点　'+clock(elapsed)+'</strong><div class="maxCombo">MAX COMBO '+numberText(maxCombo)+'</div><p>正解 '+numberText(ok)+' 回　誤答 '+numberText(ng)+' 回　正答率 '+(ok+ng?Math.round(100*ok/(ok+ng))+'%':'—')+'</p>'+adviceCard()+recap(groups,blocks),{'正解モード':review,'再挑戦':start,'タイトルへ':home})
+ popup(title,card+award(points)+award(maxCombo,'',true)+adviceCard()+recap(groups,blocks),{'正解モード':review,'再挑戦':start,'タイトルへ':home})
 }
 function pause(){
  if(lesson)return
