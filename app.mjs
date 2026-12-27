@@ -62,6 +62,7 @@ function bindChoice(button,key,back=()=>modal.close()){
   for(const [value,label] of options){
    const option=document.createElement('button')
    option.textContent=label
+   if(key==='level'&&value===44)option.className='fullHighSchool'
    if(key==='level'&&packCounts){
     const desc=document.createElement('small')
     const parts=courses.find(([id])=>id===value)[2].split(' ')

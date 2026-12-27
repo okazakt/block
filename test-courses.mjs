@@ -29,15 +29,52 @@ for(const [id,label,names] of courses){
   const all=new Set(deck[0].map(v=>v.label))
   for(const k of Object.keys(counts))for(const [en] of json('packs/'+k))assert(all.has(en),en)
  }
+ if(id===45) {
+  assert(word('reflective','思索的な').ban.has(word('reflective','光を反射する')))
+  assert(word('priceless','非常に貴重な').ban.has(word('invaluable','非常に貴重な')))
+ }
+ if(id===46){
+  assert(word('stature','身長').ban.has(word('stature','社会的地位')))
+  assert(word('pedestrian','歩行者').ban.has(word('pedestrian','平凡な')))
+  assert(word('sinister','不吉な').ban.has(word('ominous','不吉な')))
+ }
+ if(id===45){
+  assert(word('transcript','成績証明書').ban.has(word('transcript','発言の書き起こし')))
+  assert(word('diligent','勤勉な').ban.has(word('industrious','勤勉な')))
+ }
+ if(id===46){
+  assert(word('complimentary','無料の').ban.has(word('complimentary','称賛の')))
+  assert(word('conservatory','音楽学校').ban.has(word('conservatory','温室')))
+ }
+ if(id===44)assert(word('complimentary','無料の').ban.has(word('complementary','互いに補う')))
+ if(id===45){
+  assert(word('narrowly','かろうじて').ban.has(word('narrowly','限定的に')))
+  assert(word('gracious','礼儀正しい').ban.has(word('courteous','礼儀正しい')))
+ }
+ if(id===46)assert(word('radiant','光を放つ').ban.has(word('radiant','喜びに満ちた')))
+ if(id===47)assert.equal(deck[0].length,8091)
+ if(id===44)assert.equal(deck[0].length,9391)
+ if(id===45||id===46)assert.equal(deck[0].length,650)
+ if([44,46,70].includes(id)){
+  assert(word('stringent','厳格な').ban.has(word('rigorous','厳密な')))
+  assert(word('mediation','調停').ban.has(word('arbitration','仲裁')))
+ }
  if([44,45,70].includes(id)){
+  assert(word('discriminate','差別する').ban.has(word('discriminate','見分ける')))
+  if(id!==45)assert(word('inclination','傾向').ban.has(word('propensity','傾向')))
+  assert(word('converse','逆の').ban.has(word('converse','会話する')))
+  if(id!==45)assert(word('tangible','触れられる').ban.has(word('palpable','はっきり感じられる')))
   assert(word('infer','推論する').ban.has(word('deduce','演繹する')))
   assert(word('abstract','抽象的な').ban.has(word('abstract','要旨')))
   assert(word('mitigate','軽減する').ban.has(word('alleviate','和らげる')))
  }
- if([44,46,70].includes(id)){
+ if([44,45,70].includes(id)){
+  assert(word('astronomical','莫大な').ban.has(word('astronomical','天文学の')))
+  assert(word('landslide','圧勝').ban.has(word('landslide','地滑り')))
   assert(word('navigate','道を見つけて進む').ban.has(word('navigate','うまく切り抜ける')))
   assert(word('subsidy','補助金'))
  }
+ if([44,70].includes(id))assert(word('perennial','多年生の').ban.has(word('perennial','長年続く')))
  if(id===70)assert(word('attribute','属性').ban.has(word('attribute','～に帰する')))
  if(id===11)assert(word('nose','はな').ban.has(word('flower','はな')))
  if(id===31)assert(word('went','行く（過去）')&&!word('gone','行く（過去分詞）'))

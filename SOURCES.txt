@@ -3,7 +3,7 @@ PairWords — 教材の出典と利用条件
 学習範囲別教材（試作）
 NGSL 1.2、NAWL 1.2、Princeton WordNet 3.0 などから見出し語を選び、
 生成AIの和訳案を編集し、難易度・別訳・出題制限を独自に設定しました。
-難関大学向けの語彙は論説文や社会・科学の読解を想定して独自に選定・和訳しました。大学公式の指定語彙ではありません。
+難関大学向けの語彙は論説・文学・歴史・社会・科学などの読解を想定し、独自に選定・和訳して標準と発展に分類しました。大学公式の指定語彙ではありません。
 頻度の参考資料は Robyn Speer の wordfreq（SUBTLEX は Marc Brysbaert ほか）。
 https://github.com/rspeer/wordfreq
 SUBTLEX は Marc Brysbaert ほかによる無償公開データです。
