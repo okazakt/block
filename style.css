@@ -29,7 +29,7 @@ details{padding:9px;border-bottom:1px solid #aac1df}
 small{display:block;font-size:12px}
 section{gap:12px;padding:10px 0}
 #play{gap:10px;padding-block:6px}
-#playInfo{flex:none;margin-top:-3px;padding:0 9px;border-radius:8px;background:#15295acc;color:white;font-size:11px;line-height:16px;white-space:nowrap;pointer-events:none}
+#playInfo{grid-column:1/-1;grid-row:2;justify-self:end;margin-top:4px;padding:0 9px;border-radius:8px;background:#15295acc;color:white;font-size:11px;line-height:16px;white-space:nowrap;pointer-events:none}
 header{display:flex;align-items:center;justify-content:space-around;text-align:center;font-size:11px;padding:6px 0 9px}
 header b{display:block;font:900 20px monospace}
 header b.compact{font-size:16px;letter-spacing:-.5px}
