@@ -247,6 +247,14 @@ assert.deepEqual(filtered('hinted'),[])
 past['1赤'].success=5000
 assert.deepEqual(filtered('ng'),['blue'])
 assert.equal(filtered('all').length,2)
+past['0blue'].lastExpired=4100
+assert.deepEqual(filtered('expired'),['blue'])
+Object.assign(past['0blue'],{lastHint:4200,success:4200,answerKind:'hinted'})
+assert.deepEqual(filtered('hinted'),['blue'])
+Object.assign(past['0blue'],{success:4250,answerKind:'answered'})
+assert.deepEqual(filtered('answered'),['blue'])
+past['0blue'].lastWrong=4300
+assert.deepEqual(filtered('ng'),['blue'])
 
 import {advancePair} from './engine.mjs'
 for(const count of [16,30,40,50]){

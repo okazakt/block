@@ -4,6 +4,8 @@ import {courses,buildCourse} from './courses.mjs'
 import {splitDeck,initial,match} from './engine.mjs'
 const json=name=>JSON.parse(readFileSync(new URL(name+'.json',import.meta.url)))
 const conflicts=json('conflicts'),senses=json('senses'),counts=json('packs/counts')
+const progress=json('packs/progress')
+for(const key of Object.keys(counts))assert.deepEqual(progress[key],json('packs/'+key).map(row=>row.slice(0,2)))
 for(const [id,label,names] of courses){
  const keys=names.split(' ')
  const deck=buildCourse(id,keys.map(k=>json('packs/'+k)),conflicts,senses)
@@ -27,6 +29,16 @@ for(const [id,label,names] of courses){
   const all=new Set(deck[0].map(v=>v.label))
   for(const k of Object.keys(counts))for(const [en] of json('packs/'+k))assert(all.has(en),en)
  }
+ if([44,45,70].includes(id)){
+  assert(word('infer','推論する').ban.has(word('deduce','演繹する')))
+  assert(word('abstract','抽象的な').ban.has(word('abstract','要旨')))
+  assert(word('mitigate','軽減する').ban.has(word('alleviate','和らげる')))
+ }
+ if([44,46,70].includes(id)){
+  assert(word('navigate','道を見つけて進む').ban.has(word('navigate','うまく切り抜ける')))
+  assert(word('subsidy','補助金'))
+ }
+ if(id===70)assert(word('attribute','属性').ban.has(word('attribute','～に帰する')))
  if(id===11)assert(word('nose','はな').ban.has(word('flower','はな')))
  if(id===31)assert(word('went','行く（過去）')&&!word('gone','行く（過去分詞）'))
  if(id===32)assert(word('gone','行く（過去分詞）'))

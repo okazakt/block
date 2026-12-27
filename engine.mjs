@@ -221,7 +221,7 @@ export function studyRows(history){
   row.time=Math.max(row.time,s.last||0)
   // Older builds wrote the hint and success timestamps separately within one tap.
   const hinted=s.lastHint&&Math.abs(s.success-s.lastHint)<100
-  for(const [key,time] of [['ng',s.lastWrong],['expired',s.lastExpired],['hinted',s.lastHint],[hinted?'hinted':s.answerKind||'quick',s.success]]){
+  for(const [key,time] of [['ng',s.lastWrong],['expired',s.lastExpired],['hinted',s.lastHint],[s.answerKind||(hinted?'hinted':'quick'),s.success]]){
    if(time&&time>=row.resultTime){row.resultTime=time;row.result=key}
   }
  }

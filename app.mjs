@@ -51,13 +51,14 @@ const choices={
  duration:['モード',[[5,'5分間'],[10,'10分間'],[0,'エンドレス']]]
 }
 if(!courses.some(([id])=>id===data.level))data.level=31
-let packCounts
+let packCounts,progressKeys
 function bindChoice(button,key,back=()=>modal.close()){
  const [title,options]=choices[key]
  button.setAttribute('aria-haspopup','dialog')
  button.innerHTML='<span>'+title+'</span><span class="value">'+options.find(([v])=>v===data[key])[1]+'</span>'
  button.onclick=()=>{
   popup(title,'<div id="options"></div>',{'戻る':back})
+  const totals=key==='level'&&progressKeys?packProgress():null
   for(const [value,label] of options){
    const option=document.createElement('button')
    option.textContent=label
@@ -66,6 +67,15 @@ function bindChoice(button,key,back=()=>modal.close()){
     const parts=courses.find(([id])=>id===value)[2].split(' ')
     desc.textContent=parts.reduce((sum,k)=>sum+packCounts[k],0).toLocaleString('ja-JP')+' 組'
     option.append(desc)
+    if(totals){
+     const bar=document.createElement('span')
+     bar.className='courseBar'
+     const counts=Object.fromEntries(entries.map(([k])=>[k,parts.reduce((n,id)=>n+totals[id][k],0)]))
+     bar.innerHTML=segments(counts)
+     bar.setAttribute('role','img')
+     bar.setAttribute('aria-label',entries.map(([k,name])=>name+counts[k]+'組').join('、'))
+     option.append(bar)
+    }
    }
    option.setAttribute('aria-pressed',value===data[key])
    option.onclick=()=>{
@@ -496,17 +506,27 @@ function learn(v,result){
  notePractice(data.practice,v,result)
  writer.mark(v,true)
 }
+const entries=[['answered','正解済み'],['hinted','ヒント後正解'],['wrong','誤答'],['timeout','時間切れ'],['fresh','未回答']]
+const categoryOf=result=>({quick:'answered',answered:'answered',hinted:'hinted',ng:'wrong',expired:'timeout'})[result]??'fresh'
+function packProgress(){
+ return Object.fromEntries(Object.entries(progressKeys).map(([id,keys])=>{
+  const counts=Object.fromEntries(entries.map(([k])=>[k,0]))
+  for(const key of keys)counts[categoryOf(data.practice[key]?.result)]++
+  return [id,counts]
+ }))
+}
+function segments(counts){
+ return entries.map(([key])=>'<i style="flex:'+counts[key]+';background:'+answerColors[key]+'"></i>').join('')
+}
 function rangeSummary(counts,total){
  const label=courses.find(([id])=>id===data.level)[1]
- const entries=[['answered','正解済み'],['hinted','ヒント後正解'],['wrong','誤答'],['timeout','時間切れ'],['fresh','未回答']]
- let bar='',rows=''
+ let rows=''
  for(const [key,name] of entries){
   const n=counts[key],percent=n*100/total
   const ratio=percent>0&&percent<1?'1%未満':percent>99&&percent<100?'99%超':Math.round(percent)+'%'
-  bar+='<i style="flex:'+n+';background:'+answerColors[key]+'"></i>'
   rows+='<li style="--tone:'+answerColors[key]+'"><span>'+name+'</span><b>'+numberText(n)+'組</b><span>'+ratio+'</span></li>'
  }
- return '<footer class="rangeSummary"><b>'+label+'　全'+numberText(total)+'組</b><div aria-hidden="true">'+bar+'</div><ul>'+rows+'</ul><small>各ペアの直近の結果で分類。正解済みは即答と通常正解の合計です。割合は四捨五入のため、合計が100%にならない場合があります。</small></footer>'
+ return '<footer class="rangeSummary"><b>'+label+'　全'+numberText(total)+'組</b><div aria-hidden="true">'+segments(counts)+'</div><ul>'+rows+'</ul><small>同じブロックで解き直しても誤答のままです。時間切れが優先され、再出題時の結果で更新されます。正解済みは即答と通常正解の合計です。割合は四捨五入のため、合計が100%にならない場合があります。</small></footer>'
 }
 function adviceCard(){
  const {before,quick,hinted,expired}=sessionStudy
@@ -515,7 +535,7 @@ function adviceCard(){
  for(const v of fullDeck[0]){
   const key='0'+v.sense
   const result=data.practice[key]?.result
-  const category=({quick:'answered',answered:'answered',hinted:'hinted',ng:'wrong',expired:'timeout'})[result]??'fresh'
+  const category=categoryOf(result)
   counts[category]++
   if(!result)continue
   if(before.has(key)&&!before.get(key))first++
@@ -944,7 +964,9 @@ function endReview(){
 const categories={frozen:'時間切れになった単語',wrong:'間違えた単語',slow:'時間がかかった単語',answered:'通常正解',quick:'即答'}
 function record(group,a,b){
  const words=b?(a.v.lang?[b,a]:[a,b]).map(t=>t.v.label):translation(a)
- group.set(JSON.stringify(words),words)
+ const key=a.v.sense??JSON.stringify(words)
+ for(const items of Object.values(groups))items.delete(key)
+ group.set(key,words)
 }
 function translation(tile){
  const {label}=tile.v
@@ -1087,17 +1109,23 @@ function select(b){
   const hinted=a.phase==='warning'||b.phase==='warning'
   const result=hinted?'hinted':stage?'quick':'answered'
   statsStore.event(result,a.v.sense)
-  learn(a.v.lang?b.v:a.v,result)
-  record(hinted?groups.slow:groups[result],a,b)
+  // Scoring and analytics count taps. Practice keeps the mistake until a fresh draw.
+  const retry=a.mistakes>0||b.mistakes>0
+  if(!retry){
+   learn(a.v.lang?b.v:a.v,result)
+   record(hinted?groups.slow:groups[result],a,b)
+  }
   deck=retirePair(deck,a.v,b.v)
   blocks=blocks.filter(t=>t!==a&&t!==b)
   for(const t of [a,b]){
+   t.el.remove()
+   if(retry)continue
    if(hinted){
     t.s.hinted=(t.s.hinted||0)+1
     t.s.lastHint=answeredAt
    }
    if(!battle)writer.mark(t.v)
-   t.el.remove();t.s.ok++;t.s.answerKind=result;t.s.success=answeredAt;t.s.ms+=early?0:elapsed-t.since
+   t.s.ok++;t.s.answerKind=result;t.s.success=answeredAt;t.s.ms+=early?0:elapsed-t.since
   }
   step(blocks,0)
   if(!preview||!deck[preview.v.lang].includes(preview.v))reserve()
@@ -1106,6 +1134,7 @@ function select(b){
   ng++
   statsStore.event('wrong',a.v.sense,b.v.sense)
   for(const t of [a,b]){
+   if(t.frozen)continue // Review cannot replace a timeout.
    learn(t.v,'ng')
    t.mistakes++
    t.s.ng++;t.s.lastWrong=Date.now();t.el.classList.add('bad');setTimeout(()=>t.el.classList.remove('bad'),310)
@@ -1591,8 +1620,10 @@ let conflicts,senses
 function makeDeck(){
  return buildCourse(data.level,loaded.packs,conflicts,senses)
 }
-Promise.all(['conflicts.json','senses.json','packs/counts.json'].map(path=>fetch(path).then(r=>r.json()))).then(async d=>{
+$('level').disabled=true
+Promise.all(['conflicts.json','senses.json','packs/counts.json','packs/progress.json'].map(path=>fetch(path).then(r=>r.json()))).then(async d=>{
  ;[conflicts,senses,packCounts]=d
+ progressKeys=Object.fromEntries(Object.entries(d[3]).map(([id,rows])=>[id,rows.map(pair=>'0'+JSON.stringify(pair))]))
  statsStore=analytics(data.history)
  try{
   const db=await statsStore.connection()
@@ -1603,6 +1634,6 @@ Promise.all(['conflicts.json','senses.json','packs/counts.json'].map(path=>fetch
   return
  }
  save()
- $('stats').disabled=$('settings').disabled=false
+ $('level').disabled=$('stats').disabled=$('settings').disabled=false
  $('start').disabled=false;$('start').onclick=start
 }).catch(()=>popup('教材を読み込めません','通信を確認し、再読み込みしてください。'))
