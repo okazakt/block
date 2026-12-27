@@ -56,7 +56,8 @@ function bindChoice(button,key,back=()=>modal.close()){
  const [title,options]=choices[key]
  button.setAttribute('aria-haspopup','dialog')
  button.innerHTML='<span>'+title+'</span><span class="value">'+options.find(([v])=>v===data[key])[1]+'</span>'
- button.onclick=()=>{
+ button.onclick=event=>{
+  const keyboard=event.detail===0
   popup(title,'<div id="options"></div>',{'戻る':back})
   const totals=key==='level'&&progressKeys?packProgress():null
   for(const [value,label] of options){
@@ -89,7 +90,7 @@ function bindChoice(button,key,back=()=>modal.close()){
    $('options').append(option)
   }
   const selected=$('options').querySelector('[aria-pressed=true]')
-  selected.focus({preventScroll:true})
+  if(keyboard)selected.focus({preventScroll:true})
   if(key==='level'){
    $('options').className='ranges'
    selected.scrollIntoView({block:'nearest'})
@@ -111,12 +112,12 @@ function popup(title,body,buttons={'閉じる':()=>modal.close()}){
  actions.firstChild.className='yellow'
  const content=modal.querySelector('.popupBody')
  const result=content.querySelector('.resultCard')
- if(result){
+ if(result||content.querySelector('#options')){
   // Otherwise showModal can focus the first summary and scroll past the score.
   const heading=modal.firstElementChild
   heading.tabIndex=-1
   heading.autofocus=true
-  if(result.classList.contains('celebrate')&&!matchMedia('(prefers-reduced-motion: reduce)').matches)
+  if(result?.classList.contains('celebrate')&&!matchMedia('(prefers-reduced-motion: reduce)').matches)
    content.dataset.stage='score'
  }
  modal.showModal();modal.scrollTop=0
@@ -1522,6 +1523,7 @@ function inspectSide(side){
  battle.side=side;statusBar();restore(battle.states[side]);review()
 }
 function home(){
+ field.classList.remove('paused')
  statsStore.flush()
  endLesson()
  active=waiting=false;battle=null;syncScreen()
@@ -1529,7 +1531,7 @@ function home(){
  statusBar();modal.close();$('play').hidden=true;$('home').hidden=false
  if(updateReady)location.reload()
 }
-function resume(){modal.close();last=performance.now();active=true;syncScreen();scheduleFrame()}
+function resume(){field.classList.remove('paused');modal.close();last=performance.now();active=true;syncScreen();scheduleFrame()}
 function finish(title='ゲームオーバー'){
  if(battle)return turnEnd(true)
  const card=resultCard({points,maxCombo,ok,ng,elapsed},!Number.isFinite(durationLimit),!scored)
@@ -1553,7 +1555,24 @@ function pause(){
  if(lesson)return
  if(!active){if(waiting)pause();return}
  statsStore.flush()
- active=false;syncScreen();popup('一時停止',clock(elapsed)+'　'+numberText(points)+' 点',{'つづける':resume,'タイトルへ':home})
+ active=false;syncScreen()
+ field.classList.add('paused')
+ pauseMenu()
+}
+function pauseMenu(){
+ const buttons={'つづける':resume}
+ if(!battle)buttons['終了して結果へ']=()=>{
+  popup('ここで終了しますか？','今の得点で採点します。終了後はこのプレイを再開できません。',{
+   '戻る':pauseMenu,
+   '終了して結果へ':()=>{
+    field.classList.remove('paused')
+    clear()
+    finish('プレイ結果')
+   }
+  })
+ }
+ buttons['タイトルへ']=home
+ popup('一時停止',clock(elapsed)+'　'+numberText(points)+' 点',buttons)
 }
 $('pause').onclick=()=>{
  if(reviewing){endReview();if(battle)return results();finish(finalTitle)}
