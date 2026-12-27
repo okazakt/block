@@ -162,6 +162,7 @@ $('records').onclick=()=>{
 $('help').onclick=()=>popup('遊び方',`<span class="sample">apple</span> ＋ <span class="sample jp">りんご</span><ol>
 <li>青と赤から同じ意味のペアを選ぼう。上の待機中なら100点、落下中は90点、着地後は残り時間に応じて89〜2点です。</li>
 <li>右下のSKIP ▼▼を押すと、待ち時間だけを飛ばし、今の速度ですぐに落下を始めます。落下中も回答でき、次の単語を落とす空きがあれば続けてSKIPできます。</li>
+<li>ポーズで「保存済み」と表示されたら、そのまま閉じても同じ端末の同じアプリから再開できます。「タイトルへ」で中断データは消えます。</li>
 <li>選択中は黄色の枠が付きます。選んだ単語、背景、左下の「選択解除 ×」で解除できます。</li>
 <li>連続正解でコンボ！ 1回目は＋10点、2回目は＋20点と、毎回コンボ数×10点が加算されます。誤答か時間切れでリセットされます。</li>
 <li>誤答すると2枚目と同じ形の透明ブロックが1個落ちます。誤答したブロックの得点は毎回半減します（最低2点）。</li>
@@ -745,13 +746,16 @@ function spawn(){
  if(b.fallback)generation.fallback++
  next=1-b.v.lang;reserve();save();return true
 }
-function glassBlock({w,h,x,y,rest=false}){
+function makeGlass({w,h,x,y,rest=false}){
  const el=document.createElement('div')
  el.className='tile glass'
  el.style.width=w-2+'px';el.style.height=h-2+'px'
  el.setAttribute('aria-label','透明ブロック')
- const tile={glass:true,w,h,x,y,rest,el}
- blocks.push(tile);field.append(el)
+ return {glass:true,w,h,x,y,rest,el}
+}
+function glassBlock(shape){
+ const tile=makeGlass(shape)
+ blocks.push(tile);field.append(tile.el)
  return tile
 }
 function penalize(tile,count){
@@ -821,12 +825,15 @@ function endLesson(){
  lesson=null
  last=performance.now();scheduleFrame()
 }
-const introGuides=['basic','early','skip']
+const introGuides=['basic','early']
 function checkLesson(){
  if(!active||lesson)return
  const done=data.lessons
+ if(!done.pause&&!battle&&durationLimit===Infinity&&elapsed>=12*60000){
+  return focusLesson('pause',[{el:$('pause'),y:-80,h:50}],'ポーズボタンで休憩できるよ。ここから好きなタイミングで終了して、採点もできるよ。')
+ }
  const nextGuide=introGuides.find(key=>!done[key])
- if(!nextGuide&&done.glass&&done.stone&&done.silver)return
+ if(!nextGuide&&done.skip&&done.glass&&done.stone&&done.silver)return
  for(const tile of preview?[...blocks,preview]:blocks){
   if(tile.rare||tile.glass||tile.frozen)tile.seenAt??=elapsed
   if(tile.glass&&tile.rest)tile.settledAt??=elapsed
@@ -843,10 +850,6 @@ function checkLesson(){
   return
  case 'early':
   if(waiting)focusLesson('early',[other,preview],'上で待っている単語も、落下前に選んで消せるよ')
-  return
- case 'skip':
-  if(canSkip()&&!preview.rare&&!other&&!blocks.some(t=>t.mate&&!t.frozen))
-   focusLesson('skip',[{el:skip,y:H,h:0}],'右下のSKIPを押してみよう！ 待ち時間を飛ばして、すぐに落とせるよ')
   return
  }
  // Special guides are independent once the introductory sequence is complete.
@@ -865,8 +868,10 @@ function checkLesson(){
   const ready=t=>t.rare&&elapsed-t.seenAt>=2000
   const silver=blocks.find(t=>t.mate&&!t.frozen&&(ready(t)||ready(t.mate)))
   const tiles=silver?[silver,silver.mate]:other&&(ready(other)||ready(preview))?[other,preview]:null
-  if(tiles)focusLesson('silver',tiles,'銀色ブロックを消すと、透明ブロックが全部消えるよ')
+  if(tiles)return focusLesson('silver',tiles,'銀色ブロックを消すと、透明ブロックが全部消えるよ')
  }
+ if(!done.skip&&canSkip()&&!preview.rare&&!other&&!blocks.some(t=>t.mate&&!t.frozen))
+  focusLesson('skip',[{el:skip,y:H,h:0}],'右下のSKIPを押してみよう！ 待ち時間を飛ばして、すぐに落とせるよ')
 }
 for(const type of ['pointerdown','click','keydown']){
  document.addEventListener(type,e=>{
@@ -1371,12 +1376,111 @@ function statusBar(){
  }else delete document.body.dataset.side
  syncView()
 }
+// Save only paused games. References to the vocabulary and DOM are rebuilt on load.
+const pauseKey=storageKey+'-paused-v1'
+let pauseSaved=false
+function discardPause(){
+ if(pauseSaved)localStorage.removeItem(pauseKey)
+ pauseSaved=false
+}
+function packBoard(state){
+ const {fullDeck,deck,blocks,preview,chosen,answer,excluded,groups,...clockState}=state
+ const tiles=preview?[...blocks,preview]:blocks
+ return {...clockState,chosen:tiles.indexOf(chosen),answer:tiles.indexOf(answer),
+  excluded:excluded&&excluded.lang+excluded.sense,hasPreview:!!preview,
+  retired:fullDeck[0].filter(w=>w.solved.size).map(w=>w.sense),
+  groups:Object.fromEntries(Object.entries(groups).map(([k,v])=>[k,[...v]])),
+  tiles:tiles.map(({el,v,mate,drawX,drawY,...t})=>({...t,word:v&&v.lang+v.sense,mate:tiles.indexOf(mate)}))}
+}
+function savePause(handoff=false){
+ try{
+  const {level,difficulty,duration,duelMode,faceToFace}=data
+  const record={level,difficulty,duration,duelMode,faceToFace,handoff}
+  if(battle){
+   const {decks,states,...meta}=battle
+   const boards=states.slice()
+   if(!handoff)boards[battle.side]=snapshot()
+   record.duel={meta,first:decks[0][0].map(w=>w.sense),boards:boards.map(packBoard)}
+  }else{
+   record.board=packBoard(snapshot())
+   record.study={...sessionStudy,before:[...sessionStudy.before]}
+  }
+  localStorage.setItem(pauseKey,JSON.stringify(record))
+  pauseSaved=true
+ }catch{pauseSaved=false}
+}
+function unpackBoard(saved,pool){
+ const byKey=new Map(pool.flat().map(w=>[w.lang+w.sense,w]))
+ const {tiles,retired,groups,hasPreview,excluded,...state}=saved
+ const removed=new Set(retired)
+ const deck=pool.map(face=>face.filter(w=>{
+  if(!removed.has(w.sense))return true
+  for(const other of w.links)w.solved.add(other)
+  return false
+ }))
+ const items=tiles.map(({word,mate,...t})=>{
+  const v=byKey.get(word)
+  const b=t.glass?makeGlass(t):make(v)
+  if(!t.glass&&(b.w!==t.w||b.h!==t.h))throw Error('Tile dimensions changed')
+  Object.assign(b,t)
+  if(t.s&&!battle)b.s=data.history[word]??=t.s
+  if(t.rare)b.el.classList.add('rare')
+  if(t.frozen)b.el.classList.add('frozen')
+  if(t.phase==='warning')b.el.classList.add('warning')
+  if(t.period)b.el.style.setProperty('--pulse',t.period+'ms')
+  return b
+ })
+ tiles.forEach(({mate},i)=>{if(mate>=0)items[i].mate=items[mate]})
+ const chosen=items[state.chosen]??null,answer=items[state.answer]??null
+ chosen?.el.classList.add('chosen')
+ answer?.el.classList.add('answer')
+ const preview=hasPreview?items.pop():null
+ preview?.el.classList.add('waitingWord')
+ return {...state,fullDeck:pool,deck,blocks:items,preview,chosen,answer,excluded:byKey.get(excluded)??null,
+  groups:Object.fromEntries(Object.entries(groups).map(([k,v])=>[k,new Map(v)]))}
+}
+function recoverPause(saved,all){
+ field.classList.add('paused')
+ blocks=[]
+ if(saved.duel){
+  const {first,boards,meta}=saved.duel
+  const team=new Set(first)
+  const decks=[true,false].map(side=>all.map(face=>face.filter(w=>team.has(w.sense)===side)))
+  battle={...meta,decks,states:[]}
+  practice=null
+  battle.states=boards.map((s,i)=>unpackBoard(s,decks[i]))
+  statusBar()
+  if(saved.handoff){
+   document.body.classList.add('passing')
+   return handoffMenu()
+  }
+  restore(battle.states[battle.side])
+ }else{
+  statusBar()
+  beginCycle(all)
+  sessionStudy={...saved.study,before:new Map(saved.study.before)}
+  restore(unpackBoard(saved.board,all))
+ }
+ syncScreen()
+ pauseMenu()
+}
+function handoffMenu(){
+ popup('交代を一時停止','次は'+labels[battle.side]+'です'+pauseNotice(),{'交代を再開':()=>{
+  discardPause();field.classList.remove('paused');passTo(battle.side)
+ },'タイトルへ':home})
+}
+function pauseNotice(){
+ return '<br><small>'+(pauseSaved?'保存済み。このまま閉じても再開できます。「タイトルへ」で中断データは消えます。':'保存できませんでした。閉じずに続けてください。')+'</small>'
+}
 let loaded
-async function start(){
+function start(){return loadGame(null)}
+async function loadGame(saved){
+ const cancel=saved?()=>popup('中断データを削除しますか？','タイトルに戻ると、このプレイは再開できません。',{'再試行':()=>loadGame(saved),'削除して戻る':home}):home
+
  if(loaded?.level!==data.level){
   const level=data.level
   const parts=courses.find(([id])=>id===level)[2].split(' ')
-  popup('教材を準備中','<p id="loadingPack">しばらくお待ちください</p>',{'タイトルへ':home})
+  popup('教材を準備中','<p id="loadingPack">しばらくお待ちください</p>',{'タイトルへ':cancel})
   const token=$('loadingPack')
   try{
    const packs=await Promise.all(parts.map(async key=>{
@@ -1389,11 +1493,18 @@ async function start(){
    if(!modal.open||$('loadingPack')!==token)return
    loaded={level,packs}
   }catch{
-   if(modal.open&&$('loadingPack')===token)popup('教材を読み込めません','初めて使う範囲は通信が必要です。接続を確認してください。',{'再試行':start,'タイトルへ':home})
+   if(modal.open&&$('loadingPack')===token)popup('教材を読み込めません','初めて使う範囲は通信が必要です。接続を確認してください。',{'再試行':()=>loadGame(saved),'タイトルへ':cancel})
    return
   }
  }
  if(battle){battle=null;statusBar()}
+ if(saved){
+  try{begin(saved)}catch{
+   active=waiting=false
+   popup('中断データを開けません','教材や画面の変更により復元できません。タイトルへ戻ると中断データは削除されます。',{'再読み込み':()=>location.reload(),'タイトルへ':home})
+  }
+  return
+ }
  if(!versus){begin();return}
  popup('ふたり対戦',`<p>先攻は青、後攻はオレンジ。各30秒で落下中でも停止し、4秒で交代します。次の自分の番で同じ位置から再開します。</p>
  <p>${duelRule}</p>
@@ -1405,7 +1516,7 @@ async function start(){
  modal.querySelector('[value="'+(data.faceToFace?'face':'pass')+'"]').checked=true
  $('seating').onchange=e=>{data.faceToFace=e.target.value==='face';save()}
 }
-function begin(){
+function begin(saved=null){
  $('playInfo').textContent=courses.find(([id])=>id===data.level)[1]+'　／　'+difficulties[data.difficulty].label
  scored=false
  sessionStudy=versus?null:{before:new Map(),quick:0,answered:0,hinted:0,expired:0}
@@ -1416,6 +1527,7 @@ function begin(){
  active=false;waiting=false
  $('home').hidden=true;$('play').hidden=false
  const all=makeDeck()
+ if(saved?.board||saved?.duel)return recoverPause(saved,all)
  battle=versus?{survival:data.duelMode==='survival',side:0,round:1,states:[],earned:[0,0],extra:[0,0],decks:splitDeck(all),ended:false}:null
  statusBar()
  if(battle)passTo(0)
@@ -1523,6 +1635,7 @@ function inspectSide(side){
  battle.side=side;statusBar();restore(battle.states[side]);review()
 }
 function home(){
+ discardPause()
  field.classList.remove('paused')
  statsStore.flush()
  endLesson()
@@ -1531,8 +1644,9 @@ function home(){
  statusBar();modal.close();$('play').hidden=true;$('home').hidden=false
  if(updateReady)location.reload()
 }
-function resume(){field.classList.remove('paused');modal.close();last=performance.now();active=true;syncScreen();scheduleFrame()}
+function resume(){discardPause();field.classList.remove('paused');modal.close();last=performance.now();active=true;syncScreen();scheduleFrame()}
 function finish(title='ゲームオーバー'){
+ discardPause()
  if(battle)return turnEnd(true)
  const card=resultCard({points,maxCombo,ok,ng,elapsed},!Number.isFinite(durationLimit),!scored)
  if(!scored){
@@ -1547,7 +1661,7 @@ function pause(){
  if(lesson)return
  if(waiting){
   waiting=false;syncScreen()
-  popup('交代を一時停止','次は'+labels[battle.side]+'です',{'交代を再開':()=>passTo(battle.side),'タイトルへ':home})
+  savePause(true);handoffMenu()
   return
  }
  if(!active)return
@@ -1557,6 +1671,7 @@ function pause(){
  statsStore.flush()
  active=false;syncScreen()
  field.classList.add('paused')
+ savePause()
  pauseMenu()
 }
 function pauseMenu(){
@@ -1572,15 +1687,16 @@ function pauseMenu(){
   })
  }
  buttons['タイトルへ']=home
- popup('一時停止',clock(elapsed)+'　'+numberText(points)+' 点',buttons)
+ popup('一時停止',clock(elapsed)+'　'+numberText(points)+' 点'+pauseNotice(),buttons)
 }
 $('pause').onclick=()=>{
+ if(lesson?.kind==='pause'){endLesson();save()}
  if(reviewing){endReview();if(battle)return results();finish(finalTitle)}
  else pause()
 }
 // Only dismiss a title dialog when the tap both starts and ends outside.
 function onBackdrop(e){
- if(e.target!==modal||!$('play').hidden)return false
+ if(pauseSaved||e.target!==modal||!$('play').hidden)return false
  const {left,right,top,bottom}=modal.getBoundingClientRect()
  return e.clientX<left||e.clientX>right||e.clientY<top||e.clientY>bottom
 }
@@ -1596,7 +1712,7 @@ modal.addEventListener('click',e=>{
  if($('credits'))settings()
  else modal.close()
 })
-modal.oncancel=e=>{if(backupBusy){e.preventDefault();return}if($('analysis')){e.preventDefault();openHistory();return}if($('credits')){e.preventDefault();settings();return}if(!$('play').hidden)e.preventDefault()}
+modal.oncancel=e=>{if(pauseSaved||backupBusy){e.preventDefault();return}if($('analysis')){e.preventDefault();openHistory();return}if($('credits')){e.preventDefault();settings();return}if(!$('play').hidden)e.preventDefault()}
 document.onvisibilitychange=()=>{
  if(document.hidden){
   if(frameId!==null)cancelAnimationFrame(frameId)
@@ -1656,4 +1772,21 @@ Promise.all(['conflicts.json','senses.json','packs/counts.json','packs/progress.
  save()
  $('level').disabled=$('stats').disabled=$('settings').disabled=false
  $('start').disabled=false;$('start').onclick=start
+ const raw=localStorage.getItem(pauseKey)
+ if(raw){
+  pauseSaved=true
+  let saved
+  try{
+   saved=JSON.parse(raw)
+   if(!courses.some(([id])=>id===saved.level)||!Object.hasOwn(difficulties,saved.difficulty)||!(saved.board||saved.duel))throw Error()
+  }catch{
+   popup('中断データを開けません','中断したプレイだけを削除し、学習履歴は残します。',{'削除して戻る':home})
+   return
+  }
+  for(const key of ['level','difficulty','duration','duelMode','faceToFace'])data[key]=saved[key]
+  setDifficulty(data.difficulty)
+  mode(!!saved.duel)
+  for(const key of Object.keys(choices))bindChoice($(key),key)
+  await loadGame(saved)
+ }
 }).catch(()=>popup('教材を読み込めません','通信を確認し、再読み込みしてください。'))
