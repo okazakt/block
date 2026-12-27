@@ -19,6 +19,14 @@ for(const [id,label,names] of courses){
   for(const a of board)for(const b of board)if(a!==b)assert(!a.ban.has(b)&&!match(a,b))
  }
  const word=(en,ja)=>deck[0].find(v=>v.label===en&&[...v.links][0].label===ja)
+ if(id===14){
+  assert.equal(deck[0].length,120)
+  assert(word('nose','はな').ban.has(word('flower','はな')))
+ }
+ if(id===70){
+  const all=new Set(deck[0].map(v=>v.label))
+  for(const k of Object.keys(counts))for(const [en] of json('packs/'+k))assert(all.has(en),en)
+ }
  if(id===11)assert(word('nose','はな').ban.has(word('flower','はな')))
  if(id===31)assert(word('went','行く（過去）')&&!word('gone','行く（過去分詞）'))
  if(id===32)assert(word('gone','行く（過去分詞）'))
