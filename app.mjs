@@ -1,4 +1,4 @@
-import {courses,studyAdvice,buildCourse,japaneseDisplay} from './courses.mjs'
+import {progressResult,courses,studyAdvice,buildCourse,japaneseDisplay} from './courses.mjs'
 import {loadProgress,progressWriter,exportProgress,parseBackup,restoreProgress} from './progress.mjs'
 import {analytics,analysisView,numberText,answerColors} from './analytics.mjs'
 let statsStore,scored=false
@@ -501,7 +501,7 @@ let sessionStudy
 function learn(v,result){
  if(battle)return
  const key='0'+v.sense
- if(!sessionStudy.before.has(key))sessionStudy.before.set(key,data.practice[key]?.result)
+ if(!sessionStudy.before.has(key))sessionStudy.before.set(key,progressResult(data.practice,key))
  if(result!=='ng')sessionStudy[result]++
  notePractice(data.practice,v,result)
  writer.mark(v,true)
@@ -511,7 +511,7 @@ const categoryOf=result=>({quick:'answered',answered:'answered',hinted:'hinted',
 function packProgress(){
  return Object.fromEntries(Object.entries(progressKeys).map(([id,keys])=>{
   const counts=Object.fromEntries(entries.map(([k])=>[k,0]))
-  for(const key of keys)counts[categoryOf(data.practice[key]?.result)]++
+  for(const key of keys)counts[categoryOf(progressResult(data.practice,key))]++
   return [id,counts]
  }))
 }
@@ -534,7 +534,7 @@ function adviceCard(){
  let improved=0,first=0
  for(const v of fullDeck[0]){
   const key='0'+v.sense
-  const result=data.practice[key]?.result
+  const result=progressResult(data.practice,key)
   const category=categoryOf(result)
   counts[category]++
   if(!result)continue

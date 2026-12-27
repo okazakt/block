@@ -87,3 +87,22 @@ assert.match(adviceFor({ok:20,ng:0}),/中学 発展/)
 assert.doesNotMatch(adviceFor({ok:20,ng:0,seen:20,independent:20}),/中学 発展/)
 assert.match(adviceFor({ok:20,ng:0,hinted:10}),/ヒント後/)
 assert.match(adviceFor({ok:20,ng:0,expired:6}),/時間切れ/)
+
+import {progressResult,spellingPairs} from './courses.mjs'
+{
+ const id=pair=>'0'+JSON.stringify(pair)
+ const kids=[...progress.E1,...progress.E2,...progress.E3]
+ const school=[...progress.P1,...progress.P2]
+ const practice=Object.fromEntries(school.map(pair=>[id(pair),{time:1,result:'quick'}]))
+ assert.equal(spellingPairs.length,119)
+ for(const pair of kids)assert.equal(progressResult(practice,id(pair)),'quick')
+ for(const [en,kana,standard] of spellingPairs){
+  const a=id([en,kana]),b=id([en,standard])
+  practice[a]={time:2,result:'ng'}
+  assert.equal(progressResult(practice,b),'ng')
+  practice[b]={time:3,result:'expired'}
+  assert.equal(progressResult(practice,a),'expired')
+ }
+ assert.equal(progressResult(practice,id(['plane','平面'])),undefined)
+ assert.equal(progressResult(practice,id(['spring','ばね'])),undefined)
+}
