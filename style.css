@@ -318,3 +318,8 @@ dialog:has(.recap,.emptyGroup) .popupBody{flex:1}
 #aKeys #key_maxCombo{grid-column:1/-1}
 .roundReport{margin:7px 0;padding:5px;background:#e4efff;border-radius:9px;font-size:14px}
 .extraNotice{display:block;color:#a52b19;background:#ffebad;border-radius:8px;font-size:15px}
+.advice{background:#e5f2ff;border:2px solid #b3cdeb;border-radius:12px;text-align:left;padding:9px 11px;margin-bottom:9px;font-size:12px;line-height:1.55}
+.advice b{color:#224480;font-size:15px}
+.advice div{font-size:14px;margin:4px 0}
+.advice small{display:block;font-size:10px}
+.advice progress{width:32%;vertical-align:middle;accent-color:#157268}

@@ -79,7 +79,7 @@ assert.equal(landing(80,66,[{...full,w:281}]).y,-14)
 const pos=landing(80,66,[full])
 assert.equal(pos.y,-14)
 assert(step([full,{x:pos.x,y:pos.y,w:80,h:66}],0))
-const {pairRate,rescueWord}=await import('./engine.mjs')
+const {pairRate,rescueWord,priorityPartner}=await import('./engine.mjs')
 assert.deepEqual([16,21,26,31,36].map(pairRate),[.5,.6,.7,.8,.9])
 for(const deck of decks){
  for(let i=0;i<100;i++){
@@ -90,6 +90,11 @@ for(const deck of decks){
  }
  const solo=deck[0].find(a=>deck[1].some(b=>match(a,b)))
  assert(match(solo,rescueWord(deck,[solo],0)))
+ for(const n of [0,1,2])assert.equal(priorityPartner(deck,[solo],0,undefined,null,n,false),undefined)
+ const fourth=priorityPartner(deck,[solo],0,undefined,solo,3,false)
+ assert(match(solo,fourth))
+ assert.equal(priorityPartner(deck,[solo,fourth],1,undefined,null,3,false),undefined)
+ assert(match(solo,priorityPartner(deck,[solo],1,undefined,null,0,true)))
 }
 
 const version=fs.readFileSync('sw.js','utf8').match(/const version='(v[\d.]+)'/)[1]

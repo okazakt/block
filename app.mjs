@@ -1,8 +1,8 @@
-import {courses,buildCourse,japaneseDisplay} from './courses.mjs'
+import {courses,studyAdvice,buildCourse,japaneseDisplay} from './courses.mjs'
 import {loadProgress,progressWriter,exportProgress,parseBackup,restoreProgress} from './progress.mjs'
 import {analytics,analysisView,numberText} from './analytics.mjs'
 let statsStore,scored=false
-import {duelPick,assistedTap,decodeProgress,defaultMix,nearestGlass,warningPeriod,migrateSenses,vocabulary,previousPractice,notePractice,soloPicker,config as C,dictionary,initial,draw,step,match,W,H,line,maxTileHeight,rescueWord,landing,pairPhase,excludeRecent,retirePair,difficulties,setDifficulty,splitDeck,pairAge,advancePair,pace,pairScore,crowdFactor,studyRows,reviewList} from './engine.mjs'
+import {duelPick,assistedTap,decodeProgress,defaultMix,nearestGlass,warningPeriod,migrateSenses,vocabulary,previousPractice,notePractice,soloPicker,config as C,dictionary,initial,draw,step,match,W,H,line,maxTileHeight,priorityPartner,rescueWord,landing,pairPhase,excludeRecent,retirePair,difficulties,setDifficulty,splitDeck,pairAge,advancePair,pace,pairScore,crowdFactor,studyRows,reviewList} from './engine.mjs'
 const silverRate=0.01
 const $=id=>document.getElementById(id)
 const modal=$('modal'),field=$('field')
@@ -471,10 +471,37 @@ function make(v){
  el.onclick=e=>{e.stopPropagation();if(e.detail===0)select(b)}
  return b
 }
-let sequence=0,excluded=null,practice
+let sequence=0,unpairedDrops=0,excluded=null,practice
 data.practice??=previousPractice(data.history)
+let sessionStudy
 function learn(v,result){
- if(!battle){notePractice(data.practice,v,result);writer.mark(v,true)}
+ if(battle)return
+ const key='0'+v.sense
+ if(!sessionStudy.before.has(key))sessionStudy.before.set(key,data.practice[key]?.result)
+ if(result!=='ng')sessionStudy[result]++
+ notePractice(data.practice,v,result)
+ writer.mark(v,true)
+}
+function adviceCard(){
+ const {before,quick,hinted,expired}=sessionStudy
+ let seen=0,independent=0,improved=0,first=0
+ for(const v of fullDeck[0]){
+  const key='0'+v.sense
+  const result=data.practice[key]?.result
+  if(!result)continue
+  seen++
+  if(before.has(key)&&!before.get(key))first++
+  if(result==='quick'||result==='answered'){
+   independent++
+   if(['expired','ng','hinted'].includes(before.get(key)))improved++
+  }
+ }
+ const total=fullDeck[0].length
+ const message=studyAdvice({level:data.level,difficulty:data.difficulty,ok,ng,expired,hinted,quick,seen,total,independent})
+ const progress=improved?'前回苦戦した'+numberText(improved)+'組に、今回はヒントなしで正解！ ':
+  first?'新しく'+numberText(first)+'組に挑戦しました！ ':''
+ const percent=seen&&100*seen<total?'1%未満':Math.floor(100*seen/total)+'%'
+ return '<aside class="advice"><b>★ 学習アドバイス</b><div>'+progress+message+'</div><small>この範囲で回答・時間切れを経験したペア（累計）</small><progress value="'+seen+'" max="'+total+'"></progress> '+numberText(seen)+' / '+numberText(total)+'組（'+percent+'）</aside>'
 }
 function missed(a,b){
  if(a.missRecorded)return
@@ -501,6 +528,7 @@ function place(b,pos,init=false){
  b.x=pos.x
  if(init){b.y=pos.y;b.rest=true}
  const partner=wordTiles().find(a=>match(a.v,b.v))
+ if(!init)unpairedDrops=partner?0:unpairedDrops+1
  if(partner){
   pairAge(partner,b,elapsed,true)
   partner.mate=b
@@ -576,7 +604,7 @@ function reserve(){
  if(preview===chosen&&chosen)clear()
  preview?.el.remove()
  const board=boardWords()
- const rescue=danger()&&rescueWord(deck,board,next,ages(),excluded)
+ const rescue=priorityPartner(deck,board,next,ages(),excluded,unpairedDrops,danger())
  const choose=options=>practice.choose(options,sequence)
  const drawNext=lang=>draw(deck[lang],board,false,ages(),excluded,practice?choose:duelPick)
  let result=rescue?{word:rescue}:drawNext(next)
@@ -986,6 +1014,7 @@ function select(b){
    if(obstacle)removeGlass(obstacle,slow)
   }
   if(early){
+   unpairedDrops=0
    next=1-preview.v.lang
    practice?.placed(preview.v)
    preview=null
@@ -1235,11 +1264,11 @@ $('solo').onclick=()=>mode(false)
 $('duel').onclick=()=>mode(true)
 function snapshot(){
  return {fullDeck,deck,blocks,elapsed,due,next,chosen,ok,ng,points,combo,maxCombo,groups,locked,pending,
-  sequence,excluded,preview,answer,guideAfter}
+  sequence,unpairedDrops,excluded,preview,answer,guideAfter}
 }
 function restore(state){
  ;({fullDeck,deck,blocks,elapsed,due,next,chosen,ok,ng,points,combo,maxCombo,groups,locked,pending,
-  sequence,excluded,preview,answer,guideAfter}=state)
+  sequence,unpairedDrops,excluded,preview,answer,guideAfter}=state)
  field.replaceChildren(rail,...blocks.map(b=>b.el))
  if(preview)field.append(preview.el)
  rail.classList.toggle('critical',blocks.some(t=>t.rest&&t.y<line))
@@ -1293,6 +1322,7 @@ async function start(){
 function begin(){
  $('playInfo').textContent=courses.find(([id])=>id===data.level)[1]+'　／　'+difficulties[data.difficulty].label
  scored=false
+ sessionStudy=versus?null:{before:new Map(),quick:0,answered:0,hinted:0,expired:0}
  statsStore.start(versus?null:data.duration,data.difficulty,data.level)
  durationLimit=!versus&&data.duration?data.duration*60000:Infinity
  lockPortrait()
@@ -1309,7 +1339,7 @@ function newBoard(pool){
  guideAfter=0
  chosen=answer=null;rail.classList.remove('critical')
  field.replaceChildren(rail);preview=null;blocks=[];groups=Object.fromEntries(Object.keys(categories).map(key=>[key,new Map()]))
- pending=[];sequence=elapsed=next=ok=ng=points=combo=maxCombo=locked=0;due=C.dropInterval
+ pending=[];unpairedDrops=sequence=elapsed=next=ok=ng=points=combo=maxCombo=locked=0;due=C.dropInterval
  beginCycle(pool)
  const opening=initial(deck,deck[0].length<40,practice?.choose??duelPick)
  const easy=data.difficulty==='easy'
@@ -1410,7 +1440,7 @@ function finish(title='ゲームオーバー'){
  logResults([{blocks,points,maxCombo}])
  save()
  active=false;syncScreen();finalTitle=title
- popup(title,award(points)+award(maxCombo,'',true)+'<strong>'+numberText(points)+' 点　'+clock(elapsed)+'</strong><div class="maxCombo">MAX COMBO '+numberText(maxCombo)+'</div><p>正解 '+numberText(ok)+' 回　誤答 '+numberText(ng)+' 回　正答率 '+(ok+ng?Math.round(100*ok/(ok+ng))+'%':'—')+'</p>'+recap(groups,blocks),{'正解モード':review,'再挑戦':start,'タイトルへ':home})
+ popup(title,award(points)+award(maxCombo,'',true)+'<strong>'+numberText(points)+' 点　'+clock(elapsed)+'</strong><div class="maxCombo">MAX COMBO '+numberText(maxCombo)+'</div><p>正解 '+numberText(ok)+' 回　誤答 '+numberText(ng)+' 回　正答率 '+(ok+ng?Math.round(100*ok/(ok+ng))+'%':'—')+'</p>'+adviceCard()+recap(groups,blocks),{'正解モード':review,'再挑戦':start,'タイトルへ':home})
 }
 function pause(){
  if(lesson)return

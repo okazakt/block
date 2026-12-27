@@ -104,6 +104,12 @@ export function rescueWord(deck,board,next,ages,excluded){
   if(options.length)return pickPartner(options,board,ages)
  }
 }
+// Prefer older partners but allow the most recent word on the fourth opportunity.
+export function priorityPartner(deck,board,next,ages,excluded,misses,critical){
+ if(misses<3&&!critical)return
+ return rescueWord(deck,board,next,ages,excluded)||
+  (misses>=3&&excluded?rescueWord(deck,board,next,ages):undefined)
+}
 export function draw(pool,board,penalty=false,ages,excluded,choose=pick){
  const lists=candidates(pool,board,excluded), want=+(!penalty&&Math.random()<pairRate(board.length))
  const type=lists[want].length?want:1-want

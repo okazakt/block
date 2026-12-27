@@ -46,3 +46,28 @@ for(const [kanji,value] of [...numberLabels]){
 export function japaneseDisplay(label){
  return numberLabels.get(label)??label
 }
+
+// Only recommend a named progression where the courses form a sequence.
+const nextRange={11:12,12:13,13:21,14:21,21:22,22:31,31:32,32:33,33:41,34:41,41:42,42:43,51:52}
+export function studyAdvice({level,difficulty,ok,ng,expired,hinted,quick,seen,total,independent}){
+ const attempts=ok+ng
+ const accuracy=ok/attempts
+ const intro=[11,14,21,31,51].includes(level)
+ const easier=difficulty!=='easy'
+ const next=courses.find(([id])=>id===nextRange[level])
+ if(attempts<10)return 'まずは一歩ずつ！ 正解モードで気になる単語の意味を確かめてみましょう。'
+ if(accuracy<.6){
+  if(!easier&&intro)return '少しずつ覚えていけば大丈夫！ 繰り返し挑戦して、知っている単語を増やしていきましょう！'
+  const action=easier?'難易度を下げて、繰り返し挑戦してみましょう！':'焦らず繰り返し挑戦してみましょう！'
+  return action+(intro?'':' 学習範囲を少し下げてみてもいいかもしれません。')
+ }
+ if(expired>=.2*(expired+ok))return easier?'時間切れが多めでした。難易度を下げて、読む時間を増やしてみましょう！':'正解モードで、時間切れになったペアをおさらいしてみましょう！'
+ if(hinted>=ok*.3)return 'ヒントを活かせています！ 学習履歴の「ヒント後」を見直して、次は自力での正解を目指しましょう。'
+ if(accuracy<.8)return '半分以上正解できました！ 学習履歴の「誤答」から、気になる単語を復習しましょう。'
+ if(accuracy>=.95&&seen>=total*.8&&independent>=seen*.9&&hinted<=ok*.1&&expired===0){
+  if(next)return 'この範囲でしっかり正解できています！ 次は「'+next[1]+'」に挑戦してみましょう！'
+  if(difficulty!=='hard'&&quick>=ok*.5)return '即答が多く、いい調子です！ 難易度を一段上げて挑戦してみましょう。'
+ }
+ if(quick>=ok*.5)return '半分以上の正解が即答でした！ この調子で、同じ範囲のいろいろな単語に挑戦しましょう。'
+ return 'いい調子です！ もう少しこの範囲で、すぐに意味が浮かぶ単語を増やしていきましょう。'
+}
