@@ -349,14 +349,6 @@ export function soloPicker(deck,records,now=Date.now(),random=Math.random,mix,ba
   for(const w of v.links)retry.delete(w)
  }}
 }
-// Resolve references to the original junior entries without duplicating spellings.
-export function vocabulary(junior,senior,level){
- if(level<=3)return junior
- const selected=senior.filter(row=>level>=8||row.band===level-3)
- const names=new Set(selected.map(row=>row.english))
- return junior.filter(row=>level===9||names.has(row.english)).concat(
-  selected.filter(row=>row.japanese).map(row=>({...row,meaningId:row.japanese,level:row.band+3})))
-}
 function excludeConflicts(by,conflicts){
  // Both faces of each card must have the same exclusions. Include every
  // spelling sharing a translation, but never suppress an actual answer.
@@ -451,33 +443,6 @@ export function senseDeck(rows,level,conflicts,senses,explicit=false){
  }
  for(const v of deck.flat())v.ban.add(v)
  return deck
-}
-
-export function migrateSenses(data,original){
- if(data.senseVersion)return
- const byWord=new Map()
- for(const {english,japanese} of original){
-  if(!byWord.has(english))byWord.set(english,new Set())
-  byWord.get(english).add(japanese)
- }
- const history={},practice={}
- for(const [id,s] of Object.entries(data.history)){
-  const [word,jp]=id.startsWith('0')?[s.label,s.answers]:[s.answers,s.label]
-  if(byWord.get(word)?.has(jp))history[id[0]+senseKey(word,jp)]=s
-  else history[id]={...s,legacy:true}
- }
- for(const row of studyRows(history)){
-  if(!row.result||row.stats.some(s=>s.legacy))continue
-  const count=Math.max(...row.stats.map(s=>s[row.result==='quick'?'ok':row.result]||0))
-  practice['0'+senseKey(...row.labels)]={result:row.result,time:row.resultTime,run:row.result==='quick'?1:Math.max(1,count)}
- }
- for(const [word,meanings] of byWord){
-  const old=data.practice?.['0'+word]
-  if(old&&meanings.size===1)practice['0'+senseKey(word,[...meanings][0])]=old
- }
- data.history=history
- data.practice=practice
- data.senseVersion=1
 }
 
 // Full pulse periods. The final stage stays below three pulses per second.

@@ -219,10 +219,11 @@ export function analytics(history){
  }
 }
 
+export const answerColors={quick:'#075d43',answered:'#19965a',hinted:'#d18b00',wrong:'#d52d50',timeout:'#8252b8',fresh:'#aab7cb'}
 const metrics={
  ms:['選択期間のプレイ時間','#1667be'],avg:['平均得点','#176ad1'],high:['最高得点','#ce4923'],maxCombo:['最高コンボ','#7940bc'],
- quick:['即答','#176ad1'],answered:['通常正解','#08836e'],hinted:['ヒント後','#d06800'],
- wrong:['誤答','#d52d50'],timeout:['時間切れ','#a83e87'],questions:['出題数','#944517'],total:['累計回答ペア','#214584']
+ quick:['即答',answerColors.quick],answered:['通常正解',answerColors.answered],hinted:['ヒント後',answerColors.hinted],
+ wrong:['誤答',answerColors.wrong],timeout:['時間切れ',answerColors.timeout],questions:['出題数','#944517'],total:['累計回答ペア','#214584']
 }
 const sets={time:['ms'],score:['avg','high','maxCombo'],answers:['quick','answered','hinted','wrong','timeout','questions','total']}
 const shortDate=(s,unit)=>unit==='month'?s.slice(2,7).replace('-','/') : +s.slice(5,7)+'/'+ +s.slice(8)

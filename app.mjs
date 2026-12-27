@@ -1,8 +1,8 @@
 import {courses,studyAdvice,buildCourse,japaneseDisplay} from './courses.mjs'
 import {loadProgress,progressWriter,exportProgress,parseBackup,restoreProgress} from './progress.mjs'
-import {analytics,analysisView,numberText} from './analytics.mjs'
+import {analytics,analysisView,numberText,answerColors} from './analytics.mjs'
 let statsStore,scored=false
-import {duelPick,assistedTap,decodeProgress,defaultMix,nearestGlass,warningPeriod,migrateSenses,vocabulary,previousPractice,notePractice,soloPicker,config as C,dictionary,initial,draw,step,match,W,H,line,maxTileHeight,priorityPartner,rescueWord,landing,pairPhase,excludeRecent,retirePair,difficulties,setDifficulty,splitDeck,pairAge,advancePair,pace,pairScore,crowdFactor,studyRows,reviewList} from './engine.mjs'
+import {duelPick,assistedTap,decodeProgress,defaultMix,nearestGlass,warningPeriod,previousPractice,notePractice,soloPicker,config as C,initial,draw,step,match,W,H,line,maxTileHeight,priorityPartner,rescueWord,landing,pairPhase,excludeRecent,retirePair,difficulties,setDifficulty,splitDeck,pairAge,advancePair,pace,pairScore,crowdFactor,studyRows,reviewList} from './engine.mjs'
 const silverRate=0.01
 const $=id=>document.getElementById(id)
 const modal=$('modal'),field=$('field')
@@ -417,7 +417,7 @@ document.addEventListener('pointerdown',()=>{if(!screenLock&&needsScreen())syncS
 let durationLimit=Infinity,finalTitle=''
 const currentPace=()=>pace(data.difficulty,ok)
 const generation={fallback:0,held:0}
-let fullDeck,deck,blocks,elapsed,due,next,chosen,ok,ng,points,combo,maxCombo,groups,active=false,last,locked,pending,rows
+let fullDeck,deck,blocks,elapsed,due,next,chosen,ok,ng,points,combo,maxCombo,groups,active=false,last,locked,pending
 const ctx=document.createElement('canvas').getContext('2d')
 ctx.font='bold 16px Arial,sans-serif'
 function verbLayout(el,meaning,suffix){
@@ -482,32 +482,44 @@ function learn(v,result){
  notePractice(data.practice,v,result)
  writer.mark(v,true)
 }
+function rangeSummary(counts,total){
+ const label=courses.find(([id])=>id===data.level)[1]
+ const entries=[['answered','正解済み'],['hinted','ヒント後正解'],['wrong','誤答'],['timeout','時間切れ'],['fresh','未回答']]
+ let bar='',rows=''
+ for(const [key,name] of entries){
+  const n=counts[key],percent=n*100/total
+  const ratio=percent>0&&percent<1?'1%未満':percent>99&&percent<100?'99%超':Math.round(percent)+'%'
+  bar+='<i style="flex:'+n+';background:'+answerColors[key]+'"></i>'
+  rows+='<li style="--tone:'+answerColors[key]+'"><span>'+name+'</span><b>'+numberText(n)+'組</b><span>'+ratio+'</span></li>'
+ }
+ return '<footer class="rangeSummary"><b>'+label+'　全'+numberText(total)+'組</b><div aria-hidden="true">'+bar+'</div><ul>'+rows+'</ul><small>各ペアの直近の結果で分類。正解済みは即答と通常正解の合計です。割合は四捨五入のため、合計が100%にならない場合があります。</small></footer>'
+}
 function adviceCard(){
  const {before,quick,hinted,expired}=sessionStudy
- let seen=0,independent=0,improved=0,first=0
+ const counts={answered:0,hinted:0,wrong:0,timeout:0,fresh:0}
+ let improved=0,first=0
  for(const v of fullDeck[0]){
   const key='0'+v.sense
   const result=data.practice[key]?.result
+  const category=({quick:'answered',answered:'answered',hinted:'hinted',ng:'wrong',expired:'timeout'})[result]??'fresh'
+  counts[category]++
   if(!result)continue
-  seen++
   if(before.has(key)&&!before.get(key))first++
-  if(result==='quick'||result==='answered'){
-   independent++
+  if(category==='answered'){
    if(['expired','ng','hinted'].includes(before.get(key)))improved++
   }
  }
- const total=fullDeck[0].length
+ const total=fullDeck[0].length,seen=total-counts.fresh,independent=counts.answered
  const message=studyAdvice({level:data.level,difficulty:data.difficulty,ok,ng,expired,hinted,quick,seen,total,independent})
  const progress=improved?'前回苦戦した'+numberText(improved)+'組に、今回はヒントなしで正解！ ':
   first?'新しく'+numberText(first)+'組に挑戦しました！ ':''
- const percent=seen&&100*seen<total?'1%未満':Math.floor(100*seen/total)+'%'
- return '<aside class="advice"><b>★ 学習アドバイス</b><div>'+progress+message+'</div><small>この範囲で回答・時間切れを経験したペア（累計）</small><progress value="'+seen+'" max="'+total+'"></progress> '+numberText(seen)+' / '+numberText(total)+'組（'+percent+'）</aside>'
+ return '<aside class="advice"><b>★ 学習アドバイス</b><div class="adviceLine">'+progress+message+'</div>'+rangeSummary(counts,total)+'</aside>'
 }
 function revealAdvice(){
  const card=modal.querySelector('.celebrate')
  if(!card||matchMedia('(prefers-reduced-motion: reduce)').matches)return
  const advice=modal.querySelector('.advice')
- const line=advice.querySelector('div')
+ const line=advice.querySelector('.adviceLine')
  const text=line.textContent
  // Keep the complete text in the layout so the review list never moves.
  const chars=Array.from(text)
@@ -1550,13 +1562,12 @@ if('serviceWorker' in navigator&&location.protocol!=='file:'){
   window.addEventListener('online',refresh)
  }).catch(()=>{})
 }
-let senior,conflicts,senses
+let conflicts,senses
 function makeDeck(){
  return buildCourse(data.level,loaded.packs,conflicts,senses)
 }
-Promise.all(['words.json','senior.json','conflicts.json','senses.json','packs/counts.json'].map(path=>fetch(path).then(r=>r.json()))).then(async d=>{
- ;[rows,senior,conflicts,senses,packCounts]=d
- migrateSenses(data,vocabulary(rows,senior,9))
+Promise.all(['conflicts.json','senses.json','packs/counts.json'].map(path=>fetch(path).then(r=>r.json()))).then(async d=>{
+ ;[conflicts,senses,packCounts]=d
  statsStore=analytics(data.history)
  try{
   const db=await statsStore.connection()

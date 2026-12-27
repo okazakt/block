@@ -11,9 +11,9 @@ def read(path):
 
 data = read('senses.json')
 words = collections.defaultdict(set)
-for row in read('words.json') + read('senior.json'):
-    if 'japanese' in row:
-        words[row['english']].add(row['japanese'])
+for pack in read('packs/counts.json'):
+    for word, label, *_ in read(f'packs/{pack}.json'):
+        words[word].add(label)
 for word, senses in data['extra'].items():
     words[word].update(senses)
 translations = collections.defaultdict(set)

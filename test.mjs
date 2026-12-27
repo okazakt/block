@@ -1,7 +1,14 @@
 import {dictionary,initial,match,candidates,draw,step} from './engine.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-const rows=JSON.parse(fs.readFileSync('words.json'))
+// Small fixtures exercise synonyms and ambiguous spellings without shipping a second dictionary.
+const rows=[
+ ['meet','会う','meet'],['meat','肉','meet'],['big','大きい'],['large','大きい'],
+ ['right','正しい'],['correct','正しい'],['right','権利'],['water','水'],['apple','りんご'],
+ ['iron','鉄'],['steel','鋼'],['steal','盗む'],['light','軽い'],['flash','閃光'],
+ ['May','5月'],['may','かもしれない'],['write','書く'],['bank','銀行'],['shore','岸'],['pale','青白い']
+].map(([english,japanese,homophoneGroup])=>({english,japanese,homophoneGroup,level:1,meaningId:japanese}))
+for(let i=0;i<360;i++)rows.push({english:'word'+i,japanese:'訳'+i,meaningId:i,level:1+i%3})
 const decks=[1,2,3].map(l=>dictionary(rows,l))
 for(const restrict of [true,false]){
  const [e,j]=dictionary(rows,3,restrict), E=s=>e.find(v=>v.label===s), J=s=>j.find(v=>v.label===s)
@@ -305,19 +312,12 @@ import {previousPractice,notePractice,soloPicker,studyWeight} from './engine.mjs
  assert.equal(sampler.choose(sample[0],14),red)
 }
 
-import {vocabulary} from './engine.mjs'
-const seniorRows=JSON.parse(fs.readFileSync('senior.json'))
 const bans=JSON.parse(fs.readFileSync('conflicts.json'))
-assert.equal(new Set(seniorRows.map(r=>r.english)).size,3757)
-for(const band of [1,2,3,4]){
- const ranked=seniorRows.filter(r=>r.band===band)
- assert(ranked.every((r,i)=>r.rank===i+1+(band===4?0:(band-1)*1000)))
-}
-for(const level of [1,2,3,4,5,6,7,8,9]){
- const selected=vocabulary(rows,seniorRows,level)
+for(const level of [1,2,3]){
+ const selected=rows
  const pool=dictionary(selected,level,true,bans)
  const [en,ja]=pool
- assert.equal(en.length,[0,326,784,1090,1000,1000,800,957,3757,3976][level])
+ assert.equal(en.length,new Set(rows.filter(r=>r.level<=level).map(r=>r.english)).size)
  for(const a of pool.flat()){
   assert(a.links.size)
   for(const b of a.links)assert(!a.ban.has(b))
@@ -331,7 +331,7 @@ for(const level of [1,2,3,4,5,6,7,8,9]){
    board.push(word)
   }
  }
- if(level===9){
+ if(level===3){
   const get=s=>pool.flat().find(v=>v.label===s)
   for(const [x,y] of [['iron','steel'],['steel','steal'],['right','light'],['light','flash'],['May','may'],['write','right'],['big','large']]){
    const a=get(x),b=get(y)
@@ -343,11 +343,11 @@ for(const level of [1,2,3,4,5,6,7,8,9]){
  }
 }
 
-import {senseDeck,migrateSenses} from './engine.mjs'
+import {senseDeck} from './engine.mjs'
 const senses=JSON.parse(fs.readFileSync('senses.json'))
-const allRows=vocabulary(rows,seniorRows,9)
-for(let level=1;level<=9;level++){
- const scope=vocabulary(rows,seniorRows,level)
+const allRows=rows
+for(let level=1;level<=3;level++){
+ const scope=rows
  const pool=senseDeck(scope,level,bans,senses)
  const [en,jp]=pool
  assert.equal(en.length,jp.length)
@@ -377,8 +377,7 @@ for(let level=1;level<=9;level++){
    if(mate)board.splice(board.indexOf(mate),1),board.pop()
   }
  }
- if(level!==9)continue
- assert.equal(en.length,4276)
+ if(level!==3)continue
  const pair=(e,j)=>en.find(v=>v.sense===JSON.stringify([e,j]))
  const bank=pair('bank','銀行'),shore=pair('bank','川岸')
  const [money]=bank.links,[river]=shore.links
@@ -404,19 +403,7 @@ for(let level=1;level<=9;level++){
   if(w.lang||v===w)continue
   for(const x of activeByWord.get(v.label))for(const y of activeByWord.get(w.label))assert(x.ban.has(y))
  }
- const old={history:{
- '0bank':{label:'bank',answers:'銀行',ok:3,success:12},
- '0light':{label:'light',answers:'軽い / 光・明かり',ng:2,lastWrong:20},
- '1軽い':{label:'軽い',answers:'light',ng:1,lastWrong:19}},
- practice:{'0bank':{result:'quick',time:12,run:3},'0light':{result:'ng',time:20,run:2}}}
- migrateSenses(old,allRows)
- migrateSenses(old,allRows)
- assert.equal(old.practice['0'+bank.sense].run,3)
- assert(!old.practice['0'+shore.sense])
- assert.equal(old.practice['0'+pair('light','軽い').sense].result,'ng')
- assert(!old.practice['0'+pair('light','光・明かり').sense])
- assert(old.history['0light'].legacy)
- assert.equal(reviewList(studyRows(old.history),'ng').length,1)
+
 }
 
 import {warningPeriod} from './engine.mjs'
