@@ -1,6 +1,6 @@
 import {courses,buildCourse,japaneseDisplay} from './courses.mjs'
 import {loadProgress,progressWriter,exportProgress,parseBackup,restoreProgress} from './progress.mjs'
-import {analytics,analysisView} from './analytics.mjs'
+import {analytics,analysisView,numberText} from './analytics.mjs'
 let statsStore,scored=false
 import {duelPick,assistedTap,decodeProgress,defaultMix,nearestGlass,warningPeriod,migrateSenses,vocabulary,previousPractice,notePractice,soloPicker,config as C,dictionary,initial,draw,step,match,W,H,line,maxTileHeight,rescueWord,landing,pairPhase,excludeRecent,retirePair,difficulties,setDifficulty,splitDeck,pairAge,advancePair,pace,pairScore,crowdFactor,studyRows,reviewList} from './engine.mjs'
 const silverRate=0.01
@@ -116,7 +116,7 @@ function award(score,player='',isCombo=false){
  if(!score)return ''
  const title=isCombo?(old?'最高コンボ更新！':'初コンボ記録おめでとう！'):(old?'最高得点更新！':'初記録おめでとう！')
  const unit=isCombo?' COMBO':' 点'
- return '<div class="award" role="status">★ '+(player?player+'　':'')+title+'<small>'+score+unit+(old?'　前回より ＋'+(score-old.score)+unit:'')+'</small></div>'
+ return '<div class="award" role="status">★ '+(player?player+'　':'')+title+'<small>'+numberText(score)+unit+(old?'　前回より ＋'+numberText(score-old.score)+unit:'')+'</small></div>'
 }
 $('records').onclick=()=>{
  let html='<small>この端末の記録です。対戦では得点・コンボごとに両者の高い方を記録します。</small>'
@@ -126,7 +126,7 @@ $('records').onclick=()=>{
    const best=data.bests[recordKey(mode,level,difficulty)]
    if(!best)continue
    const streak=data.comboBests[recordKey(mode,level,difficulty)]
-   entries+='<div class="bestLine"><span>'+grade+'・'+rank+'</span><b>'+best.score+' 点</b><small>'+date(best.time)+'　'+best.player+'</small>'+(streak?'<span>MAX COMBO</span><b>'+streak.score+'</b><small>'+date(streak.time)+'　'+streak.player+'</small>':'')+'</div>'
+   entries+='<div class="bestLine"><span>'+grade+'・'+rank+'</span><b>'+numberText(best.score)+' 点</b><small>'+date(best.time)+'　'+best.player+'</small>'+(streak?'<span>MAX COMBO</span><b>'+numberText(streak.score)+'</b><small>'+date(streak.time)+'　'+streak.player+'</small>':'')+'</div>'
   }
   html+='<div class="bestGroup">'+name+'</div>'+(entries||'<small>記録なし</small>')
  }
@@ -222,14 +222,14 @@ function backupMenu(){
    const {created,records}=await parseBackup(file)
    const count=studyRows(Object.fromEntries(records.history)).length
    const days=records.totals.filter(([key])=>key[0]==='*/*/*'&&key[1]==='day').length
-   popup('復元の確認','<p>作成日　'+date(Date.parse(created))+'</p><strong>学習履歴 '+count+'組　分析 '+days+'日分</strong><p class="duelNote">現在の学習履歴と分析はすべてファイルの内容に置き換わります。元に戻すには、事前にバックアップを保存してください。</p>',{
+   popup('復元の確認','<p>作成日　'+date(Date.parse(created))+'</p><strong>学習履歴 '+numberText(count)+'組　分析 '+numberText(days)+'日分</strong><p class="duelNote">現在の学習履歴と分析はすべてファイルの内容に置き換わります。元に戻すには、事前にバックアップを保存してください。</p>',{
     'キャンセル':backupMenu,
     '置き換えて復元':async()=>{
      if(backupBusy)return
      busyTransfer('復元しています…')
      try{
       await restoreProgress(await prepareBackup(),data,records)
-      popup('復元しました','<p>学習履歴 '+count+'組と分析データを復元しました。</p>',{'学習履歴へ':openHistory,'設定へ':settings})
+      popup('復元しました','<p>学習履歴 '+numberText(count)+'組と分析データを復元しました。</p>',{'学習履歴へ':openHistory,'設定へ':settings})
      }catch{transferError('復元できませんでした。保存容量をご確認ください。')}
      finally{backupBusy=false}
     }
@@ -295,9 +295,9 @@ function historyDetail({labels,stats,result}){
  for(const s of stats){
   const info=document.createElement('small')
   info.textContent=[
-   s.label+'　出現 '+s.n+'回　平均 '+(s.ok?(s.ms/s.ok/1000).toFixed(1)+'秒':'—'),
-   '正解 '+s.ok+'回（うちヒント後 '+(s.hinted||0)+'回）',
-   '誤答 '+s.ng+'回　時間切れ '+(s.expired||0)+'回',
+   s.label+'　出現 '+numberText(s.n)+'回　平均 '+(s.ok?(s.ms/s.ok/1000).toFixed(1)+'秒':'—'),
+   '正解 '+numberText(s.ok)+'回（うちヒント後 '+numberText(s.hinted||0)+'回）',
+   '誤答 '+numberText(s.ng)+'回　時間切れ '+numberText(s.expired||0)+'回',
    '最終出現 '+date(s.last),'最終正解 '+date(s.success),
    s.lastHint&&'最終ヒント後正解 '+date(s.lastHint),
    s.lastExpired&&'最終時間切れ '+date(s.lastExpired),
@@ -338,7 +338,7 @@ function openHistory(){
   button.dataset.view=key
   button.textContent=label
   const count=document.createElement('span')
-  count.textContent=items.length+'件'
+  count.textContent=numberText(items.length)+'件'
   button.append(count)
   $('filters').append(button)
   button.onclick=()=>{
@@ -420,9 +420,25 @@ const generation={fallback:0,held:0}
 let fullDeck,deck,blocks,elapsed,due,next,chosen,ok,ng,points,combo,maxCombo,groups,active=false,last,locked,pending,rows
 const ctx=document.createElement('canvas').getContext('2d')
 ctx.font='bold 16px Arial,sans-serif'
-function make(v){
- const el=document.createElement('div')
- el.className='tile'+(v.lang?' jp':'')
+function verbLayout(el,meaning,suffix){
+ const note=document.createElement('span')
+ note.textContent=suffix
+ note.style.fontSize='11px'
+ ctx.save()
+ ctx.font='bold '+note.style.fontSize+' Arial,sans-serif'
+ const noteWidth=ctx.measureText(suffix).width
+ ctx.restore()
+ const mainWidth=ctx.measureText(meaning).width
+ // Leave room for the border even on silver blocks. Keep the annotation intact.
+ const wrap=mainWidth+noteWidth>136
+ const label=document.createElement('span')
+ label.append(meaning)
+ if(wrap)label.append(document.createElement('br'))
+ label.append(note)
+ el.append(label)
+ return {w:Math.ceil(wrap?Math.max(mainWidth,noteWidth):mainWidth+noteWidth)+16,h:wrap?maxTileHeight:46}
+}
+function standardLayout(el,v){
  let lines=[v.label]
  if(v.lang&&ctx.measureText(v.label).width>91){
   const chars=Array.from(v.label)
@@ -437,7 +453,19 @@ function make(v){
      (lines[1].length<3&&balanced.every(t=>ctx.measureText(t).width<=91)))lines=balanced
  }
  const w=Math.max(52,Math.ceil(Math.max(...lines.map(s=>ctx.measureText(s).width)))+20),h=lines.length===1?46:maxTileHeight
- el.textContent=lines.join('\n');el.style.width=w-2+'px';el.style.height=h-2+'px'
+ el.textContent=lines.join('\n')
+ return {w,h}
+}
+function tileLayout(el,v){
+ const form=v.lang&&v.verbBase&&v.label.match(/^(.+)(（(?:過去|過去分詞|過去・過去分詞)）)$/)
+ if(form)return verbLayout(el,form[1],form[2])
+ return standardLayout(el,v)
+}
+function make(v){
+ const el=document.createElement('div')
+ el.className='tile'+(v.lang?' jp':'')
+ const {w,h}=tileLayout(el,v)
+ el.style.width=w-2+'px';el.style.height=h-2+'px'
  const b={el,v,w,h,y:0,rest:false,mistakes:0}
  el.onpointerdown=e=>{if(e.isPrimary&&e.button===0){e.stopPropagation();select(b)}}
  el.onclick=e=>{e.stopPropagation();if(e.detail===0)select(b)}
@@ -858,7 +886,7 @@ function recap(groups,board){
  for(const a of board)if(a.mate)record(groups.missed,a,a.mate)
  return Object.entries(categories).map(([key,label])=>{
   const items=groups[key]
-  const heading=label+'　'+items.size+'件'
+  const heading=label+'　'+numberText(items.size)+'件'
   if(!items.size)return '<div class="emptyGroup">'+heading+'</div>'
   const rows=[...items.values()].map(words=>wordRow(words).outerHTML).join('')
   return '<details class="recap"><summary>'+heading+'</summary><div class="columns"><span>英単語</span><span>和訳</span></div>'+rows+'</details>'
@@ -942,7 +970,7 @@ function select(b){
  const gained=good?10*combo+pairScore(early?0:pairAge(a,b,elapsed,true),stage,a.mistakes+b.mistakes):C.incorrectScore
  points+=gained
  const msg=document.createElement('div')
- msg.className='pop';msg.textContent=good?'+'+gained:'× 透明＋1'
+ msg.className='pop';msg.textContent=good?'+'+numberText(gained):'× 透明＋1'
  msg.style.left=Math.min(b.x,235)+'px';msg.style.top=Math.max(50,b.y)+'px'
  field.append(msg);setTimeout(()=>msg.remove(),660)
  if(good){
@@ -1081,8 +1109,9 @@ function bounceCombo(){
 function boardInfo(){
  const hideCombo=reviewing||!combo
  if(comboDisplay.hidden!==hideCombo)comboDisplay.hidden=hideCombo
- if(!hideCombo&&comboNumber.textContent!==String(combo)){
-  comboNumber.textContent=combo
+ if(!hideCombo&&comboNumber.rawValue!==combo){
+  comboNumber.rawValue=combo
+  comboNumber.textContent=numberText(combo)
   comboDisplay.classList.toggle('longCombo',combo>=1000)
  }
  const disabled=!canSkip()
@@ -1104,6 +1133,12 @@ function boardInfo(){
 }
 function showText(id,value){
  const node=$(id)
+ if(typeof value==='number'){
+  if(node.rawValue===value)return
+  node.rawValue=value
+  value=numberText(value)
+  if(id==='score'||id==='count')node.classList.toggle('compact',value.length>=(id==='score'?7:5))
+ }
  if(node.textContent!==String(value))node.textContent=value
 }
 function render(){
@@ -1217,7 +1252,7 @@ function statusBar(){
  if(battle){
   document.body.dataset.side=battle.side
   $('side').textContent=labels[battle.side]
-  $('round').textContent=battle.round+'/'+(battle.survival?'∞':ROUNDS)
+  $('round').textContent=numberText(battle.round)+'/'+(battle.survival?'∞':ROUNDS)
  }else delete document.body.dataset.side
  syncView()
 }
@@ -1296,10 +1331,10 @@ function passTo(side){
  battle.side=side
  statusBar()
  document.body.classList.add('passing')
- const scores=battle.states.map((s,i)=>labels[i]+' '+s.points+'点').join('　')
+ const scores=battle.states.map((s,i)=>labels[i]+' '+numberText(s.points)+'点').join('　')
  const report=battle.report?'<p class="roundReport">'+battle.report+'</p>':''
- const extra=battle.extra[side]?'<b class="extraNotice">この手番に単語 ＋'+battle.extra[side]+'個</b>':''
- popup(labels[side]+'の番です','第'+battle.round+'ラウンド ／ '+(battle.survival?'∞':ROUNDS)+report+extra+'<b id="handoff">4</b>開始までの秒数<br><small>'+(scores?'累計　':'')+scores+'</small>',{'一時停止':pause})
+ const extra=battle.extra[side]?'<b class="extraNotice">この手番に単語 ＋'+numberText(battle.extra[side])+'個</b>':''
+ popup(labels[side]+'の番です','第'+numberText(battle.round)+'ラウンド ／ '+(battle.survival?'∞':ROUNDS)+report+extra+'<b id="handoff">4</b>開始までの秒数<br><small>'+(scores?'累計　':'')+scores+'</small>',{'一時停止':pause})
  last=performance.now();scheduleFrame()
 }
 function playTurn(){
@@ -1329,8 +1364,8 @@ function turnEnd(ended=false){
  const loser=first<second?0:1
  const count=Math.ceil(gap/EXTRA_COST)
  battle.extra[loser]+=count
- battle.report='第'+battle.round+'ラウンドの獲得点<br>先攻 '+first+'点　後攻 '+second+'点<br>'+
-  (gap?gap+'点差で'+labels[loser]+'に単語 ＋'+count+'個':'同点・追加なし')
+ battle.report='第'+numberText(battle.round)+'ラウンドの獲得点<br>先攻 '+numberText(first)+'点　後攻 '+numberText(second)+'点<br>'+
+  (gap?numberText(gap)+'点差で'+labels[loser]+'に単語 ＋'+numberText(count)+'個':'同点・追加なし')
  battle.round++
  passTo(0)
 }
@@ -1351,7 +1386,7 @@ function results(){
  const player=b?.points===a.points?'両者':labels[+(high>a.points)]
  const peak=Math.max(a.maxCombo,b?.maxCombo??0)
  const leader=b?.maxCombo===a.maxCombo?'両者':labels[+(peak>a.maxCombo)]
- const summary=battle.states.map((s,i)=>'<p>'+labels[i]+'　<strong>'+s.points+' 点</strong>　MAX COMBO '+s.maxCombo+'<br>正解 '+s.ok+'　誤答 '+s.ng+'</p>'+recap(s.groups,s.blocks)).join('')
+ const summary=battle.states.map((s,i)=>'<p>'+labels[i]+'　<strong>'+numberText(s.points)+' 点</strong>　MAX COMBO '+numberText(s.maxCombo)+'<br>正解 '+numberText(s.ok)+'　誤答 '+numberText(s.ng)+'</p>'+recap(s.groups,s.blocks)).join('')
  const buttons={'もう一度対戦':start,'先攻の正解モード':()=>inspectSide(0)}
  if(b)buttons['後攻の正解モード']=()=>inspectSide(1)
  buttons['タイトルへ']=home
@@ -1374,7 +1409,7 @@ function finish(title='ゲームオーバー'){
  logResults([{blocks,points,maxCombo}])
  save()
  active=false;syncScreen();finalTitle=title
- popup(title,award(points)+award(maxCombo,'',true)+'<strong>'+points+' 点　'+clock(elapsed)+'</strong><div class="maxCombo">MAX COMBO '+maxCombo+'</div><p>正解 '+ok+' 回　誤答 '+ng+' 回　正答率 '+(ok+ng?Math.round(100*ok/(ok+ng))+'%':'—')+'</p>'+recap(groups,blocks),{'正解モード':review,'再挑戦':start,'タイトルへ':home})
+ popup(title,award(points)+award(maxCombo,'',true)+'<strong>'+numberText(points)+' 点　'+clock(elapsed)+'</strong><div class="maxCombo">MAX COMBO '+numberText(maxCombo)+'</div><p>正解 '+numberText(ok)+' 回　誤答 '+numberText(ng)+' 回　正答率 '+(ok+ng?Math.round(100*ok/(ok+ng))+'%':'—')+'</p>'+recap(groups,blocks),{'正解モード':review,'再挑戦':start,'タイトルへ':home})
 }
 function pause(){
  if(lesson)return
@@ -1388,7 +1423,7 @@ function pause(){
  if(lesson)return
  if(!active){if(waiting)pause();return}
  statsStore.flush()
- active=false;syncScreen();popup('一時停止',clock(elapsed)+'　'+points+' 点',{'つづける':resume,'タイトルへ':home})
+ active=false;syncScreen();popup('一時停止',clock(elapsed)+'　'+numberText(points)+' 点',{'つづける':resume,'タイトルへ':home})
 }
 $('pause').onclick=()=>{
  if(reviewing){endReview();if(battle)return results();finish(finalTitle)}

@@ -30,6 +30,7 @@ small{display:block;font-size:12px}
 section{gap:12px;padding:10px 0}
 header{display:flex;align-items:center;justify-content:space-around;text-align:center;font-size:11px;padding:6px 0 9px}
 header b{display:block;font:900 20px monospace}
+header b.compact{font-size:16px;letter-spacing:-.5px}
 header button{padding:6px 12px;background:#ffdf47;box-shadow:0 2px}
 #frame{box-sizing:content-box;overflow:hidden;background:#f4ffffbc;box-shadow:0 4px}
 #field{width:360px;height:650px;position:relative;transform-origin:top left;background:radial-gradient(#31558920 1px,transparent 1px) 0 0/18px 18px}

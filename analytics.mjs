@@ -226,13 +226,14 @@ const metrics={
 }
 const sets={time:['ms'],score:['avg','high','maxCombo'],answers:['quick','answered','hinted','wrong','miss','questions','total']}
 const shortDate=(s,unit)=>unit==='month'?s.slice(2,7).replace('-','/') : +s.slice(5,7)+'/'+ +s.slice(8)
+export const numberText=new Intl.NumberFormat('ja-JP',{maximumFractionDigits:1}).format
 function format(key,n){
  if(n==null&&sets.score.includes(key))return '—'
  if(key==='ms'){
   const minutes=Math.floor((n||0)/60000)
   return Math.floor(minutes/60)+':'+pad(minutes%60)
  }
- return (n||0).toLocaleString('ja-JP',{maximumFractionDigits:1})+(['avg','high'].includes(key)?'点':key==='maxCombo'?' COMBO':key==='total'?'組':'回')
+ return numberText(n||0)+(['avg','high'].includes(key)?'点':key==='maxCombo'?' COMBO':key==='total'?'組':'回')
 }
 export function analysisView(modal,store,options,back){
  const get=id=>modal.querySelector('#'+id)
@@ -298,7 +299,7 @@ export function analysisView(modal,store,options,back){
  }
  function describe(){
   const p=points[selected]
-  get('aDate').textContent=p.date.slice(0,unit==='month'?7:10).replaceAll('-','/')+(unit==='week'?' の週':'')+' ・ '+(p.games||0)+'プレイ'
+  get('aDate').textContent=p.date.slice(0,unit==='month'?7:10).replaceAll('-','/')+(unit==='week'?' の週':'')+' ・ '+numberText(p.games||0)+'プレイ'
   get('aInfo').textContent=!rows.length?'この条件の記録はまだありません':group==='time'?'左右にスクロール ・ 期間をタップして確認':'グラフをタップして確認 ・ 項目を選んで比較'
   for(const key of sets[group]){
    const b=get('key_'+key)
@@ -331,7 +332,8 @@ export function analysisView(modal,store,options,back){
  function axis(id,max,unit){
   const raw=Math.max(1,max/4),power=10**Math.floor(Math.log10(raw))
   const limit=Math.ceil(raw/power)*power*4
-  get(id).innerHTML=Array.from({length:5},(_,j)=>'<span style="top:'+(top+height*j/4)+'px">'+(limit*(4-j)/4)+'</span>').join('')+'<b>'+unit+'</b>'
+  get(id).style.width=Math.max(41,numberText(limit).length*8+8)+'px'
+  get(id).innerHTML=Array.from({length:5},(_,j)=>'<span style="top:'+(top+height*j/4)+'px">'+numberText(limit*(4-j)/4)+'</span>').join('')+'<b>'+unit+'</b>'
   return limit
  }
  function chart(latest){
