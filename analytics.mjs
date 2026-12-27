@@ -19,16 +19,16 @@ export function series(rows,unit,now=new Date()){
  for(let date=periodKey(start,unit);date<=end;date=periodKey(start,unit)){
   const row=byDate.get(date)||{}
   total+=row.added||0
-  const questions=(row.quick||0)+(row.answered||0)+(row.hinted||0)+(row.wrong||0)+(row.miss||0)
-  points.push({...row,date,total,questions,ms:Math.floor((row.ms||0)/60000)*60000,avg:row.games?row.sum/row.games:null})
+  const questions=(row.quick||0)+(row.answered||0)+(row.hinted||0)+(row.wrong||0)+(row.timeout||0)
+  points.push({...row,date,total,questions,timeout:row.timeout??0,ms:Math.floor((row.ms||0)/60000)*60000,avg:row.games?row.sum/row.games:null})
   if(unit==='month')start.setMonth(start.getMonth()+1)
   else start.setDate(start.getDate()+step)
  }
  return points
 }
 const units=['day','week','month']
-const counts=['ms','quick','answered','hinted','wrong','miss','sum','games']
-const empty=()=>({ms:0,quick:0,answered:0,hinted:0,wrong:0,miss:0,sum:0,games:0,high:null,maxCombo:null,added:0})
+const counts=['ms','quick','answered','hinted','wrong','timeout','sum','games']
+const empty=()=>({ms:0,quick:0,answered:0,hinted:0,wrong:0,timeout:0,sum:0,games:0,high:null,maxCombo:null,added:0})
 function scopes(mode,difficulty,level){
  const result=[]
  for(const m of ['*',mode])for(const d of ['*',difficulty])for(const l of ['*',level])result.push([m,d,l].join('/'))
@@ -159,7 +159,7 @@ function soloOnly(db,legacy){
  })
 }
 function merge(row,delta){
- for(const field of counts)row[field]+=delta[field]
+ for(const field of counts)row[field]=(row[field]??0)+(delta[field]??0)
  if(delta.maxCombo!=null)row.maxCombo=Math.max(row.maxCombo??0,delta.maxCombo)
  if(delta.games)row.high=Math.max(row.high??0,delta.high)
 }
@@ -222,9 +222,9 @@ export function analytics(history){
 const metrics={
  ms:['選択期間のプレイ時間','#1667be'],avg:['平均得点','#176ad1'],high:['最高得点','#ce4923'],maxCombo:['最高コンボ','#7940bc'],
  quick:['即答','#176ad1'],answered:['通常正解','#08836e'],hinted:['ヒント後','#d06800'],
- wrong:['誤答','#d52d50'],miss:['未回答','#7651ae'],questions:['出題数','#944517'],total:['累計回答ペア','#214584']
+ wrong:['誤答','#d52d50'],timeout:['時間切れ','#a83e87'],questions:['出題数','#944517'],total:['累計回答ペア','#214584']
 }
-const sets={time:['ms'],score:['avg','high','maxCombo'],answers:['quick','answered','hinted','wrong','miss','questions','total']}
+const sets={time:['ms'],score:['avg','high','maxCombo'],answers:['quick','answered','hinted','wrong','timeout','questions','total']}
 const shortDate=(s,unit)=>unit==='month'?s.slice(2,7).replace('-','/') : +s.slice(5,7)+'/'+ +s.slice(8)
 export const numberText=new Intl.NumberFormat('ja-JP',{maximumFractionDigits:1}).format
 function format(key,n){
@@ -245,7 +245,7 @@ export function analysisView(modal,store,options,back){
  '<div id="aHead"><strong id="aDate"></strong><button id="latest">最新へ ›</button></div>'+
  '<div id="aPlot"><div id="aAxis"></div><div id="aScroll" tabindex="0" aria-label="時系列グラフ。左右にスクロール"><div id="aTrack"></div></div><div id="comboAxis" hidden></div></div>'+
  '<small id="aInfo" role="status"></small><div id="aKeys"></div>'+
- '<div id="aTotal" hidden><span>総プレイ時間（全期間）</span><strong></strong></div><div id="aNotes"><h3>集計の見方</h3>端末の現地時間で集計。週は月曜始まりです。ひとり用のみが対象です。得点と最高コンボはプレイ終了日に集計します。最高コンボは期間内の最長連続正解数です。記録がない期間は「—」で表示します。一時停止・案内中の時間は含みません。総プレイ時間は絞り込み条件に合う全期間の合計です。時間は集計後に秒を切り捨てて「時間：分」で表示します。<br>出題数は即答・通常正解・ヒント後正解・誤答・未回答の延べ回数の合計です。誤答は選び間違い1回、未回答は凍結したペアと終了時に残った回答可能なペアです。累計は初回からの正解・誤答・未回答で経験した英単語と訳の組数です。誤答時は選んだ両方の語を含みます。<br>対戦分の除外で初出日を特定できないペアは更新日の累計に含みます。以前の履歴で判別できるペアは、更新時に全条件合計の累計に引き継ぎます。日別の推移と絞り込みは分析機能の利用開始以降が対象です。</div></div>'
+ '<div id="aTotal" hidden><span>総プレイ時間（全期間）</span><strong></strong></div><div id="aNotes"><h3>集計の見方</h3>端末の現地時間で集計。週は月曜始まりです。ひとり用のみが対象です。得点と最高コンボはプレイ終了日に集計します。最高コンボは期間内の最長連続正解数です。記録がない期間は「—」で表示します。一時停止・案内中の時間は含みません。総プレイ時間は絞り込み条件に合う全期間の合計です。時間は集計後に秒を切り捨てて「時間：分」で表示します。<br>出題数 ＝ 即答 ＋ 通常正解 ＋ ヒント後 ＋ 誤答 ＋ 時間切れ。いずれも延べ回数です。誤答は選び間違い1回、時間切れはペアが石になるたびに1回と数えます。終了時に残っているだけのペアは数えません。累計回答ペアは正解・誤答・時間切れを経験した組数です。誤答時は選んだ両方の語を含みます。<br>対戦分の除外で初出日を特定できないペアは更新日の累計に含みます。以前の履歴で判別できるペアは、更新時に全条件合計の累計に引き継ぎます。日別の推移と絞り込みは分析機能の利用開始以降が対象です。</div></div>'
  get('aBack').onclick=back
  get("aHome").onclick=()=>modal.close()
  const prefKey='word-drop-view:'+location.pathname.replace(/index\.html$/,'')

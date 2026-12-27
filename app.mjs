@@ -137,17 +137,17 @@ $('help').onclick=()=>popup('遊び方',`<span class="sample">apple</span> ＋ <
 <li>青と赤から同じ意味のペアを選ぼう。上の待機中なら100点、落下中は90点、着地後は残り時間に応じて89〜2点です。</li>
 <li>右下のSKIP ▼▼を押すと、待ち時間だけを飛ばし、今の速度ですぐに落下を始めます。落下中も回答でき、次の単語を落とす空きがあれば続けてSKIPできます。</li>
 <li>選択中は黄色の枠が付きます。選んだ単語、背景、左下の「選択解除 ×」で解除できます。</li>
-<li>連続正解でコンボ！ 1回目は＋10点、2回目は＋20点と、毎回コンボ数×10点が加算されます。誤答か凍結でリセットされます。</li>
+<li>連続正解でコンボ！ 1回目は＋10点、2回目は＋20点と、毎回コンボ数×10点が加算されます。誤答か時間切れでリセットされます。</li>
 <li>誤答すると2枚目と同じ形の透明ブロックが1個落ちます。誤答したブロックの得点は毎回半減します（最低2点）。</li>
-<li>ペアが盤面に揃うと通常は${C.warnAfter/1000}秒でオレンジに点滅し、${C.freezeAfter/1000}秒で石になり、透明ブロックが${C.freezePenalty}個落ちます。点滅は凍結が近いほど速くなります。</li>
+<li>ペアが盤面に揃うと通常は${C.warnAfter/1000}秒でオレンジに点滅し、${C.freezeAfter/1000}秒で時間切れになり、ペアが石に変わって、透明ブロックが${C.freezePenalty}個落ちます。点滅は時間切れが近いほど速くなります。</li>
 <li>石をタップすると、対になる石が緑に光ります。光った石をタップして復習すると、2枚とも透明になります。復習するまで石は残ります。復習は得点になりません。</li>
 <li>正解するたびに、消したペアのどちらかに一番近い透明ブロックを1つ消せます。</li>
 <li>銀色ブロックの出現率は${silverRate*100}％です。正解すると落下中も含めて透明ブロックが全部消えます。</li>
-<li>10問正解ごとに上限なく少しずつ加速。混雑時は落下間隔や警告・凍結までの時間が最大25％延びます。</li>
+<li>10問正解ごとに上限なく少しずつ加速。混雑時は落下間隔や警告・時間切れまでの時間が最大25％延びます。</li>
 <li>赤い点線は2行ブロックの高さを示す警告の目安です。DANGER! 中は空きが少ないほど背景の赤い点滅が速くなります。点線を越えても続けられます。落下時に待機ブロックが入る場所がどこにもないと、そのブロックが点滅してゲームオーバーになります。</li>
 <li>時間制は指定時間まで生き残ればクリア。対戦は個人の学習履歴を使いません。${duelRule}</li></ol>`)
 data.mix??={...defaultMix}
-const mixNames={fresh:'新規単語',quick:'即答',answered:'通常正解',expired:'凍結',ng:'誤答',hinted:'ヒント後正解'}
+const mixNames={fresh:'新規単語',quick:'即答',answered:'通常正解',expired:'時間切れ',ng:'誤答',hinted:'ヒント後正解'}
 function settings(){
  popup('設定','<h3>出題優先度｜ひとり用</h3><div id="mix"></div><small id="mixNote"></small><div id="sourceRow"></div>')
  const sliders=[]
@@ -503,10 +503,30 @@ function adviceCard(){
  const percent=seen&&100*seen<total?'1%未満':Math.floor(100*seen/total)+'%'
  return '<aside class="advice"><b>★ 学習アドバイス</b><div>'+progress+message+'</div><small>この範囲で回答・時間切れを経験したペア（累計）</small><progress value="'+seen+'" max="'+total+'"></progress> '+numberText(seen)+' / '+numberText(total)+'組（'+percent+'）</aside>'
 }
-function missed(a,b){
- if(a.missRecorded)return
- a.missRecorded=true
- statsStore.event('miss',a.v.sense)
+function revealAdvice(){
+ const card=modal.querySelector('.celebrate')
+ if(!card||matchMedia('(prefers-reduced-motion: reduce)').matches)return
+ const advice=modal.querySelector('.advice')
+ const line=advice.querySelector('div')
+ const text=line.textContent
+ // Keep the complete text in the layout so the review list never moves.
+ const chars=Array.from(text)
+ const step=Math.min(35,2600/chars.length)
+ const delay=Math.max(0,...card.getAnimations({subtree:true}).map(a=>a.effect.getComputedTiming().endTime))
+ line.replaceChildren(...chars.map((char,i)=>{
+  const span=document.createElement('span')
+  span.textContent=char
+  span.style.setProperty('--reveal',delay+i*step+'ms')
+  return span
+ }))
+ const showAll=()=>{line.textContent=text}
+ advice.addEventListener('click',showAll,{once:true})
+ line.lastChild.addEventListener('animationend',showAll,{once:true})
+}
+function recordTimeout(a,b){
+ if(a.timeoutRecorded)return
+ a.timeoutRecorded=true
+ statsStore.event('timeout',a.v.sense)
  learn(a.v.lang?b.v:a.v,'expired')
 }
 const wordTiles=()=>blocks.filter(t=>!t.glass)
@@ -780,7 +800,7 @@ function checkLesson(){
  }
  if(!done.stone){
   const stone=blocks.find(t=>ordinary(t)&&t.frozen&&elapsed-t.seenAt>=1000)
-  if(stone)return focusLesson('stone',[stone,stone.mate],'石を選んで、緑に光る相手をタップしよう。復習すると2枚とも透明になるよ')
+  if(stone)return focusLesson('stone',[stone,stone.mate],'時間切れで石になったよ！ 石を選んで、緑に光る相手をタップすると、2枚とも透明になるよ')
  }
  if(!done.silver){
   const ready=t=>t.rare&&elapsed-t.seenAt>=2000
@@ -819,7 +839,7 @@ function tickPairs(dt,factor){
     t.frozen=true
     t.el.classList.add('frozen')
    }
-   missed(a,b)
+   recordTimeout(a,b)
    const frozenAt=Date.now()
    for(const t of [a,b]){
     t.s.expired=(t.s.expired||0)+1
@@ -827,11 +847,11 @@ function tickPairs(dt,factor){
     if(!battle)writer.mark(t.v)
    }
    save()
-   record(groups.missed,a,b)
+   record(groups.frozen,a,b)
    penalize(a,C.freezePenalty)
    const msg=document.createElement('div')
    msg.className='pop freezeNotice'
-   msg.textContent='凍結　＋'+C.freezePenalty+'個'
+   msg.textContent='時間切れ　＋'+C.freezePenalty+'個'
    field.append(msg);setTimeout(()=>msg.remove(),1300)
   }
  }
@@ -884,7 +904,7 @@ function endReview(){
  $('pause').textContent='Ⅱ'
  $('pause').setAttribute('aria-label','一時停止')
 }
-const categories={missed:'消せなかった単語',wrong:'間違えた単語',slow:'時間がかかった単語',answered:'通常正解',quick:'即答'}
+const categories={frozen:'時間切れになった単語',wrong:'間違えた単語',slow:'時間がかかった単語',answered:'通常正解',quick:'即答'}
 function record(group,a,b){
  const words=b?(a.v.lang?[b,a]:[a,b]).map(t=>t.v.label):translation(a)
  group.set(JSON.stringify(words),words)
@@ -909,9 +929,7 @@ function showPair(words,note){
  status.textContent=note
  hint.replaceChildren(wordRow(words),status)
 }
-function recap(groups,board){
- // Keep the final pairs even after they are removed in answer mode.
- for(const a of board)if(a.mate)record(groups.missed,a,a.mate)
+function recap(groups){
  return Object.entries(categories).map(([key,label])=>{
   const items=groups[key]
   const heading=label+'　'+numberText(items.size)+'件'
@@ -1400,15 +1418,6 @@ function turnEnd(ended=false){
  battle.round++
  passTo(0)
 }
-function logResults(states){
- if(scored)return
- scored=true
- for(const state of states){
-  if(!state)continue
-  for(const tile of state.blocks)if(tile.mate&&!tile.missRecorded)statsStore.event('miss',tile.v.sense)
-  statsStore.score(state.points,state.maxCombo)
- }
-}
 // Roll each digit independently. Keep the final value available to screen readers.
 function resultCard({points,maxCombo,ok,ng,elapsed},endless,animate,player=''){
  function stat(label,value,delay){
@@ -1434,7 +1443,7 @@ function results(){
  const player=b?.points===a.points?'両者':labels[+(high>a.points)]
  const peak=Math.max(a.maxCombo,b?.maxCombo??0)
  const leader=b?.maxCombo===a.maxCombo?'両者':labels[+(peak>a.maxCombo)]
- const summary=battle.states.map((s,i)=>resultCard(s,battle.survival,!battle.presented,labels[i])+recap(s.groups,s.blocks)).join('')
+ const summary=battle.states.map((s,i)=>resultCard(s,battle.survival,!battle.presented,labels[i])+recap(s.groups)).join('')
  battle.presented=true
  const buttons={'もう一度対戦':start,'先攻の正解モード':()=>inspectSide(0)}
  if(b)buttons['後攻の正解モード']=()=>inspectSide(1)
@@ -1456,10 +1465,14 @@ function resume(){modal.close();last=performance.now();active=true;syncScreen();
 function finish(title='ゲームオーバー'){
  if(battle)return turnEnd(true)
  const card=resultCard({points,maxCombo,ok,ng,elapsed},!Number.isFinite(durationLimit),!scored)
- logResults([{blocks,points,maxCombo}])
+ if(!scored){
+  scored=true
+  statsStore.score(points,maxCombo)
+ }
  save()
  active=false;syncScreen();finalTitle=title
- popup(title,card+award(points)+award(maxCombo,'',true)+adviceCard()+recap(groups,blocks),{'正解モード':review,'再挑戦':start,'タイトルへ':home})
+ popup(title,card+award(points)+award(maxCombo,'',true)+adviceCard()+recap(groups),{'正解モード':review,'再挑戦':start,'タイトルへ':home})
+ revealAdvice()
 }
 function pause(){
  if(lesson)return

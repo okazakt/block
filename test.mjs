@@ -503,7 +503,11 @@ assert.equal(periodKey(new Date(2024,1,29),'month'),'2024-02-01')
 {
  const [blank,,,,,today]=series([{date:'2026-01-10',quick:3,answered:4,hinted:2,wrong:1,miss:5,ms:3659999}],'day',new Date(2026,0,10))
  assert.equal(blank.questions,0)
- assert.equal(today.questions,15)
+ assert.equal(today.questions,10)
+ assert.equal(today.timeout,0)
+ const split=series([{...today,timeout:2}],'day',new Date(2026,0,10)).at(-1)
+ assert.equal(split.timeout,2)
+ assert.equal(split.questions,12)
  assert.equal(today.ms,3600000)
 }
 

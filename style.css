@@ -349,3 +349,7 @@ dialog:has(.recap,.emptyGroup) .popupBody{flex:1}
 @keyframes scorePop{45%{transform:scale(1.12)}}
 @keyframes scoreStar{from{transform:scale(0) rotate(-100deg)}60%{transform:scale(1.38) rotate(10deg)}}
 @keyframes scoreShine{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
+@media(prefers-reduced-motion:no-preference){
+ .advice div span{animation:adviceLetter 1ms step-end var(--reveal) backwards}
+}
+@keyframes adviceLetter{from{color:transparent}to{color:inherit}}
