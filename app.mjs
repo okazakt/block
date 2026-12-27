@@ -2,7 +2,7 @@ import {courses,buildCourse,japaneseDisplay} from './courses.mjs'
 import {loadProgress,progressWriter,exportProgress,parseBackup,restoreProgress} from './progress.mjs'
 import {analytics,analysisView} from './analytics.mjs'
 let statsStore,scored=false
-import {decodeProgress,defaultMix,nearestGlass,warningPeriod,migrateSenses,vocabulary,previousPractice,notePractice,soloPicker,config as C,dictionary,initial,draw,step,match,W,H,line,maxTileHeight,rescueWord,landing,pairPhase,excludeRecent,retirePair,difficulties,setDifficulty,splitDeck,pairAge,advancePair,pace,pairScore,crowdFactor,studyRows,reviewList} from './engine.mjs'
+import {duelPick,assistedTap,decodeProgress,defaultMix,nearestGlass,warningPeriod,migrateSenses,vocabulary,previousPractice,notePractice,soloPicker,config as C,dictionary,initial,draw,step,match,W,H,line,maxTileHeight,rescueWord,landing,pairPhase,excludeRecent,retirePair,difficulties,setDifficulty,splitDeck,pairAge,advancePair,pace,pairScore,crowdFactor,studyRows,reviewList} from './engine.mjs'
 const silverRate=0.01
 const $=id=>document.getElementById(id)
 const modal=$('modal'),field=$('field')
@@ -550,7 +550,7 @@ function reserve(){
  const board=boardWords()
  const rescue=danger()&&rescueWord(deck,board,next,ages(),excluded)
  const choose=options=>practice.choose(options,sequence)
- const drawNext=lang=>draw(deck[lang],board,false,ages(),excluded,practice?choose:undefined)
+ const drawNext=lang=>draw(deck[lang],board,false,ages(),excluded,practice?choose:duelPick)
  let result=rescue?{word:rescue}:drawNext(next)
  if(!result.word){
   const partner=rescueWord(deck,board,next,ages())
@@ -896,6 +896,15 @@ for(const type of ['pointerdown','pointermove','keydown','click']){
   if(!active){e.stopImmediatePropagation();e.preventDefault()}
  },true)
 }
+// Real tile taps keep their own handler. Only rescue misses on the board.
+field.addEventListener('pointerdown',e=>{
+ if(e.target!==field||!active||reviewing||lesson||modal.open||!e.isPrimary||e.button!==0)return
+ const hit=assistedTap(blocks,e.clientX,e.clientY,b=>b.el.getBoundingClientRect())
+ if(hit){
+  e.stopPropagation()
+  select(hit)
+ }
+})
 // Clear on the empty board and the gutters, including the safe-area margins.
 document.addEventListener('pointerdown',e=>{
  if(lesson||!chosen||(!active&&!reviewing)||modal.open||!e.isPrimary||e.button!==0)return
@@ -1266,7 +1275,7 @@ function newBoard(pool){
  field.replaceChildren(rail);preview=null;blocks=[];groups=Object.fromEntries(Object.keys(categories).map(key=>[key,new Map()]))
  pending=[];sequence=elapsed=next=ok=ng=points=combo=maxCombo=locked=0;due=C.dropInterval
  beginCycle(pool)
- const opening=initial(deck,deck[0].length<40,practice?.choose)
+ const opening=initial(deck,deck[0].length<40,practice?.choose??duelPick)
  const easy=data.difficulty==='easy'
  if(easy){
   // Mix both languages before filtering out tiles that need a third layer.

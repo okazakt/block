@@ -534,3 +534,22 @@ import {progressWriter,parseBackup} from './progress.mjs'
  await assert.rejects(parseBackup(new Blob(['{}'])))
  await assert.rejects(parseBackup(new Blob(['{"format":"word-drop-learning-v1","created":"2026-01-01","records":{},"checksum":"invalid"}'])))
 }
+
+import {assistedTap} from './engine.mjs'
+{
+ const falling={left:100,top:100,right:170,bottom:145,rest:false}
+ const hit=(x,y,...others)=>assistedTap([falling,...others],x,y,b=>b)
+ assert.equal(hit(88,110),falling)
+ assert.equal(hit(120,89),falling)
+ assert.equal(hit(120,158),null)
+ const below={...falling,top:169,bottom:214,rest:true}
+ assert.equal(hit(120,89,below),null)
+ assert.equal(hit(120,89,{...below,glass:true}),null)
+ assert.equal(hit(120,89,{...below,rest:false}),null)
+ assert.equal(hit(120,89,{...below,top:170}),falling)
+ for(const flag of ['rest','glass','frozen']){
+  falling[flag]=true
+  assert.equal(hit(120,89),null)
+  falling[flag]=false
+ }
+}

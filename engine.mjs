@@ -273,6 +273,15 @@ export function studyWeight(record,now){
  return base*repeat*(1+days/(days+60))
 }
 export const defaultMix={fresh:5,quick:1,answered:3,expired:10,ng:8,hinted:6}
+// Apply the practice ratio only to new questions, never to a waiting partner.
+export function practicePool(options,random=Math.random){
+ const forms=options.filter(v=>v.verbBase)
+ if(!forms.length||forms.length===options.length)return options
+ return random()<.075?forms:options.filter(v=>!v.verbBase)
+}
+export function duelPick(options){
+ return pick(practicePool(options))
+}
 export function soloPicker(deck,records,now=Date.now(),random=Math.random,mix,balance=false){
  const category=new Map(deck.flat().map(v=>[v,records['0'+(v.sense??englishFaces(v)[0].label)]?.result||'fresh']))
  const weights=new Map(deck.flat().map(v=>[v,Math.max(...englishFaces(v).map(w=>studyWeight(records['0'+(w.sense??w.label)],now)))]))
@@ -316,6 +325,7 @@ export function soloPicker(deck,records,now=Date.now(),random=Math.random,mix,ba
    }
   }
   if(balance){
+   pool=practicePool(pool,random)
    let first=turns.get(pool[0])
    for(const v of pool){
     const turn=turns.get(v)
@@ -511,4 +521,21 @@ export function decodeProgress(raw){
   delete data.packedV1
  }
  return data
+}
+
+// Client coordinates keep the tolerance constant under scaling and rotation.
+// Two expanded targets must never overlap, even beside a noninteractive tile.
+export function assistedTap(blocks,x,y,rectOf,margin=12){
+ for(const tile of blocks){
+  if(tile.rest||tile.glass||tile.frozen)continue
+  const a=rectOf(tile)
+  if(x<a.left-margin||x>a.right+margin||y<a.top-margin||y>a.bottom+margin)continue
+  const isolated=blocks.every(other=>{
+   if(other===tile)return true
+   const b=rectOf(other)
+   return Math.max(a.left-b.right,b.left-a.right,a.top-b.bottom,b.top-a.bottom)>2*margin
+  })
+  if(isolated)return tile
+ }
+ return null
 }

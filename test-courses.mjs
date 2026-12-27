@@ -20,7 +20,16 @@ for(const [id,label,names] of courses){
  }
  const word=(en,ja)=>deck[0].find(v=>v.label===en&&[...v.links][0].label===ja)
  if(id===11)assert(word('nose','はな').ban.has(word('flower','はな')))
- if(id===61)assert(word('went','行く（過去）')&&word('gone','行く（過去分詞）'))
+ if(id===31)assert(word('went','行く（過去）')&&!word('gone','行く（過去分詞）'))
+ if(id===32)assert(word('gone','行く（過去分詞）'))
+ if(id===34||id===70){
+  const family=[word('go','行く'),word('went','行く（過去）'),word('gone','行く（過去分詞）')]
+  for(const a of family)for(const b of family)if(a!==b){
+   for(const x of [a,...a.links])for(const y of [b,...b.links])assert(x.ban.has(y))
+  }
+ }
+ if(id<30)assert(!deck[0].some(v=>v.verbBase))
+ if(id>=31&&id<=44)assert(deck[0].some(v=>v.verbBase))
  if(id===70)assert(word('big','大きい').ban.has(word('large','広い')))
 }
 import {soloPicker} from './engine.mjs'
@@ -37,3 +46,13 @@ for(const [en,original,display] of [['one','一','1'],['one','一つの','1つ�
  assert(match(jp,[...jp.links][0]))
 }
 for(const label of ['一緒に','十分な','一般的な','三角形','万力','一度'])assert.equal(japaneseDisplay(label),label)
+
+import {practicePool} from './engine.mjs'
+assert(!courses.some(([id])=>id===61))
+const mixed=[{verbBase:'go'},{}]
+assert.equal(practicePool(mixed,()=>.07)[0],mixed[0])
+assert.equal(practicePool(mixed,()=>.08)[0],mixed[1])
+assert.equal(practicePool([mixed[0]],()=>.9)[0],mixed[0])
+const forms=['J1','J2','J3','H1','H2','H3'].flatMap(key=>json('packs/'+key)).filter(r=>r[3])
+assert.equal(new Set(forms.map(r=>r[3])).size,133)
+assert.equal(new Set(forms.map(r=>JSON.stringify(r.slice(0,2)))).size,191)
