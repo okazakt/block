@@ -1,4 +1,4 @@
-import {courses,buildCourse} from './courses.mjs'
+import {courses,buildCourse,japaneseDisplay} from './courses.mjs'
 import {loadProgress,progressWriter,exportProgress,parseBackup,restoreProgress} from './progress.mjs'
 import {analytics,analysisView} from './analytics.mjs'
 let statsStore,scored=false
@@ -283,7 +283,7 @@ const historyViews=[
 function historyDetail({labels,stats,result}){
  const detail=document.createElement('details')
  const summary=document.createElement('summary')
- for(const text of labels){
+ for(const text of [labels[0],japaneseDisplay(labels[1])]){
   const cell=document.createElement('span')
   cell.textContent=text
   summary.append(cell)
@@ -460,7 +460,8 @@ const ages=()=>new Map(wordTiles().map(b=>[b.v,sequence-b.arrived]))
 function observe(b){
  if(b.s)return
  const v=b.v,history=battle?{}:data.history
- b.s=history[v.lang+v.sense]??={label:v.label,answers:[...v.links][0].label,n:0,ok:0,ng:0,ms:0}
+ const [answer]=v.links
+ b.s=history[v.lang+v.sense]??={label:v.originalLabel??v.label,answers:answer.originalLabel??answer.label,n:0,ok:0,ng:0,ms:0}
  b.s.n++;b.s.last=Date.now()
  if(!battle)writer.mark(v)
 }

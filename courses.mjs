@@ -16,5 +16,30 @@ export function buildCourse(id,parts,conflicts,senses){
   seen.add(key)
   rows.push({english,japanese,level:id,blocked:excluded?excluded.split('|'):[]})
  }
- return senseDeck(rows,id,conflicts,{...senses,extra:{}},true)
+ const deck=senseDeck(rows,id,conflicts,{...senses,extra:{}},true)
+ for(const tile of deck[1]){
+  tile.originalLabel=tile.label
+  tile.label=japaneseDisplay(tile.label)
+ }
+ return deck
+}
+
+// Convert only complete numerical expressions. The original spelling remains
+// the key for conflicts, history and analytics (e.g. 十分な is not 10分な).
+const numberLabels=new Map([['ゼロ','0'],['零度','0度'],['零点','0点'],['零の','0の'],
+ ['百','100'],['千','1,000'],['百万','100万'],['十億','10億'],['一兆','1兆']])
+const digits='〇一二三四五六七八九'
+for(let i=1;i<=99;i++){
+ const tens=Math.floor(i/10)
+ const kanji=(tens>1?digits[tens]:'')+(tens?'十':'')+(i%10?digits[i%10]:'')
+ numberLabels.set(kanji,String(i))
+}
+for(const [kanji,value] of [...numberLabels]){
+ if(!/^[一二三四五六七八九十百千万億兆]+$/.test(kanji))continue
+ for(const suffix of ['の','つの','月','番目の','位','回','倍','倍に','倍の','倍になる','倍にする','代の若者','分の一']){
+  numberLabels.set(kanji+suffix,suffix==='分の一'?'1/'+value:value+suffix)
+ }
+}
+export function japaneseDisplay(label){
+ return numberLabels.get(label)??label
 }

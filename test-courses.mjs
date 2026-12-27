@@ -28,3 +28,12 @@ const sample=buildCourse(31,[[['get','得る',''],['get','なる',''],['apple','
 const picker=soloPicker(sample,{},0,Math.random,{fresh:5},true)
 const selected=Array.from({length:200},(_,i)=>picker.choose(sample[i%2]))
 assert.equal(selected.filter(v=>JSON.parse(v.sense)[0]==='get').length,100)
+import {japaneseDisplay} from './courses.mjs'
+const numbers=buildCourse(31,[json('packs/J1')],json('conflicts'),json('senses'))
+for(const [en,original,display] of [['one','一','1'],['one','一つの','1つの'],['nineteen','十九','19'],['nineteen','十九の','19の'],['May','五月','5月'],['second','二番目の','2番目の']]){
+ const jp=numbers[1].find(v=>v.sense===JSON.stringify([en,original]))
+ assert.equal(jp.label,display)
+ assert.equal(jp.originalLabel,original)
+ assert(match(jp,[...jp.links][0]))
+}
+for(const label of ['一緒に','十分な','一般的な','三角形','万力','一度'])assert.equal(japaneseDisplay(label),label)
