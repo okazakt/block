@@ -1,13 +1,13 @@
 import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import {englishCourses,kidsOnly} from './en.mjs'
-import {courses,buildCourse} from './courses.mjs'
+import {courses,buildCourse,koreanCourses} from './courses.mjs'
 import {splitDeck,initial,match} from './engine.mjs'
 const json=name=>JSON.parse(readFileSync(new URL(name+'.json',import.meta.url)))
 const conflicts=json('conflicts'),senses=json('senses'),counts=json('packs/counts')
 const progress=json('packs/progress')
 for(const key of Object.keys(counts))assert.deepEqual(progress[key],json('packs/'+key).map(row=>row.slice(0,2)))
-for(const [id,label,names] of [...courses,...englishCourses,...kidsOnly]){
+for(const [id,label,names] of [...courses,...englishCourses,...kidsOnly,...koreanCourses]){
  const keys=names.split(' ')
  const deck=buildCourse(id,keys.map(k=>json('packs/'+k)),conflicts,senses)
  assert.equal(deck[0].length,keys.reduce((n,k)=>n+counts[k],0))
@@ -15,7 +15,8 @@ for(const [id,label,names] of [...courses,...englishCourses,...kidsOnly]){
   assert.equal(v.links.size,1)
   assert(!v.ban.has([...v.links][0]))
  }
- if(id>=121)for(const v of deck[1]){
+ if(id>=203)for(const v of deck[0])assert.match(v.reading,/^[ァ-ヺー]+$/)
+ if(id>=121&&id<200)for(const v of deck[1]){
   assert.match(v.reading,/^[ぁ-んー]+$/)
   assert(!v.verbBase)
  }
@@ -210,3 +211,9 @@ assert.equal(new Map(progress.NW).get('学校'),'がっこう')
 assert.equal(languageFor('EN-kids',['en-US']),'EN-kids')
 const alphabet=new Set(progress.NE.flatMap(([,word])=>[...word]))
 assert.equal([...alphabet].sort().join(''),'abcdefghijklmnopqrstuvwxyz')
+import {combineTargets} from './analytics.mjs'
+const [mixedTargets]=combineTargets([{date:'2026-12-28',ms:1000,games:2,sum:14,added:2,high:10,maxCombo:1}],[{date:'2026-12-28',ms:500,games:1,sum:9,added:1,high:9,maxCombo:3}])
+assert.deepEqual([mixedTargets.ms,mixedTargets.games,mixedTargets.sum,mixedTargets.added,mixedTargets.high,mixedTargets.maxCombo],[1500,3,23,3,10,3])
+const krWords=new Set(['KR1','KR2','KR3'].flatMap(k=>progress[k].map(JSON.stringify)))
+assert.equal(krWords.size,3800)
+for(const k of ['KRD','KRT','KRF','KRS','KRL','KRM'])for(const pair of progress[k])assert(krWords.has(JSON.stringify(pair)))

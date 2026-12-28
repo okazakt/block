@@ -1,6 +1,6 @@
 import * as EN from './en.mjs'
 import {languageFor,adultCourses,childCourses,showReadings,reading,guides,labels as childLabels} from './kids.mjs'
-import {progressResult,courses,studyAdvice,buildCourse,japaneseDisplay} from './courses.mjs'
+import {progressResult,courses,koreanCourses,studyAdvice,buildCourse,japaneseDisplay} from './courses.mjs'
 import {loadProgress,progressWriter,exportProgress,parseBackup,restoreProgress} from './progress.mjs'
 import {analytics,analysisView,numberText,answerColors} from './analytics.mjs'
 let statsStore,scored=false
@@ -51,12 +51,14 @@ data.language=languageFor(data.language,navigator.languages?.length?navigator.la
 const child=data.language==='JPこども'
 const enKids=data.language==='EN-kids'
 const en=enKids||data.language==='EN'
-const ranges=enKids?EN.kidsCourses:en?EN.englishCourses:child?childCourses(courses):adultCourses(courses)
+const jp=data.language==='JP'
+const target=()=>data.level>=200?'ko':'en'
+const ranges=enKids?EN.kidsCourses:en?EN.englishCourses:child?childCourses(courses):[...adultCourses(courses),...koreanCourses]
 const rangeName=()=>(ranges.find(([id])=>id===data.level)??courses.find(([id])=>id===data.level))[1]
 const ui=text=>en?EN.labels[text]??text:child?childLabels[text]??text:text
 const kanaGame=()=>[15,16,103,104,105].includes(data.level)
-const courseById=id=>[...courses,...EN.englishCourses,...EN.kidsOnly].find(([key])=>key===id)
-const columns=()=>en?(kanaGame()?['Picture','Name']:EN.guidedKana(data.level)?['Picture','Kana']:EN.isKanji(data.level)?['Kanji','Reading']:['English','Japanese']):kanaGame()?['え','なまえ']:child?['えいご','にほんご']:['英単語','和訳']
+const courseById=id=>[...courses,...koreanCourses,...EN.englishCourses,...EN.kidsOnly].find(([key])=>key===id)
+const columns=()=>target()==='ko'?['韓国語',data.level<=202?'絵・読み':'日本語']:en?(kanaGame()?['Picture','Name']:EN.guidedKana(data.level)?['Picture','Kana']:EN.isKanji(data.level)?['Kanji','Reading']:['English','Japanese']):kanaGame()?['え','なまえ']:child?['えいご','にほんご']:['英単語','和訳']
 let readings
 $('language').textContent='🌐 '+data.language
 $('language').onclick=()=>openLanguage()
@@ -91,8 +93,8 @@ if(child){
 if(en){
  if(enKids)document.body.classList.add('kids')
  document.documentElement.lang='en'
- document.title='PairWords | Learn Japanese'
- document.querySelector('.tag').textContent='Learn Japanese'
+ document.title='PairWords | Word Matching Game'
+ document.querySelector('.tag').textContent='Word Matching Game'
  for(const [id,label] of Object.entries({solo:'Solo',duel:'Two players',help:'How to play',stats:enKids?'My progress':'History',settings:'Settings',start:enKids?'▶ Play':'▶ Start',cancelSelection:'Clear ×'}))$(id).lastChild.textContent=label
  $('score').parentElement.firstChild.textContent='Score'
  $('pause').setAttribute('aria-label','Pause')
@@ -105,14 +107,42 @@ const choices={
 }
 if(!ranges.some(([id])=>id===data.level))data.level=enKids?105:en?101:child?15:31
 let packCounts,progressKeys
+function languageTabs(anchor,current,select,all=false){
+ const tabs=document.createElement('div')
+ tabs.className='studyLanguages'
+ tabs.setAttribute('role','group')
+ tabs.setAttribute('aria-label','学習言語')
+ for(const [key,label] of [['all','すべて'],['en','英語'],['ko','韓国語']]){
+  if(key==='all'&&!all)continue
+  const b=document.createElement('button')
+  b.textContent=label
+  b.dataset.target=key
+  b.setAttribute('aria-pressed',key===current)
+  b.onclick=()=>{if(key!==current)select(key)}
+  tabs.append(b)
+ }
+ anchor.after(tabs)
+}
 function bindChoice(button,key,back=()=>modal.close()){
  const [title,options]=choices[key]
  button.setAttribute('aria-haspopup','dialog')
- button.innerHTML='<span>'+ui(title)+'</span><span class="value">'+ui(options.find(([v])=>v===data[key])[1])+'</span>'
+ const prefix=key==='level'&&jp?(target()==='ko'?(data.level>=206&&data.level<=211?'韓国語／':''):'英語／'):''
+ button.innerHTML='<span>'+ui(title)+'</span><span class="value">'+prefix+ui(options.find(([v])=>v===data[key])[1])+'</span>'
  button.onclick=event=>{
   const keyboard=event.detail===0
   popup(title,'<div id="options"></div>',{'戻る':back})
-  if(key==='level'&&!child&&!en){
+  if(key==='level'&&jp){
+   languageTabs(modal.querySelector('h2'),target(),to=>{
+    data.targets??={}
+    data.targets[target()]=data.level
+    const last=data.targets[to]
+    data.level=ranges.some(([id])=>id===last&&(id>=200)===(to==='ko'))?last:to==='ko'?201:31
+    save()
+    bindChoice(button,key,back)
+    button.click()
+   })
+  }
+  if(key==='level'&&jp&&target()==='en'){
    const invite=document.createElement('button')
    invite.id='kidsInvite'
    invite.textContent='🌐 こども向け教材は言語選択で「JPこども」を選んでください ›'
@@ -121,6 +151,7 @@ function bindChoice(button,key,back=()=>modal.close()){
   }
   const totals=key==='level'&&progressKeys?packProgress():null
   for(const [value,label] of options){
+   if(key==='level'&&jp&&(value>=200)!==(target()==='ko'))continue
    const option=document.createElement('button')
    option.textContent=ui(label)
    if(key==='duration'&&(value===0||value==='endless')){
@@ -158,6 +189,11 @@ function bindChoice(button,key,back=()=>modal.close()){
   if(keyboard)selected.focus({preventScroll:true})
   if(key==='level'){
    $('options').className='ranges'
+   if(key==='level'&&jp&&target()==='ko'){
+    const note=document.createElement('small')
+    note.textContent='カタカナは発音の目安です。すべては入門・初級・中級の語彙をまとめた範囲です。'
+    $('options').before(note)
+   }
    if(en){
     const note=document.createElement('small')
     note.textContent='Try 🐶 inu → いぬ first, then 🐶 → いぬ.'
@@ -213,8 +249,9 @@ function award(score,player='',isCombo=false){
  const unit=isCombo?' COMBO':en?' pts':child?' てん':' 点'
  return '<div class="award" role="status">★ '+(player?player+'　':'')+title+'<small>'+numberText(score)+unit+(old?(en?'  +':child?'　まえより ＋':'　前回より ＋')+numberText(score-old.score)+unit:'')+'</small></div>'
 }
-$('help').onclick=()=>en?popup('遊び方',enKids?EN.kidsHelp:EN.help):child?popup('あそびかた','<p>🐶 ↔ いぬ　🐱 ↔ ネコ</p><p>えと おなじ なまえを さがそう。</p><p>🍎 apple ＋ りんご</p><p>えいごでは、みずいろと ピンクの ペアを さがそう。うえで まっている あいだも おせるよ。</p><p>いしに なったら、いしと みどりに ひかる あいてを おしてね。Ⅱで ひとやすみ。</p>'):popup('遊び方',`<span class="sample">apple</span> ＋ <span class="sample jp">りんご</span><ol>
-<li>ひらがな・カタカナでは、絵とその名前を合わせます。例：🐶 ↔ いぬ、🐱 ↔ ネコ。</li>
+$('help').onclick=()=>en?popup('遊び方',enKids?EN.kidsHelp:EN.help):child?popup('あそびかた','<p>🐶 ↔ いぬ　🐱 ↔ ネコ</p><p>えと おなじ なまえを さがそう。</p><p>🍎 apple ＋ りんご</p><p>えいごでは、みずいろと ピンクの ペアを さがそう。うえで まっている あいだも おせるよ。</p><p>いしに なったら、いしと みどりに ひかる あいてを おしてね。Ⅱで ひとやすみ。</p>'):popup('遊び方',`<span class="sample">${target()==='ko'?'사과':'apple'}</span> ＋ <span class="sample jp">りんご</span><ol>
+<li>「学習範囲」の上部で英語と韓国語を切り替えられます。履歴や分析のタブは次のプレイに影響しません。</li>
+<li>ハングル入門では「개」と「🐶 ケ」を、練習では「개」と「🐶」を合わせます。カタカナは発音の目安です。</li>
 <li>青と赤から同じ意味のペアを選ぼう。上の待機中なら100点、落下中は90点、着地後は残り時間に応じて89〜2点です。</li>
 <li>右下のSKIP ▼▼を押すと、待ち時間だけを飛ばし、今の速度ですぐに落下を始めます。落下中も回答でき、次の単語を落とす空きがあれば続けてSKIPできます。</li>
 <li>ポーズで「保存済み」と表示されたら、そのまま閉じても同じ端末の同じアプリから再開できます。「タイトルへ」でプレイを終了すると、続きからは遊べません。</li>
@@ -345,6 +382,7 @@ async function showSources(){
   ['Japanese vocabulary','PairWords · WordNet · SudachiDict','Adapted from our school courses. Readings are machine-assisted. Levels are estimates, not exam classifications.'],
   ['Kana practice','PairWords','Picture drills use Japanese readings in Latin letters. Emoji appearance varies by device.']
  ]:[
+  ['韓国語','国立国語院 韓国語基礎辞典（2026年12月19日版）','語彙と訳を選び、カタカナの読みを追加しました。韓国語教材は CC BY-SA 2.0 KR です。'],
   ['英単語と和訳','NGSL 1.2 ・ NAWL 1.2 ・ WordNet ・ wordfreq','見出し語を選び、生成AIによる訳案をもとに語義ごとに整理しました。難易度は独自の目安です。教材は試作中です。'],
   ['和訳と同時出現の制御','EJDict ・ WordNet ・ 日本語WordNet','英和辞書の訳語と日英の同義語データを照合し、紛らわしい組み合わせを同じ盤面に出さないようにしています。']
  ]
@@ -404,7 +442,12 @@ function historyDetail({labels,stats,result}){
  }
  return detail
 }
-$('stats').onclick=()=>data.lastStudyScreen==='analysis'?openAnalysis():openHistory()
+let viewing
+$('stats').onclick=()=>{
+ viewing=target()
+ if(data.lastStudyScreen==='analysis')openAnalysis()
+ else openHistory()
+}
 function showStudy(){
  const heading=modal.querySelector('.historyTop h2')
  heading.tabIndex=-1
@@ -413,15 +456,19 @@ function showStudy(){
  heading.focus({preventScroll:true})
 }
 function openAnalysis(){
+ const scope=jp?viewing:'en'
+ const levels=choices.level[1].filter(([id])=>scope==='all'||(id>=200)===(scope==='ko'))
  data.lastStudyScreen='analysis'
  save()
  modal.classList.add('history')
  analysisView(modal,statsStore,[
-  ['全モード',choices.duration[1]],['全難易度',choices.difficulty[1]],['全学習範囲',choices.level[1]]
- ].map(([name,values])=>[ui(name),values.map(([k,v])=>[k,ui(v)])]),openHistory,{high:data.bests,maxCombo:data.comboBests},ui,en)
+  ['全モード',choices.duration[1]],['全難易度',choices.difficulty[1]],['全学習範囲',levels]
+ ].map(([name,values])=>[ui(name),values.map(([k,v])=>[k,ui(v)])]),openHistory,{high:data.bests,maxCombo:data.comboBests},ui,en,scope)
+ if(jp)languageTabs(modal.querySelector('.historyTop'),scope,to=>{viewing=to;openAnalysis()},true)
  showStudy()
 }
 function openHistory(){
+ if(!viewing||viewing==='all'||!modal.classList.contains('history'))viewing=target()
  if(data.lastStudyScreen==='analysis'){data.lastStudyScreen='history';save()}
  modal.classList.add('history')
  modal.innerHTML='<div class="historyTop"><h2>学習履歴</h2><button id="analysisOpen">学習分析へ</button><button id="backHome">タイトルへ</button></div><div id="filters" role="group" aria-label="履歴の絞り込み"></div><small id="historyNote"></small><div class="columns"><span>'+(child?'え・えいご':'絵・英単語')+'</span><span>'+(child?'もじ・いみ':'文字・和訳')+'</span></div><div id="entries"></div>'
@@ -439,7 +486,11 @@ function openHistory(){
   $('filters').setAttribute('aria-label','Filter history')
   modal.querySelector('.columns').innerHTML='<span>Prompt</span><span>Match</span>'
  }
- const history=studyRows(data.history)
+ if(jp){
+  languageTabs(modal.querySelector('.historyTop'),viewing,to=>{viewing=to;openHistory()})
+  if(viewing==='ko')modal.querySelector('.columns').innerHTML='<span>韓国語</span><span>絵・読み・和訳</span>'
+ }
+ const history=studyRows(data.history).filter(row=>/[가-힣]/.test(row.labels[0])===(jp&&viewing==='ko'))
  for(const [key,label,note] of historyViews){
   const items=reviewList(history,key)
   const button=document.createElement('button')
@@ -585,7 +636,19 @@ function tileLayout(el,v){
   const textWidth=Math.ceil(ctx.measureText(sound).width)
   return {w:(stacked?Math.max(iconWidth,textWidth):iconWidth+textWidth+4)+18,h:stacked?maxTileHeight:46}
  }
- if(en&&v.reading&&v.label!==v.reading){
+ if(data.level<=202&&data.level>=201&&v.lang){
+  const [picture,hint]=v.label.split(' ')
+  el.textContent=picture
+  el.style.fontSize='26px'
+  el.style.lineHeight='30px'
+  if(!hint)return {w:56,h:46}
+  const note=document.createElement('small')
+  note.textContent=hint
+  el.append(note)
+  el.classList.add('stacked','romaji')
+  return {w:Math.max(56,hint.length*15+20),h:maxTileHeight}
+ }
+ if((en||target()==='ko')&&v.reading&&v.label!==v.reading){
   const note=document.createElement('small')
   note.textContent=v.reading
   el.append(document.createTextNode(v.label),note)
@@ -919,7 +982,8 @@ function focusLesson(kind,tiles,text){
  document.body.classList.add('teaching')
  field.classList.add('teaching')
  for(const b of tiles)b.el.classList.add('focusTile')
- if(en)text=kind==='basic'?EN.courseHint(data.level):EN.guides[kind]??text
+ if(target()==='ko'&&kind==='basic')text=data.level<=202?'絵に合う韓国語をタップしよう！':'韓国語と日本語のペアをタップしよう！'
+ else if(en)text=kind==='basic'?EN.courseHint(data.level):EN.guides[kind]??text
  else if(kind==='basic'&&kanaGame())text='えと おなじ なまえを えらぼう！'
  else if(child)text=guides[kind]??text
  positionCoach(tiles,text)
@@ -944,6 +1008,7 @@ function endLesson(){
 }
 const introGuides=['basic','early']
 function lessonKey(){
+ if(target()==='ko')return data.level<=202?'koPicture':'koWords'
  return data.level<120?'enPictureV2'+data.level:'enVocabulary'
 }
 function checkLesson(){
@@ -952,7 +1017,7 @@ function checkLesson(){
  if(!done.pause&&!battle&&durationLimit===Infinity&&elapsed>=12*60000){
   return focusLesson('pause',[{el:$('pause'),y:-80,h:50}],'ポーズボタンで休憩できるよ。得点を記録して終わるときは「終了して結果へ」を選んでね。')
  }
- const nextGuide=en&&!done[lessonKey()]?'basic':kanaGame()&&!done.kana?"basic":introGuides.find(key=>!done[key])
+ const nextGuide=(en||target()==='ko')&&!done[lessonKey()]?'basic':kanaGame()&&!done.kana?"basic":introGuides.find(key=>!done[key])
  if(!nextGuide&&done.skip&&done.glass&&done.stone&&done.silver)return
  for(const tile of preview?[...blocks,preview]:blocks){
   if(tile.rare||tile.glass||tile.frozen)tile.seenAt??=elapsed
@@ -1207,7 +1272,7 @@ function select(b){
  field.append(msg);setTimeout(()=>msg.remove(),660)
  if(good){
   const slow=lesson?.kind==='glass'
-  if(!a.rare&&!b.rare){data.lessons.basic=true;if(en)data.lessons[lessonKey()]=true;if(kanaGame())data.lessons.kana=true}
+  if(!a.rare&&!b.rare){data.lessons.basic=true;if(en||target()==='ko')data.lessons[lessonKey()]=true;if(kanaGame())data.lessons.kana=true}
   endLesson()
   if(a.rare||b.rare){
    const glass=blocks.filter(t=>t.glass)

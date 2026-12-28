@@ -31,7 +31,7 @@ const counts=['ms','quick','answered','hinted','wrong','timeout','sum','games']
 const empty=()=>({ms:0,quick:0,answered:0,hinted:0,wrong:0,timeout:0,sum:0,games:0,high:null,maxCombo:null,added:0})
 function scopes(mode,difficulty,level){
  const result=[]
- for(const m of ['*',mode])for(const d of ['*',difficulty])for(const l of ['*',level])result.push([m,d,l].join('/'))
+ for(const m of ['*',mode])for(const d of ['*',difficulty])for(const l of [level>=200?'ko':'*',level])result.push([m,d,l].join('/'))
  return result
 }
 function transaction(db,stores,work){
@@ -163,6 +163,18 @@ function merge(row,delta){
  if(delta.maxCombo!=null)row.maxCombo=Math.max(row.maxCombo??0,delta.maxCombo)
  if(delta.games)row.high=Math.max(row.high??0,delta.high)
 }
+// Existing wildcard scopes already deduplicate all pre-Korean pairs.
+// Korean prompts contain Hangul, so the two sets have disjoint pair IDs.
+export function combineTargets(...sets){
+ const dates=new Map()
+ for(const rows of sets)for(const r of rows){
+  if(!dates.has(r.date))dates.set(r.date,{...empty(),date:r.date})
+  const row=dates.get(r.date)
+  merge(row,r)
+  row.added+=r.added||0
+ }
+ return [...dates.values()].sort((a,b)=>a.date.localeCompare(b.date))
+}
 export function analytics(history){
  const legacy=new Set(Object.entries(history).filter(([id,s])=>id.slice(1,2)==='['&&!s.legacy&&(s.ok||s.expired||s.ng)).map(([id])=>id.slice(1)))
  let db,error
@@ -205,7 +217,12 @@ export function analytics(history){
    if(error)throw error
    return db
   },
-  async read(unit,filters){
+  async read(unit,filters,target='all'){
+   if(filters[2]==='*'&&target==='all'){
+    const sets=await Promise.all(['en','ko'].map(t=>this.read(unit,filters,t)))
+    return combineTargets(...sets)
+   }
+   if(filters[2]==='*'&&target==='ko')filters=[filters[0],filters[1],'ko']
    await flush()
    if(error)throw error
    const prefix=[filters.join('/'),unit]
@@ -236,7 +253,7 @@ function format(key,n,ui){
  }
  return numberText(n||0)+ui(['avg','high'].includes(key)?'点':key==='maxCombo'?' COMBO':key==='total'?'組':'回')
 }
-export function analysisView(modal,store,options,back,records={},ui=text=>text,en=false){
+export function analysisView(modal,store,options,back,records={},ui=text=>text,en=false,target='all'){
  const get=id=>modal.querySelector('#'+id)
  const tabs=(id,items)=>'<div class="aTabs" id="'+id+'">'+Object.entries(items).map(([k,v],i)=>'<button data-id="'+k+'" aria-pressed="'+(!i)+'">'+v+'</button>').join('')+'</div>'
  modal.innerHTML='<div class="historyTop"><h2>学習分析</h2><button id="aBack">学習履歴へ</button><button id="aHome">タイトルへ</button></div>'+
@@ -269,13 +286,14 @@ export function analysisView(modal,store,options,back,records={},ui=text=>text,e
    for(const [id,record] of Object.entries(records[key]||{})){
     const [mode,level,difficulty]=id.split('/')
     if(!['0','5','10','endless'].includes(mode))continue
+    if(target!=='all'&&(Number(level)>=200)!==(target==='ko'))continue
     if([mode,difficulty,level].every((v,i)=>filters[i]==='*'||filters[i]===v)&&Number.isFinite(record?.score))best=Math.max(best??0,record.score)
    }
    return '<div>'+ui(key==='high'?'全期間の最高得点':'全期間の最高コンボ')+'<strong>'+format(key,best,ui)+'</strong></div>'
   }).join('')
  }
  const filters=options.map(([,values],i)=>{
-  const saved=prefs?.filters?.[i]
+  const saved=i===2&&target==='all'?'*':prefs?.filters?.[i]
   return values.some(([v])=>String(v)===saved)?saved:'*'
  })
  const enabled={time:['ms'],score:[...sets.score],answers:sets.answers.slice(0,-1)}
@@ -412,7 +430,7 @@ export function analysisView(modal,store,options,back,records={},ui=text=>text,e
   const id=++version
   showBests([])
   try{
-   const result=await store.read(unit,[...filters])
+   const result=await store.read(unit,[...filters],target)
    if(id!==version||!track.isConnected)return
    rows=result;showBests(rows);points=series(rows,unit);draw()
   }catch{

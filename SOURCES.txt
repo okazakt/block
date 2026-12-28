@@ -1,6 +1,6 @@
 PairWords — 教材の出典と利用条件
 
-学習範囲別教材（試作）
+英語の学習範囲別教材（試作）
 NGSL 1.2、NAWL 1.2、Princeton WordNet 3.0 などから見出し語を選び、
 生成AIの和訳案を編集し、難易度・別訳・出題制限を独自に設定しました。
 難関大学向けの語彙は論説・文学・歴史・社会・科学などの読解を想定し、独自に選定・和訳して標準と発展に分類しました。大学公式の指定語彙ではありません。
@@ -119,3 +119,12 @@ https://github.com/omwn/omw-data/tree/406bf83b3c507a3d1f26e88252d5d66893fd36bf/w
 using SudachiPy and SudachiDict Core. PairWords adaptations are licensed under
 CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/
 Levels are estimates by PairWords. No official exam affiliation or endorsement.
+
+韓国語教材（packs/KR*.json および進捗索引の対応部分）
+出典　国立国語院（국립국어원）『韓国語基礎辞典（한국어기초사전）』2026年12月19日版
+https://krdict.korean.go.kr/
+https://krdict.korean.go.kr/kor/kboardPolicy/copyRightTermsInfo
+語彙を選定・分類し、訳の短縮と修正、独自語彙、絵文字、発音のカタカナ近似表記、出題制御を追加。
+原資料のテキストと韓国語加工教材は CC BY-SA 2.0 KR（表示・継承）。
+https://creativecommons.org/licenses/by-sa/2.0/kr/
+画像・音声等のメディアは収録していません。国立国語院の監修・推奨を示すものではありません。

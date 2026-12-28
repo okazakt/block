@@ -10,6 +10,13 @@ export const courses=[
  [51,'社会人からの入門','P1 P2'],[52,'日常英語','J1 J2'],
  [62,'マニアック多義語','R'],[70,'すべて','J1 J2 J3 H1 H2 H3 A1 A2 R']
 ]
+export const koreanCourses=[
+ [201,'ハングル入門','KRH'],[202,'ハングル練習','KRP'],
+ [203,'韓国語 入門','KR1'],[204,'韓国語 初級','KR2'],[205,'韓国語 中級','KR3'],
+ [206,'日常生活','KRD'],[207,'旅行・交通','KRT'],[208,'食事・グルメ','KRF'],
+ [209,'買い物','KRS'],[210,'ドラマ・恋愛','KRL'],[211,'K-POP・推し活','KRM'],
+ [212,'韓国語 すべて','KR1 KR2 KR3']
+]
 export function buildCourse(id,parts,conflicts,senses){
  const seen=new Set(),rows=[]
  for(const [english,japanese,excluded,base] of parts.flat()){
@@ -24,7 +31,7 @@ export function buildCourse(id,parts,conflicts,senses){
    tile.verbBase=deck[0][i].verbBase=rows[i].base
   }
   tile.originalLabel=tile.label
-  if(rows[i].reading)tile.reading=rows[i].reading
+  if(rows[i].reading)deck[id>=200?0:1][i].reading=rows[i].reading
   if(id<100)tile.label=japaneseDisplay(tile.label)
  }
  return deck
@@ -51,13 +58,13 @@ export function japaneseDisplay(label){
 }
 
 // Only recommend a named progression where the courses form a sequence.
-const nextRange={11:12,12:13,13:21,14:21,21:22,22:31,31:32,32:33,33:41,34:41,41:42,42:43,43:45,47:45,45:46,51:52}
+const nextRange={201:202,202:203,203:204,204:205,11:12,12:13,13:21,14:21,21:22,22:31,31:32,32:33,33:41,34:41,41:42,42:43,43:45,47:45,45:46,51:52}
 export function studyAdvice({level,difficulty,ok,ng,expired,hinted,quick,seen,total,independent}){
  const attempts=ok+ng
  const accuracy=ok/attempts
  const intro=[11,14,21,31,51].includes(level)
  const easier=difficulty!=='easy'
- const next=courses.find(([id])=>id===nextRange[level])
+ const next=[...courses,...koreanCourses].find(([id])=>id===nextRange[level])
  if(attempts<10)return 'まずは一歩ずつ！ 正解モードで気になる単語の意味を確かめてみましょう。'
  if(accuracy<.6){
   if(!easier&&intro)return '少しずつ覚えていけば大丈夫！ 繰り返し挑戦して、知っている単語を増やしていきましょう！'
