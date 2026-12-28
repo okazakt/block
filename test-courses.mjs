@@ -151,17 +151,21 @@ assert.equal(languageFor('JPこども',['ja']),'JPこども')
 assert.equal(languageFor('invalid',['ko']),'JP')
 const kana='あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわをん'
 for(const key of ['K1','K2']){
- const alphabet=key==='K1'?kana:[...kana].map(c=>String.fromCharCode(c.charCodeAt(0)+96)).join('')
+ const script=text=>key==='K1'?text:text.replace(/[ぁ-ん]/gu,c=>String.fromCharCode(c.charCodeAt(0)+96))
+ assert.equal(new Map(progress[key]).get('🏔️🏔️🏔️'),script('さんみゃく'))
+ assert.equal(new Map(progress[key]).get('🤔'),script('びみょう'))
  const words=progress[key].map(row=>row[1])
- const covered=new Set(words.join(''))
- for(const letter of alphabet)assert(covered.has(letter),key+' missing '+letter)
+ const sounds=[...kana+'がぎぐげござじずぜぞだぢづでどばびぶべぼぱぴぷぺぽっー']
+ for(const first of 'きしちにひみりぎじびぴ')for(const small of 'ゃゅょ')sounds.push(first+small)
+ for(const sound of sounds)assert(words.some(w=>w.includes(script(sound))),key+' missing '+script(sound))
  assert.equal(new Set(words).size,words.length)
  assert.equal(new Set(progress[key].map(row=>row[0])).size,words.length)
  for(const [prompt,word] of progress[key]){
-  assert.match(prompt,/^(?:\p{Extended_Pictographic}\uFE0F?)+$/u)
+  assert.match(prompt,/^(?:\p{Extended_Pictographic}\uFE0F?|[0-9]\uFE0F\u20E3)+$/u)
   assert.match(word,key==='K1'?/^[ぁ-んー]+$/:/^[ァ-ヶー]+$/)
  }
  assert.equal(new Map(progress[key]).get('🐶'),key==='K1'?'いぬ':'イヌ')
+ assert.equal(new Map(progress[key]).get('⛄'),key==='K1'?'ゆきだるま':'ユキダルマ')
 }
 const readings=json('packs/readings')
 assert.deepEqual(childCourses(courses).map(([id])=>id),[15,16,11,12,13,14,21,22,31,32,33,34])
@@ -171,6 +175,12 @@ for(const [id,,packs] of childCourses(courses)){
  showReadings(deck,readings)
  assert.deepEqual(deck[1].map(v=>v.sense),ids)
  if(id!==16)for(const v of deck[1])assert.doesNotMatch(v.label,/[一-龥ァ-ヶ]/u)
+ if(id===15||id===16){
+  const tile=emoji=>deck[0].find(v=>v.label===emoji)
+  assert(tile('🐱').ban.has(tile('🐱💬')))
+  assert(tile('🏔️').ban.has(tile('🏔️🏔️🏔️')))
+  assert(tile('🏔️🏔️🏔️').ban.has(tile('🏔️')))
+ }
  if(id===31){
   const word=name=>deck[0].find(v=>v.label===name)
   assert(word('paper').ban.has(word('hair')))

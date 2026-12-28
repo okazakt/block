@@ -516,7 +516,7 @@ function standardLayout(el,v){
   el.textContent=v.label
   el.style.fontSize='28px'
   el.style.lineHeight='34px'
-  return {w:Math.max(54,Array.from(v.label.replaceAll('️','')).length*34+16),h:46}
+  return {w:Math.max(54,Array.from(v.label.replace(/[\uFE0F\u20E3]/gu,'')).length*34+16),h:46}
  }
  let lines=[v.label]
  if(v.lang&&ctx.measureText(v.label).width>91){
