@@ -142,10 +142,10 @@ function bindChoice(button,key,back=()=>modal.close()){
     button.click()
    })
   }
-  if(key==='level'&&jp&&target()==='en'){
+  if(key==='level'&&((jp&&target()==='en')||data.language==='EN')){
    const invite=document.createElement('button')
    invite.id='kidsInvite'
-   invite.textContent='🌐 こども向け教材は言語選択で「JPこども」を選んでください ›'
+   invite.textContent=en?"🌐 For kids’ courses, choose EN-kids in Language ›":'🌐 こども向け教材は言語選択で「JPこども」を選んでください ›'
    invite.onclick=()=>openLanguage(()=>button.click())
    $('options').before(invite)
   }
