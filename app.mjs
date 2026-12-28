@@ -193,7 +193,7 @@ function award(score,player='',isCombo=false){
  const unit=isCombo?' COMBO':child?' てん':' 点'
  return '<div class="award" role="status">★ '+(player?player+'　':'')+title+'<small>'+numberText(score)+unit+(old?(child?'　まえより ＋':'　前回より ＋')+numberText(score-old.score)+unit:'')+'</small></div>'
 }
-$('help').onclick=()=>child?popup('あそびかた','<p>🐶 ↔ いぬ　🐱 ↔ ネコ</p><p>えと おなじ なまえを さがそう。</p><p>🍎 apple ＋ りんご</p><p>えいごでは、あおと あかの ペアを さがそう。うえで まっている あいだも おせるよ。</p><p>いしに なったら、いしと みどりに ひかる あいてを おしてね。Ⅱで ひとやすみ。</p>'):popup('遊び方',`<span class="sample">apple</span> ＋ <span class="sample jp">りんご</span><ol>
+$('help').onclick=()=>child?popup('あそびかた','<p>🐶 ↔ いぬ　🐱 ↔ ネコ</p><p>えと おなじ なまえを さがそう。</p><p>🍎 apple ＋ りんご</p><p>えいごでは、みずいろと ピンクの ペアを さがそう。うえで まっている あいだも おせるよ。</p><p>いしに なったら、いしと みどりに ひかる あいてを おしてね。Ⅱで ひとやすみ。</p>'):popup('遊び方',`<span class="sample">apple</span> ＋ <span class="sample jp">りんご</span><ol>
 <li>ひらがな・カタカナでは、絵とその名前を合わせます。例：🐶 ↔ いぬ、🐱 ↔ ネコ。</li>
 <li>青と赤から同じ意味のペアを選ぼう。上の待機中なら100点、落下中は90点、着地後は残り時間に応じて89〜2点です。</li>
 <li>右下のSKIP ▼▼を押すと、待ち時間だけを飛ばし、今の速度ですぐに落下を始めます。落下中も回答でき、次の単語を落とす空きがあれば続けてSKIPできます。</li>

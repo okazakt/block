@@ -32,7 +32,7 @@ export function showReadings(deck,readings){
  return deck
 }
 export const guides={
- basic:'あおと あかの ペアを えらんで けそう！',
+ basic:'みずいろと ピンクの ペアを えらんで けそう！',
  early:'うえで まっている あいだも えらべるよ！',
  skip:'みぎしたの「はやく」を おすと すぐに おちるよ！',
  fade:'せいかい！ とうめいな ブロックが きえるよ！',
