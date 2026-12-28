@@ -2,7 +2,7 @@ import {progressResult,courses,studyAdvice,buildCourse,japaneseDisplay} from './
 import {loadProgress,progressWriter,exportProgress,parseBackup,restoreProgress} from './progress.mjs'
 import {analytics,analysisView,numberText,answerColors} from './analytics.mjs'
 let statsStore,scored=false
-import {duelPick,assistedTap,decodeProgress,defaultMix,nearestGlass,warningPeriod,previousPractice,notePractice,soloPicker,config as C,initial,draw,step,match,W,H,line,maxTileHeight,priorityPartner,rescueWord,landing,pairPhase,excludeRecent,retirePair,difficulties,setDifficulty,splitDeck,pairAge,advancePair,pace,pairScore,crowdFactor,studyRows,reviewList} from './engine.mjs'
+import {manualPaces,duelPick,assistedTap,decodeProgress,defaultMix,nearestGlass,warningPeriod,previousPractice,notePractice,soloPicker,config as C,initial,draw,step,match,W,H,line,maxTileHeight,priorityPartner,rescueWord,landing,pairPhase,excludeRecent,retirePair,difficulties,setDifficulty,splitDeck,pairAge,advancePair,pace,pairScore,crowdFactor,studyRows,reviewList} from './engine.mjs'
 const silverRate=0.01
 const $=id=>document.getElementById(id)
 const modal=$('modal'),field=$('field')
@@ -42,13 +42,14 @@ function save(){
  try{localStorage.setItem(storageKey,raw);lastSettings=raw}
  catch{storageWarning(true)}
 }
-if(![0,5,10].includes(data.duration))data.duration=0
+if(![0,5,10,'endless'].includes(data.duration))data.duration=0
+if(!Number.isInteger(data.speedStep)||!manualPaces[data.speedStep-1])data.speedStep=5
 data.duelMode??='fixed'
 const choices={
  duelMode:['対戦形式',[['fixed','5ラウンド'],['survival','エンドレス']]],
  level:['学習範囲',courses],
  difficulty:['難易度',Object.entries(difficulties).map(([key,d])=>[key,d.label])],
- duration:['モード',[[5,'5分間'],[10,'10分間'],[0,'エンドレス']]]
+ duration:['モード',[[5,'5分間'],[10,'10分間'],[0,'サバイバル'],['endless','エンドレス']]]
 }
 if(!courses.some(([id])=>id===data.level))data.level=31
 let packCounts,progressKeys
@@ -63,6 +64,11 @@ function bindChoice(button,key,back=()=>modal.close()){
   for(const [value,label] of options){
    const option=document.createElement('button')
    option.textContent=label
+   if(key==='duration'&&(value===0||value==='endless')){
+    const desc=document.createElement('small')
+    desc.textContent=value===0?'時間無制限・自動で加速':'時間無制限・ポーズで速度調整'
+    option.append(desc)
+   }
    if(key==='level'&&value===44)option.className='fullHighSchool'
    if(key==='level'&&packCounts){
     const desc=document.createElement('small')
@@ -128,7 +134,7 @@ function popup(title,body,buttons={'閉じる':()=>modal.close()}){
 }
 data.bests??={}
 data.comboBests??={}
-const gameNames={0:'エンドレス',5:'5分間',10:'10分間',fixed:'対戦・5ラウンド',survival:'対戦・エンドレス'}
+const gameNames={0:'サバイバル',endless:'エンドレス',5:'5分間',10:'10分間',fixed:'対戦・5ラウンド',survival:'対戦・エンドレス'}
 function recordKey(mode,level=data.level,difficulty=data.difficulty){
  return [mode,level,difficulty].join('/')
 }
@@ -171,7 +177,7 @@ $('help').onclick=()=>popup('遊び方',`<span class="sample">apple</span> ＋ <
 <li>石をタップすると、対になる石が緑に光ります。光った石をタップして復習すると、2枚とも透明になります。復習するまで石は残ります。復習は得点になりません。</li>
 <li>正解するたびに、消したペアのどちらかに一番近い透明ブロックを1つ消せます。</li>
 <li>銀色ブロックの出現率は${silverRate*100}％です。正解すると落下中も含めて透明ブロックが全部消えます。</li>
-<li>10問正解ごとに上限なく少しずつ加速。混雑時は落下間隔や警告・時間切れまでの時間が最大25％延びます。</li>
+<li>ひとり用のエンドレスではポーズ中に速度を10段階で調整できます。落下間隔と落ちる速さは自分で変えるまで一定です。ほかのモードは10問正解ごとに加速します。混雑時は警告・時間切れまでの時間と、定速モード以外の落下間隔が最大25％延びます。</li>
 <li>赤い点線は2行ブロックの高さを示す警告の目安です。DANGER! 中は空きが少ないほど背景の赤い点滅が速くなります。点線を越えても続けられます。落下時に待機ブロックが入る場所がどこにもないと、そのブロックが点滅してゲームオーバーになります。</li>
 <li>時間制は指定時間まで生き残ればクリア。対戦は個人の学習履歴を使いません。${duelRule}</li></ol>`)
 data.mix??={...defaultMix}
@@ -443,7 +449,8 @@ window.addEventListener('pageshow',syncScreen)
 document.addEventListener('pointerdown',()=>{if(!screenLock&&needsScreen())syncScreen()})
 
 let durationLimit=Infinity,finalTitle=''
-const currentPace=()=>pace(data.difficulty,ok)
+const manualSpeed=()=>!battle&&data.duration==='endless'
+const currentPace=()=>manualSpeed()?manualPaces[data.speedStep-1]:pace(data.difficulty,ok)
 const generation={fallback:0,held:0}
 let fullDeck,deck,blocks,elapsed,due,next,chosen,ok,ng,points,combo,maxCombo,groups,active=false,last,locked,pending
 const ctx=document.createElement('canvas').getContext('2d')
@@ -1318,7 +1325,7 @@ function advance(now){
 function simulate(dt){
   // Keep the existing fraction of the countdown when the board changes.
   const factor=crowdFactor(blocks.length)
-  if(!rail.classList.contains("critical"))due+=dt*(1-1/factor)
+  if(!manualSpeed()&&!rail.classList.contains("critical"))due+=dt*(1-1/factor)
   tickPairs(dt,factor)
   if(pending.length)dropPenalties()
   if(!preview)reserve()
@@ -1368,7 +1375,7 @@ function restore(state){
 }
 function statusBar(){
  $('player').hidden=!battle
- $('timeTitle').textContent=battle?'残り秒':data.duration?'残り時間':'タイム'
+ $('timeTitle').textContent=battle?'残り秒':Number.isFinite(durationLimit)?'残り時間':'タイム'
  $('time').className=battle?'turn':''
  if(battle){
   document.body.dataset.side=battle.side
@@ -1396,7 +1403,7 @@ function packBoard(state){
 function savePause(handoff=false){
  try{
   const {level,difficulty,duration,duelMode,faceToFace}=data
-  const record={level,difficulty,duration,duelMode,faceToFace,handoff}
+  const record={level,difficulty,duration,duelMode,faceToFace,handoff,speedStep:data.speedStep}
   if(battle){
    const {decks,states,...meta}=battle
    const boards=states.slice()
@@ -1471,10 +1478,10 @@ function handoffMenu(){
  },'タイトルへ':home})
 }
 function pauseNotice(){
- const status=pauseSaved?'中断データ保存済み。このまま閉じても再開できます。':'中断データを保存できませんでした。閉じずに続けてください。'
- const note=battle?'「タイトルへ」で対戦は終了します。対戦は学習履歴・分析の対象外です。':
-  '「タイトルへ」で終了しても、学習履歴は残り、プレイ時間・回答・時間切れは学習分析に反映されます。<br>得点・最高コンボ・プレイ回数も記録するには「終了して結果へ」を選んでください。'
- return '<br><small>'+status+'<br>「タイトルへ」を選ぶと再開できません。</small><p class="pauseNote">'+note+'</p>'
+ const status=pauseSaved?'保存済み。このまま閉じても再開できます。':'保存できませんでした。閉じずに続けてください。'
+ const note=battle?'「タイトルへ」で対戦終了。学習記録は残りません。':
+  '「タイトルへ」でも学習記録は残ります。<br>得点も残すなら「終了して結果へ」'
+ return '<small class="pauseNote">'+status+'<br>'+note+'</small>'
 }
 let loaded
 function start(){return loadGame(null)}
@@ -1525,7 +1532,7 @@ function begin(saved=null){
  scored=false
  sessionStudy=versus?null:{before:new Map(),quick:0,answered:0,hinted:0,expired:0}
  statsStore.start(versus?null:data.duration,data.difficulty,data.level)
- durationLimit=!versus&&data.duration?data.duration*60000:Infinity
+ durationLimit=!versus&&[5,10].includes(data.duration)?data.duration*60000:Infinity
  lockPortrait()
  modal.close()
  active=false;waiting=false
@@ -1541,7 +1548,7 @@ function newBoard(pool){
  guideAfter=0
  chosen=answer=null;rail.classList.remove('critical')
  field.replaceChildren(rail);preview=null;blocks=[];groups=Object.fromEntries(Object.keys(categories).map(key=>[key,new Map()]))
- pending=[];unpairedDrops=sequence=elapsed=next=ok=ng=points=combo=maxCombo=locked=0;due=C.dropInterval
+ pending=[];unpairedDrops=sequence=elapsed=next=ok=ng=points=combo=maxCombo=locked=0;due=currentPace().interval
  beginCycle(pool)
  const opening=initial(deck,deck[0].length<40,practice?.choose??duelPick)
  const easy=data.difficulty==='easy'
@@ -1691,7 +1698,27 @@ function pauseMenu(){
   })
  }
  buttons['タイトルへ']=home
- popup('一時停止',clock(elapsed)+'　'+numberText(points)+' 点'+pauseNotice(),buttons)
+ const speedPanel=manualSpeed()?'<div id="pacePanel"><button aria-label="遅く">−</button><div aria-live="polite"><b></b><small></small></div><button aria-label="速く">＋</button></div>':''
+ popup('一時停止',clock(elapsed)+'　'+numberText(points)+' 点'+speedPanel+'<div id="pauseNotice">'+pauseNotice()+'</div>',buttons)
+ if(!speedPanel)return
+ const panel=$('pacePanel')
+ const [minus,plus]=panel.querySelectorAll('button')
+ function display(){
+  panel.querySelector('b').textContent='速度 '+data.speedStep+' / '+manualPaces.length
+  panel.querySelector('small').textContent='落下間隔 '+currentPace().interval/1000+'秒'
+  minus.disabled=data.speedStep===1
+  plus.disabled=data.speedStep===manualPaces.length
+ }
+ function adjust(delta){
+  const fraction=Math.max(0,due-elapsed)/currentPace().interval
+  data.speedStep+=delta
+  due=elapsed+fraction*currentPace().interval
+  display();updateGauge();save();savePause()
+  $('pauseNotice').innerHTML=pauseNotice()
+ }
+ minus.onclick=()=>adjust(-1)
+ plus.onclick=()=>adjust(1)
+ display()
 }
 $('pause').onclick=()=>{
  if(lesson?.kind==='pause'){endLesson();save()}
@@ -1788,6 +1815,7 @@ Promise.all(['conflicts.json','senses.json','packs/counts.json','packs/progress.
    return
   }
   for(const key of ['level','difficulty','duration','duelMode','faceToFace'])data[key]=saved[key]
+  if(Number.isInteger(saved.speedStep)&&manualPaces[saved.speedStep-1])data.speedStep=saved.speedStep
   setDifficulty(data.difficulty)
   mode(!!saved.duel)
   for(const key of Object.keys(choices))bindChoice($(key),key)

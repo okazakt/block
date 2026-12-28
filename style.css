@@ -371,4 +371,9 @@ dialog:has(.resultCard,#options)>h2:focus{outline:none}
 #options.ranges button.fullHighSchool{grid-column:1/-1}
 #field.paused{filter:blur(11px);pointer-events:none}
 #field.paused .tile,#field.paused .tile *{-webkit-text-fill-color:transparent;text-shadow:none}
-.pauseNote{font-size:14px;line-height:1.55;text-align:left;background:#e4f2ff;border-radius:10px;padding:10px;margin:10px 0 0}
+dialog .pauseNote{display:block;margin:6px 0 2px;font-size:clamp(11px,3.1vw,13px);line-height:1.65;text-align:center;color:#405579}
+#pacePanel{display:grid;grid-template-columns:48px 1fr 48px;align-items:center;background:#e4f2ff;border-radius:12px;margin:10px 0;padding:8px}
+#pacePanel button{margin:0;padding:0 0 4px;height:44px;background:#ffdf47;box-shadow:inset 0 -4px #ffa320,0 3px var(--ink);font-size:24px}
+#pacePanel button:disabled{opacity:.45}
+#pacePanel small,#options button small{display:block}
+#pacePanel small{font-size:12px}

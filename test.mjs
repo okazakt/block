@@ -557,3 +557,7 @@ import {assistedTap} from './engine.mjs'
   falling[flag]=false
  }
 }
+
+import {manualPaces} from './engine.mjs'
+assert.deepEqual(manualPaces.map(p=>p.interval),[10000,8000,7000,6000,5000,4000,3000,2000,1500,1000])
+assert(manualPaces.every((p,i)=>p.speed>0&&(!i||p.speed>manualPaces[i-1].speed)))

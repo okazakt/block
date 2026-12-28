@@ -190,6 +190,11 @@ export function pairAge(a,b,now,allowFalling){
 }
 
 // Preserve warning timers while moving through the three difficulty speeds.
+export const manualPaces=[
+ [10000,75],[8000,90],[7000,105],[6000,120],[5000,135],
+ [4000,150],[3000,200],[2000,250],[1500,300],[1000,350]
+].map(([interval,speed],level)=>({interval,speed,level}))
+
 export function pace(mode,correct){
  const level=Math.floor(correct/10)
  const n=level+({easy:0,normal:3,hard:6})[mode]

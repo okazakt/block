@@ -113,7 +113,7 @@ function soloOnly(db,legacy){
     const req=totals.getAllKeys(range(mode+suffix,'day'),1)
     req.onsuccess=()=>{if(req.result.length&&req.result[0][2]<firstDuel)firstDuel=req.result[0][2]}
    }
-   for(const mode of ['0','5','10']){
+   for(const mode of ['0','5','10','endless']){
     const scope=mode+suffix
     const keys=seen.getAllKeys(IDBKeyRange.bound([scope],[scope,[]]))
     keys.onsuccess=()=>{for(const [,id] of keys.result)ids.add(id)}
@@ -195,7 +195,7 @@ export function analytics(history){
   day=now;dirty=true
  }
  return {
-  start(mode,...args){flush();keys=['0','5','10'].includes(String(mode))?scopes(mode,...args):null},
+  start(mode,...args){flush();keys=['0','5','10','endless'].includes(String(mode))?scopes(mode,...args):null},
   time(ms){if(!keys)return;touch();delta.ms+=ms;if(delta.ms>=10000)flush()},
   event(kind,...ids){if(!keys)return;touch();delta[kind]++;for(const id of ids)pairs.add(id);flush()},
   score(points,maxCombo){if(!keys)return;touch();delta.maxCombo=maxCombo;delta.games++;delta.sum+=points;delta.high=Math.max(delta.high??0,points);flush()},
