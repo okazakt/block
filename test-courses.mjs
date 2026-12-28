@@ -27,7 +27,7 @@ for(const [id,label,names] of courses){
  }
  if(id===70){
   const all=new Set(deck[0].map(v=>v.label))
-  for(const k of Object.keys(counts))for(const [en] of json('packs/'+k))assert(all.has(en),en)
+  for(const k of Object.keys(counts).filter(k=>!k.startsWith('K')))for(const [en] of json('packs/'+k))assert(all.has(en),en)
  }
  if(id===45) {
   assert(word('reflective','思索的な').ban.has(word('reflective','光を反射する')))
@@ -142,4 +142,38 @@ import {progressResult,spellingPairs} from './courses.mjs'
  }
  assert.equal(progressResult(practice,id(['plane','平面'])),undefined)
  assert.equal(progressResult(practice,id(['spring','ばね'])),undefined)
+}
+
+import {languageFor,adultCourses,childCourses,showReadings} from './kids.mjs'
+assert.deepEqual(adultCourses(courses).map(([id])=>id),[21,22,31,32,33,34,41,42,43,47,45,46,44,51,52,62,70])
+assert.equal(languageFor(null,['en-US','ja-JP']),'JP')
+assert.equal(languageFor('JPこども',['ja']),'JPこども')
+assert.equal(languageFor('invalid',['ko']),'JP')
+const kana='あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわをん'
+for(const key of ['K1','K2']){
+ const alphabet=key==='K1'?kana:[...kana].map(c=>String.fromCharCode(c.charCodeAt(0)+96)).join('')
+ const words=progress[key].map(row=>row[1])
+ const covered=new Set(words.join(''))
+ for(const letter of alphabet)assert(covered.has(letter),key+' missing '+letter)
+ assert.equal(new Set(words).size,words.length)
+ assert.equal(new Set(progress[key].map(row=>row[0])).size,words.length)
+ for(const [prompt,word] of progress[key]){
+  assert.match(prompt,/^(?:\p{Extended_Pictographic}\uFE0F?)+$/u)
+  assert.match(word,key==='K1'?/^[ぁ-んー]+$/:/^[ァ-ヶー]+$/)
+ }
+ assert.equal(new Map(progress[key]).get('🐶'),key==='K1'?'いぬ':'イヌ')
+}
+const readings=json('packs/readings')
+assert.deepEqual(childCourses(courses).map(([id])=>id),[15,16,11,12,13,14,21,22,31,32,33,34])
+for(const [id,,packs] of childCourses(courses)){
+ const deck=buildCourse(id,packs.split(' ').map(k=>json('packs/'+k)),conflicts,senses)
+ const ids=deck[1].map(v=>v.sense)
+ showReadings(deck,readings)
+ assert.deepEqual(deck[1].map(v=>v.sense),ids)
+ if(id!==16)for(const v of deck[1])assert.doesNotMatch(v.label,/[一-龥ァ-ヶ]/u)
+ if(id===31){
+  const word=name=>deck[0].find(v=>v.label===name)
+  assert(word('paper').ban.has(word('hair')))
+  assert.equal([...word('went').links][0].label,'いく（かこ）')
+ }
 }

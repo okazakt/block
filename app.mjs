@@ -1,3 +1,4 @@
+import {languageFor,adultCourses,childCourses,showReadings,reading,guides,labels as childLabels} from './kids.mjs'
 import {progressResult,courses,studyAdvice,buildCourse,japaneseDisplay} from './courses.mjs'
 import {loadProgress,progressWriter,exportProgress,parseBackup,restoreProgress} from './progress.mjs'
 import {analytics,analysisView,numberText,answerColors} from './analytics.mjs'
@@ -45,35 +46,78 @@ function save(){
 if(![0,5,10,'endless'].includes(data.duration))data.duration=0
 if(!Number.isInteger(data.speedStep)||!manualPaces[data.speedStep-1])data.speedStep=5
 data.duelMode??='fixed'
+data.language=languageFor(data.language,navigator.languages?.length?navigator.languages:[navigator.language||'ja'])
+const child=data.language==='JPこども'
+const ranges=child?childCourses(courses):adultCourses(courses)
+const rangeName=()=>(ranges.find(([id])=>id===data.level)??courses.find(([id])=>id===data.level))[1]
+const ui=text=>child?childLabels[text]??text:text
+const kanaGame=()=>data.level===15||data.level===16
+const columns=()=>kanaGame()?['え','なまえ']:child?['えいご','にほんご']:['英単語','和訳']
+let readings
+$('language').textContent='🌐 '+data.language
+$('language').onclick=()=>openLanguage()
+function openLanguage(back=()=>modal.close()){
+ popup('ことば / Language','<div id="options"></div>',{'戻る':back})
+ for(const [id,title] of [['JP','JP　日本語'],['JPこども','JPこども　にほんご']]){
+  const b=document.createElement('button')
+  b.textContent=title
+  b.setAttribute('aria-pressed',id===data.language)
+  b.onclick=()=>{
+   if(data.language===id)return back()
+   data.levels??={}
+   data.levels[data.language]=data.level
+   data.language=id
+   data.level=data.levels[id]??(id==='JP'?31:15)
+   save()
+   location.reload()
+  }
+  $('options').append(b)
+ }
+}
+if(child){
+ document.body.classList.add('kids')
+ document.querySelector('.tag').textContent='ことばあわせゲーム'
+ for(const id of ['help','stats','settings','duel'])$(id).lastChild.textContent=ui($(id).lastChild.textContent)
+ $('cancelSelection').textContent='やめる ×'
+ $('skip').firstChild.textContent='はやく '
+ $('pause').setAttribute('aria-label','ひとやすみ')
+}
 const choices={
  duelMode:['対戦形式',[['fixed','5ラウンド'],['survival','エンドレス']]],
- level:['学習範囲',courses],
+ level:['学習範囲',ranges],
  difficulty:['難易度',Object.entries(difficulties).map(([key,d])=>[key,d.label])],
  duration:['モード',[[5,'5分間'],[10,'10分間'],[0,'サバイバル'],['endless','エンドレス']]]
 }
-if(!courses.some(([id])=>id===data.level))data.level=31
+if(!ranges.some(([id])=>id===data.level))data.level=child?15:31
 let packCounts,progressKeys
 function bindChoice(button,key,back=()=>modal.close()){
  const [title,options]=choices[key]
  button.setAttribute('aria-haspopup','dialog')
- button.innerHTML='<span>'+title+'</span><span class="value">'+options.find(([v])=>v===data[key])[1]+'</span>'
+ button.innerHTML='<span>'+ui(title)+'</span><span class="value">'+ui(options.find(([v])=>v===data[key])[1])+'</span>'
  button.onclick=event=>{
   const keyboard=event.detail===0
   popup(title,'<div id="options"></div>',{'戻る':back})
+  if(key==='level'&&!child){
+   const invite=document.createElement('button')
+   invite.id='kidsInvite'
+   invite.textContent='🌐 こども向け教材は言語選択で「JPこども」を選んでください ›'
+   invite.onclick=()=>openLanguage(()=>button.click())
+   $('options').before(invite)
+  }
   const totals=key==='level'&&progressKeys?packProgress():null
   for(const [value,label] of options){
    const option=document.createElement('button')
-   option.textContent=label
+   option.textContent=ui(label)
    if(key==='duration'&&(value===0||value==='endless')){
     const desc=document.createElement('small')
-    desc.textContent=value===0?'時間無制限・自動で加速':'時間無制限・ポーズで速度調整'
+    desc.textContent=child?(value===0?'だんだん はやくなる':'はやさを かえられる'):value===0?'時間無制限・自動で加速':'時間無制限・ポーズで速度調整'
     option.append(desc)
    }
    if(key==='level'&&value===44)option.className='fullHighSchool'
    if(key==='level'&&packCounts){
     const desc=document.createElement('small')
     const parts=courses.find(([id])=>id===value)[2].split(' ')
-    desc.textContent=parts.reduce((sum,k)=>sum+packCounts[k],0).toLocaleString('ja-JP')+' 組'
+    desc.textContent=parts.reduce((sum,k)=>sum+packCounts[k],0).toLocaleString('ja-JP')+(child?' くみ':' 組')
     option.append(desc)
     if(totals){
      const bar=document.createElement('span')
@@ -109,11 +153,11 @@ const date=t=>t?new Date(t).toLocaleString('ja-JP'):'—'
 const clock=t=>[Math.floor(t/60000),Math.floor(t/1000)%60].map(v=>String(v).padStart(2,'0')).join(':')
 function popup(title,body,buttons={'閉じる':()=>modal.close()}){
  modal.classList.remove('history')
- modal.innerHTML='<h2>'+title+'</h2><div class="popupBody">'+body+'</div><div class="actions"></div>'
+ modal.innerHTML='<h2>'+ui(title)+'</h2><div class="popupBody">'+body+'</div><div class="actions"></div>'
  const actions=modal.lastElementChild
  for(const [label,fn] of Object.entries(buttons)){
   const b=document.createElement('button')
-  b.textContent=label;b.onclick=fn;actions.append(b)
+  b.textContent=ui(label);b.onclick=fn;actions.append(b)
  }
  actions.firstChild.className='yellow'
  const content=modal.querySelector('.popupBody')
@@ -134,7 +178,6 @@ function popup(title,body,buttons={'閉じる':()=>modal.close()}){
 }
 data.bests??={}
 data.comboBests??={}
-const gameNames={0:'サバイバル',endless:'エンドレス',5:'5分間',10:'10分間',fixed:'対戦・5ラウンド',survival:'対戦・エンドレス'}
 function recordKey(mode,level=data.level,difficulty=data.difficulty){
  return [mode,level,difficulty].join('/')
 }
@@ -146,26 +189,12 @@ function award(score,player='',isCombo=false){
  records[key]={score,player,time:Date.now()}
  save()
  if(!score)return ''
- const title=isCombo?(old?'最高コンボ更新！':'初コンボ記録おめでとう！'):(old?'最高得点更新！':'初記録おめでとう！')
- const unit=isCombo?' COMBO':' 点'
- return '<div class="award" role="status">★ '+(player?player+'　':'')+title+'<small>'+numberText(score)+unit+(old?'　前回より ＋'+numberText(score-old.score)+unit:'')+'</small></div>'
+ const title=child?(isCombo?'さいこうコンボ！':'さいこうてん！'):isCombo?(old?'最高コンボ更新！':'初コンボ記録おめでとう！'):(old?'最高得点更新！':'初記録おめでとう！')
+ const unit=isCombo?' COMBO':child?' てん':' 点'
+ return '<div class="award" role="status">★ '+(player?player+'　':'')+title+'<small>'+numberText(score)+unit+(old?(child?'　まえより ＋':'　前回より ＋')+numberText(score-old.score)+unit:'')+'</small></div>'
 }
-$('records').onclick=()=>{
- let html='<small>この端末の記録です。対戦では得点・コンボごとに両者の高い方を記録します。</small>'
- for(const [mode,name] of Object.entries(gameNames)){
-  let entries=''
-  for(const [level,grade] of choices.level[1])for(const [difficulty,rank] of choices.difficulty[1]){
-   const best=data.bests[recordKey(mode,level,difficulty)]
-   if(!best)continue
-   const streak=data.comboBests[recordKey(mode,level,difficulty)]
-   entries+='<div class="bestLine"><span>'+grade+'・'+rank+'</span><b>'+numberText(best.score)+' 点</b><small>'+date(best.time)+'　'+best.player+'</small>'+(streak?'<span>MAX COMBO</span><b>'+numberText(streak.score)+'</b><small>'+date(streak.time)+'　'+streak.player+'</small>':'')+'</div>'
-  }
-  html+='<div class="bestGroup">'+name+'</div>'+(entries||'<small>記録なし</small>')
- }
- popup('最高得点・最高コンボ',html,{'タイトルへ':()=>modal.close()})
-
-}
-$('help').onclick=()=>popup('遊び方',`<span class="sample">apple</span> ＋ <span class="sample jp">りんご</span><ol>
+$('help').onclick=()=>child?popup('あそびかた','<p>🐶 ↔ いぬ　🐱 ↔ ネコ</p><p>えと おなじ なまえを さがそう。</p><p>🍎 apple ＋ りんご</p><p>えいごでは、あおと あかの ペアを さがそう。うえで まっている あいだも おせるよ。</p><p>いしに なったら、いしと みどりに ひかる あいてを おしてね。Ⅱで ひとやすみ。</p>'):popup('遊び方',`<span class="sample">apple</span> ＋ <span class="sample jp">りんご</span><ol>
+<li>ひらがな・カタカナでは、絵とその名前を合わせます。例：🐶 ↔ いぬ、🐱 ↔ ネコ。</li>
 <li>青と赤から同じ意味のペアを選ぼう。上の待機中なら100点、落下中は90点、着地後は残り時間に応じて89〜2点です。</li>
 <li>右下のSKIP ▼▼を押すと、待ち時間だけを飛ばし、今の速度ですぐに落下を始めます。落下中も回答でき、次の単語を落とす空きがあれば続けてSKIPできます。</li>
 <li>ポーズで「保存済み」と表示されたら、そのまま閉じても同じ端末の同じアプリから再開できます。「タイトルへ」でプレイを終了すると、続きからは遊べません。</li>
@@ -183,7 +212,7 @@ $('help').onclick=()=>popup('遊び方',`<span class="sample">apple</span> ＋ <
 data.mix??={...defaultMix}
 const mixNames={fresh:'新規単語',quick:'即答',answered:'通常正解',expired:'時間切れ',ng:'誤答',hinted:'ヒント後正解'}
 function settings(){
- popup('設定','<h3>出題優先度｜ひとり用</h3><div id="mix"></div><small id="mixNote"></small><div id="sourceRow"></div>')
+ popup('設定','<h3>'+(child?'でやすさ｜ひとり':'出題優先度｜ひとり用')+'</h3><div id="mix"></div><small id="mixNote"></small><div id="sourceRow"></div>')
  const sliders=[]
  function refresh(){
   const total=Object.values(data.mix).reduce((sum,w)=>sum+w,0)
@@ -191,33 +220,33 @@ function settings(){
    input.value=data.mix[key]
    output.textContent=input.value+'　'+(total?(100*input.value/total).toFixed(1)+'%':'—')
   }
-  $('mixNote').textContent=(total?'重み 0〜10 と配分の目安。':'全項目が0のため標準配分を使います。')+'直近の結果で分類します。即答は着地前、通常正解は着地後からヒント前です。出せる分類に配分し、候補がなければ他の単語で補います。ペアの補充と同じゲーム内の再出題は別枠です。'
+  $('mixNote').textContent=child?'すうじが おおきいほど よく でるよ。':(total?'重み 0〜10 と配分の目安。':'全項目が0のため標準配分を使います。')+'直近の結果で分類します。即答は着地前、通常正解は着地後からヒント前です。出せる分類に配分し、候補がなければ他の単語で補います。ペアの補充と同じゲーム内の再出題は別枠です。'
  }
  for(const [key,name] of Object.entries(mixNames)){
   const label=document.createElement('label'),input=document.createElement('input'),output=document.createElement('output')
   input.type='range';input.min=0;input.max=10;input.step=1;input.setAttribute('aria-label',name)
   input.oninput=()=>{data.mix[key]=Number(input.value);refresh();save()}
   sliders.push([key,input,output])
-  label.append(name,input,output);$('mix').append(label)
+  label.append(ui(name),input,output);$('mix').append(label)
  }
  refresh()
  const defaults=document.createElement('button')
- defaults.textContent='出題優先度を初期値に戻す'
+ defaults.textContent=child?'もとに もどす':'出題優先度を初期値に戻す'
  defaults.onclick=()=>{data.mix={...defaultMix};refresh();save()}
  $('sourceRow').append(defaults)
  const sourceButton=document.createElement('button')
- sourceButton.textContent='教材の出典・ライセンス'
+ sourceButton.textContent=(child?'きょうざいについて':'教材の出典・ライセンス')
  sourceButton.onclick=showSources
  const reset=document.createElement('button')
- reset.textContent='チュートリアルをリセット'
+ reset.textContent=child?'あそびかたを もういちど':'チュートリアルをリセット'
  reset.onclick=()=>{
   data.lessons={}
   save()
-  reset.textContent='次のプレイから再案内します'
+  reset.textContent=(child?'つぎから また おしえるよ':'次のプレイから再案内します')
   reset.disabled=true
  }
  const backup=document.createElement('button')
- backup.textContent='学習履歴のバックアップ・復元'
+ backup.textContent=(child?'きろくの バックアップ':'学習履歴のバックアップ・復元')
  backup.onclick=backupMenu
  $('sourceRow').append(backup,sourceButton,reset)
 }
@@ -317,18 +346,23 @@ const historyViews=[
 function historyDetail({labels,stats,result}){
  const detail=document.createElement('details')
  const summary=document.createElement('summary')
- for(const text of [labels[0],japaneseDisplay(labels[1])]){
+ for(const text of [labels[0],child?reading(...labels,readings):japaneseDisplay(labels[1])]){
   const cell=document.createElement('span')
   cell.textContent=text
   summary.append(cell)
  }
  detail.append(summary)
  const status=document.createElement('small')
- status.textContent=(stats.some(s=>s.legacy)?'旧版の合算記録　':'直近の結果　')+({answered:'通常正解',quick:'即答',hinted:'ヒント後',expired:'時間切れ',ng:'誤答'}[result]||'未回答')
+ const latest={answered:'通常正解',quick:'即答',hinted:'ヒント後',expired:'時間切れ',ng:'誤答'}[result]||'未回答'
+ status.textContent=(child?'さいごの けっか　':stats.some(s=>s.legacy)?'旧版の合算記録　':'直近の結果　')+ui(latest)
  detail.append(status)
  for(const s of stats){
   const info=document.createElement('small')
-  info.textContent=[
+  info.textContent=child?[
+   s.label===labels[1]?reading(...labels,readings):s.label,
+   'せいかい '+numberText(s.ok)+'かい　ヒントあり '+numberText(s.hinted||0)+'かい',
+   'まちがい '+numberText(s.ng)+'かい　じかんぎれ '+numberText(s.expired||0)+'かい'
+  ].join('\n'):[
    s.label+'　出現 '+numberText(s.n)+'回　平均 '+(s.ok?(s.ms/s.ok/1000).toFixed(1)+'秒':'—'),
    '正解 '+numberText(s.ok)+'回（うちヒント後 '+numberText(s.hinted||0)+'回）',
    '誤答 '+numberText(s.ng)+'回　時間切れ '+numberText(s.expired||0)+'回',
@@ -355,29 +389,33 @@ function openAnalysis(){
  modal.classList.add('history')
  analysisView(modal,statsStore,[
   ['全モード',choices.duration[1]],['全難易度',choices.difficulty[1]],['全学習範囲',choices.level[1]]
- ],openHistory)
+ ].map(([name,values])=>[ui(name),values.map(([k,v])=>[k,ui(v)])]),openHistory,{high:data.bests,maxCombo:data.comboBests},ui)
  showStudy()
 }
 function openHistory(){
  if(data.lastStudyScreen==='analysis'){data.lastStudyScreen='history';save()}
  modal.classList.add('history')
- modal.innerHTML='<div class="historyTop"><h2>学習履歴</h2><button id="analysisOpen">学習分析へ</button><button id="backHome">タイトルへ</button></div><div id="filters" role="group" aria-label="履歴の絞り込み"></div><small id="historyNote"></small><div class="columns"><span>英単語</span><span>和訳</span></div><div id="entries"></div>'
+ modal.innerHTML='<div class="historyTop"><h2>学習履歴</h2><button id="analysisOpen">学習分析へ</button><button id="backHome">タイトルへ</button></div><div id="filters" role="group" aria-label="履歴の絞り込み"></div><small id="historyNote"></small><div class="columns"><span>'+(child?'え・えいご':'絵・英単語')+'</span><span>'+(child?'もじ・いみ':'文字・和訳')+'</span></div><div id="entries"></div>'
  $('analysisOpen').onclick=openAnalysis
  $('backHome').onclick=()=>modal.close()
  const list=$('entries')
+ if(child){
+  modal.querySelector('h2').textContent='きろく'
+  $('analysisOpen').textContent='ぶんせきへ'
+ }
  const history=studyRows(data.history)
  for(const [key,label,note] of historyViews){
   const items=reviewList(history,key)
   const button=document.createElement('button')
   button.dataset.view=key
-  button.textContent=label
+  button.textContent=ui(label)
   const count=document.createElement('span')
-  count.textContent=numberText(items.length)+'件'
+  count.textContent=numberText(items.length)+(child?'けん':'件')
   button.append(count)
   $('filters').append(button)
   button.onclick=()=>{
    for(const btn of $('filters').children)btn.setAttribute('aria-pressed',String(btn===button))
-   $('historyNote').textContent=note
+   $('historyNote').textContent=child?(key==='all'?'あたらしい じゅん':'にがてな じゅん'):note
    list.replaceChildren()
    list.scrollTop=0
    let cursor=0
@@ -474,9 +512,15 @@ function verbLayout(el,meaning,suffix){
  return {w:Math.ceil(wrap?Math.max(mainWidth,noteWidth):mainWidth+noteWidth)+16,h:wrap?maxTileHeight:46}
 }
 function standardLayout(el,v){
+ if(kanaGame()&&!v.lang){
+  el.textContent=v.label
+  el.style.fontSize='28px'
+  el.style.lineHeight='34px'
+  return {w:Math.max(54,Array.from(v.label.replaceAll('️','')).length*34+16),h:46}
+ }
  let lines=[v.label]
  if(v.lang&&ctx.measureText(v.label).width>91){
-  const chars=Array.from(v.label)
+  const chars=v.label.match(/.\uFE0F?/gu)||[]
   let cut=1
   while(cut<chars.length-1&&ctx.measureText(chars.slice(0,cut+1).join('')).width<=91)cut++
   const split=i=>[chars.slice(0,i).join(''),chars.slice(i).join('')]
@@ -492,7 +536,7 @@ function standardLayout(el,v){
  return {w,h}
 }
 function tileLayout(el,v){
- const form=v.lang&&v.verbBase&&v.label.match(/^(.+)(（(?:過去|過去分詞|過去・過去分詞)）)$/)
+ const form=v.lang&&v.verbBase&&v.label.match(/^(.+)(（(?:過去|過去分詞|過去・過去分詞|かこ|かこぶんし|かこ・かこぶんし)）)$/)
  if(form)return verbLayout(el,form[1],form[2])
  return standardLayout(el,v)
 }
@@ -530,13 +574,14 @@ function segments(counts){
  return entries.map(([key])=>'<i style="flex:'+counts[key]+';background:'+answerColors[key]+'"></i>').join('')
 }
 function rangeSummary(counts,total){
- const label=courses.find(([id])=>id===data.level)[1]
+ const label=rangeName()
  let rows=''
  for(const [key,name] of entries){
   const n=counts[key],percent=n*100/total
   const ratio=percent>0&&percent<1?'1%未満':percent>99&&percent<100?'99%超':Math.round(percent)+'%'
-  rows+='<li style="--tone:'+answerColors[key]+'"><span>'+name+'</span><b>'+numberText(n)+'組</b><span>'+ratio+'</span></li>'
+  rows+='<li style="--tone:'+answerColors[key]+'"><span>'+ui(name)+'</span><b>'+numberText(n)+(child?'くみ':'組')+'</b><span>'+ratio+'</span></li>'
  }
+ if(child)return '<footer class="rangeSummary"><b>'+label+'　'+numberText(total)+'くみ</b><div aria-hidden="true">'+segments(counts)+'</div><ul>'+rows+'</ul></footer>'
  return '<footer class="rangeSummary"><b>'+label+'　全'+numberText(total)+'組</b><div aria-hidden="true">'+segments(counts)+'</div><ul>'+rows+'</ul><small>同じブロックで解き直しても誤答のままです。時間切れが優先され、再出題時の結果で更新されます。正解済みは即答と通常正解の合計です。割合は四捨五入のため、合計が100%にならない場合があります。</small></footer>'
 }
 function adviceCard(){
@@ -555,10 +600,10 @@ function adviceCard(){
   }
  }
  const total=fullDeck[0].length,seen=total-counts.fresh,independent=counts.answered
- const message=studyAdvice({level:data.level,difficulty:data.difficulty,ok,ng,expired,hinted,quick,seen,total,independent})
+ const message=child?(ok?'よくできたね！ こたえあわせも してみよう。':'こたえあわせで ペアを みてみよう！'):studyAdvice({level:data.level,difficulty:data.difficulty,ok,ng,expired,hinted,quick,seen,total,independent})
  const progress=improved?'前回苦戦した'+numberText(improved)+'組に、今回はヒントなしで正解！ ':
   first?'新しく'+numberText(first)+'組に挑戦しました！ ':''
- return '<aside class="advice"><b>★ 学習アドバイス</b><div class="adviceLine">'+progress+message+'</div>'+rangeSummary(counts,total)+'</aside>'
+ return '<aside class="advice"><b>★ '+(child?'ひとこと': '学習アドバイス')+'</b><div class="adviceLine">'+(child?'':progress)+message+'</div>'+rangeSummary(counts,total)+'</aside>'
 }
 async function presentResult(content){
  const animations=content.getAnimations({subtree:true})
@@ -813,6 +858,8 @@ function focusLesson(kind,tiles,text){
  document.body.classList.add('teaching')
  field.classList.add('teaching')
  for(const b of tiles)b.el.classList.add('focusTile')
+ if(kind==='basic'&&kanaGame())text='えと おなじ なまえを えらぼう！'
+ else if(child)text=guides[kind]??text
  positionCoach(tiles,text)
  last=performance.now()
 }
@@ -840,7 +887,7 @@ function checkLesson(){
  if(!done.pause&&!battle&&durationLimit===Infinity&&elapsed>=12*60000){
   return focusLesson('pause',[{el:$('pause'),y:-80,h:50}],'ポーズボタンで休憩できるよ。得点を記録して終わるときは「終了して結果へ」を選んでね。')
  }
- const nextGuide=introGuides.find(key=>!done[key])
+ const nextGuide=kanaGame()&&!done.kana?"basic":introGuides.find(key=>!done[key])
  if(!nextGuide&&done.skip&&done.glass&&done.stone&&done.silver)return
  for(const tile of preview?[...blocks,preview]:blocks){
   if(tile.rare||tile.glass||tile.frozen)tile.seenAt??=elapsed
@@ -938,7 +985,7 @@ function clear(){
  answer?.el.classList.remove('answer')
  chosen=answer=null
  cancelSelection.disabled=true
- if(reviewing)hint.textContent=hasReviewPair()?'正解モード\n調べたいブロックをタップ':'全ペア消去！ 残った単語もタップで確認できます'
+ if(reviewing)hint.textContent=child?'こたえあわせ\nしらべたい ブロックを おしてね':hasReviewPair()?'正解モード\n調べたいブロックをタップ':'全ペア消去！ 残った単語もタップで確認できます'
 }
 function reviewExample(tiles){
  const ordinary=tiles.filter(t=>!t.rare)
@@ -1006,10 +1053,10 @@ function showPair(words,note){
 function recap(groups){
  return Object.entries(categories).map(([key,label])=>{
   const items=groups[key]
-  const heading=label+'　'+numberText(items.size)+'件'
+  const heading=ui(label)+'　'+numberText(items.size)+(child?'けん':'件')
   if(!items.size)return '<div class="emptyGroup">'+heading+'</div>'
   const rows=[...items.values()].map(words=>wordRow(words).outerHTML).join('')
-  return '<details class="recap"><summary>'+heading+'</summary><div class="columns"><span>英単語</span><span>和訳</span></div>'+rows+'</details>'
+  return '<details class="recap"><summary>'+heading+'</summary><div class="columns"><span>'+columns()[0]+'</span><span>'+columns()[1]+'</span></div>'+rows+'</details>'
  }).join('')
 }
 function reveal(b){
@@ -1090,17 +1137,17 @@ function select(b){
  const gained=good?10*combo+pairScore(early?0:pairAge(a,b,elapsed,true),stage,a.mistakes+b.mistakes):C.incorrectScore
  points+=gained
  const msg=document.createElement('div')
- msg.className='pop';msg.textContent=good?'+'+numberText(gained):'× 透明＋1'
+ msg.className='pop';msg.textContent=good?'+'+numberText(gained):child?'× とうめい＋1':'× 透明＋1'
  msg.style.left=Math.min(b.x,235)+'px';msg.style.top=Math.max(50,b.y)+'px'
  field.append(msg);setTimeout(()=>msg.remove(),660)
  if(good){
   const slow=lesson?.kind==='glass'
-  if(!a.rare&&!b.rare)data.lessons.basic=true
+  if(!a.rare&&!b.rare){data.lessons.basic=true;if(kanaGame())data.lessons.kana=true}
   endLesson()
   if(a.rare||b.rare){
    const glass=blocks.filter(t=>t.glass)
    for(const tile of glass)removeGlass(tile,false)
-   if(glass.length)msg.textContent+='　透明全消去！'
+   if(glass.length)msg.textContent+=child?'　ぜんぶ きえた！':'　透明全消去！'
   }else{
    const obstacle=nearestGlass(blocks,a,b)
    if(obstacle)removeGlass(obstacle,slow)
@@ -1277,7 +1324,7 @@ function render(){
   b.drawX=b.x;b.drawY=b.y
   b.el.style.transform='translate('+(b.x+1)+'px,'+(b.y+1)+'px)'
  }
- showText('speed','正解')
+ showText('speed',ui('正解'))
  showText('score',points)
  showText('count',ok)
  showText('time',battle?(Math.ceil((battle.round*TURN-elapsed)/100)/10).toFixed(1):Number.isFinite(durationLimit)?clock(Math.ceil((durationLimit-elapsed)/1000)*1000):clock(elapsed))
@@ -1375,7 +1422,7 @@ function restore(state){
 }
 function statusBar(){
  $('player').hidden=!battle
- $('timeTitle').textContent=battle?'残り秒':Number.isFinite(durationLimit)?'残り時間':'タイム'
+ $('timeTitle').textContent=battle?'残り秒':Number.isFinite(durationLimit)?(child?'のこり':'残り時間'):'タイム'
  $('time').className=battle?'turn':''
  if(battle){
   document.body.dataset.side=battle.side
@@ -1478,6 +1525,7 @@ function handoffMenu(){
  },'タイトルへ':home})
 }
 function pauseNotice(){
+ if(child)return '<small class="pauseNote">'+(pauseSaved?'このまま とじても つづきから あそべるよ。':'とじないでね。')+'<br>タイトルに もどると おしまいだよ。</small>'
  const status=pauseSaved?'保存済み。このまま閉じても再開できます。':'保存できませんでした。閉じずに続けてください。'
  const note=battle?'「タイトルへ」で対戦終了。学習記録は残りません。':
   '「タイトルへ」でも学習記録は残ります。<br>得点も残すなら「終了して結果へ」'
@@ -1491,7 +1539,7 @@ async function loadGame(saved){
  if(loaded?.level!==data.level){
   const level=data.level
   const parts=courses.find(([id])=>id===level)[2].split(' ')
-  popup('教材を準備中','<p id="loadingPack">しばらくお待ちください</p>',{'タイトルへ':cancel})
+  popup('教材を準備中','<p id="loadingPack">'+(child?'ちょっと まってね':'しばらくお待ちください')+'</p>',{'タイトルへ':cancel})
   const token=$('loadingPack')
   try{
    const packs=await Promise.all(parts.map(async key=>{
@@ -1528,7 +1576,7 @@ async function loadGame(saved){
  $('seating').onchange=e=>{data.faceToFace=e.target.value==='face';save()}
 }
 function begin(saved=null){
- $('playInfo').textContent=courses.find(([id])=>id===data.level)[1]+'　／　'+difficulties[data.difficulty].label
+ $('playInfo').textContent=rangeName()+'　／　'+ui(difficulties[data.difficulty].label)
  scored=false
  sessionStudy=versus?null:{before:new Map(),quick:0,answered:0,hinted:0,expired:0}
  statsStore.start(versus?null:data.duration,data.difficulty,data.level)
@@ -1621,9 +1669,9 @@ function resultCard({points,maxCombo,ok,ng,elapsed},endless,animate,player=''){
  const accuracy=ok+ng?Math.round(100*ok/(ok+ng))+'%':'—'
  return '<div class="resultCard'+(animate?' celebrate':'')+'">'+
   stat((player?player+' ・ ':'')+'スコア',numberText(points),0)+
-  '<div class="resultStats">'+stat('MAX COMBO',numberText(maxCombo),85)+stat('正答率',accuracy,165)+
-  (endless?stat('プレイ時間',clock(elapsed),240):'')+'</div>'+
-  '<div class="resultCounts">正解 '+numberText(ok)+' 回　誤答 '+numberText(ng)+' 回'+
+  '<div class="resultStats">'+stat('MAX COMBO',numberText(maxCombo),85)+stat(child?'せいかいりつ':'正答率',accuracy,165)+
+  (endless?stat(child?'じかん':'プレイ時間',clock(elapsed),240):'')+'</div>'+
+  '<div class="resultCounts">'+ui("正解")+" "+numberText(ok)+(child?" かい　":" 回　")+ui("誤答")+" "+numberText(ng)+(child?" かい":" 回")+
   (endless||player?'':'　'+clock(elapsed))+'</div></div>'
 }
 function results(){
@@ -1645,8 +1693,15 @@ function results(){
 function inspectSide(side){
  battle.side=side;statusBar();restore(battle.states[side]);review()
 }
+let returnLevel
 function home(){
  discardPause()
+ if(returnLevel!=null){
+  data.level=returnLevel
+  returnLevel=null
+  bindChoice($('level'),'level')
+  save()
+ }
  field.classList.remove('paused')
  statsStore.flush()
  endLesson()
@@ -1688,7 +1743,7 @@ function pause(){
 function pauseMenu(){
  const buttons={'つづける':resume}
  if(!battle)buttons['終了して結果へ']=()=>{
-  popup('ここで終了しますか？','得点・最高コンボ・プレイ回数を記録します。終了後はこのプレイを再開できません。',{
+  popup('ここで終了しますか？',child?'てんすうを のこして おわるよ。':'得点・最高コンボ・プレイ回数を記録します。終了後はこのプレイを再開できません。',{
    '戻る':pauseMenu,
    '終了して結果へ':()=>{
     field.classList.remove('paused')
@@ -1699,13 +1754,13 @@ function pauseMenu(){
  }
  buttons['タイトルへ']=home
  const speedPanel=manualSpeed()?'<div id="pacePanel"><button aria-label="遅く">−</button><div aria-live="polite"><b></b><small></small></div><button aria-label="速く">＋</button></div>':''
- popup('一時停止',clock(elapsed)+'　'+numberText(points)+' 点'+speedPanel+'<div id="pauseNotice">'+pauseNotice()+'</div>',buttons)
+ popup('一時停止',clock(elapsed)+'　'+numberText(points)+(child?' てん':' 点')+speedPanel+'<div id="pauseNotice">'+pauseNotice()+'</div>',buttons)
  if(!speedPanel)return
  const panel=$('pacePanel')
  const [minus,plus]=panel.querySelectorAll('button')
  function display(){
-  panel.querySelector('b').textContent='速度 '+data.speedStep+' / '+manualPaces.length
-  panel.querySelector('small').textContent='落下間隔 '+currentPace().interval/1000+'秒'
+  panel.querySelector('b').textContent=(child?'はやさ ':'速度 ')+data.speedStep+' / '+manualPaces.length
+  panel.querySelector('small').textContent=(child?'おちるまで ':'落下間隔 ')+currentPace().interval/1000+'秒'
   minus.disabled=data.speedStep===1
   plus.disabled=data.speedStep===manualPaces.length
  }
@@ -1785,11 +1840,13 @@ if('serviceWorker' in navigator&&location.protocol!=='file:'){
 }
 let conflicts,senses
 function makeDeck(){
- return buildCourse(data.level,loaded.packs,conflicts,senses)
+ const deck=buildCourse(data.level,loaded.packs,conflicts,senses)
+ return child?showReadings(deck,readings):deck
 }
 $('level').disabled=true
 Promise.all(['conflicts.json','senses.json','packs/counts.json','packs/progress.json'].map(path=>fetch(path).then(r=>r.json()))).then(async d=>{
  ;[conflicts,senses,packCounts]=d
+ if(child)readings=await fetch('packs/readings.json').then(r=>r.json())
  progressKeys=Object.fromEntries(Object.entries(d[3]).map(([id,rows])=>[id,rows.map(pair=>'0'+JSON.stringify(pair))]))
  statsStore=analytics(data.history)
  try{
@@ -1801,7 +1858,7 @@ Promise.all(['conflicts.json','senses.json','packs/counts.json','packs/progress.
   return
  }
  save()
- $('level').disabled=$('stats').disabled=$('settings').disabled=false
+ $('language').disabled=$('level').disabled=$('stats').disabled=$('settings').disabled=false
  $('start').disabled=false;$('start').onclick=start
  const raw=localStorage.getItem(pauseKey)
  if(raw){
@@ -1814,11 +1871,13 @@ Promise.all(['conflicts.json','senses.json','packs/counts.json','packs/progress.
    popup('中断データを開けません','中断したプレイだけを削除し、学習履歴は残します。',{'削除して戻る':home})
    return
   }
+  // A paused game may belong to a course moved to JPこども.
+  if(!ranges.some(([id])=>id===saved.level))returnLevel=data.level
   for(const key of ['level','difficulty','duration','duelMode','faceToFace'])data[key]=saved[key]
   if(Number.isInteger(saved.speedStep)&&manualPaces[saved.speedStep-1])data.speedStep=saved.speedStep
   setDifficulty(data.difficulty)
   mode(!!saved.duel)
-  for(const key of Object.keys(choices))bindChoice($(key),key)
+  for(const key of Object.keys(choices))if(key!=='level'||returnLevel==null)bindChoice($(key),key)
   await loadGame(saved)
  }
 }).catch(()=>popup('教材を読み込めません','通信を確認し、再読み込みしてください。'))

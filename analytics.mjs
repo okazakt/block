@@ -236,12 +236,13 @@ function format(key,n){
  }
  return numberText(n||0)+(['avg','high'].includes(key)?'点':key==='maxCombo'?' COMBO':key==='total'?'組':'回')
 }
-export function analysisView(modal,store,options,back){
+export function analysisView(modal,store,options,back,records={},ui=text=>text){
  const get=id=>modal.querySelector('#'+id)
  const tabs=(id,items)=>'<div class="aTabs" id="'+id+'">'+Object.entries(items).map(([k,v],i)=>'<button data-id="'+k+'" aria-pressed="'+(!i)+'">'+v+'</button>').join('')+'</div>'
  modal.innerHTML='<div class="historyTop"><h2>学習分析</h2><button id="aBack">学習履歴へ</button><button id="aHome">タイトルへ</button></div>'+
  '<div id="analysis">'+tabs('period',{day:'日',week:'週',month:'月'})+
  '<div id="aFilters"></div><div id="aMenu" hidden></div>'+
+ '<div id="aBests" aria-live="polite"></div>'+
  tabs('metric',{time:'プレイ時間',score:'得点',answers:'回答数'})+
  '<div id="aHead"><strong id="aDate"></strong><button id="latest">最新へ ›</button></div>'+
  '<div id="aPlot"><div id="aAxis"></div><div id="aScroll" tabindex="0" aria-label="時系列グラフ。左右にスクロール"><div id="aTrack"></div></div><div id="comboAxis" hidden></div></div>'+
@@ -255,6 +256,19 @@ export function analysisView(modal,store,options,back){
  let unit=units.includes(prefs?.unit)?prefs.unit:'day'
  let group=Object.keys(sets).includes(prefs?.group)?prefs.group:'time'
  let rows=[],points=[],selected=0,version=0,raf=0
+ for(const el of modal.querySelectorAll('.historyTop h2,.historyTop button,.aTabs button,#latest'))el.textContent=ui(el.textContent)
+ function showBests(rows){
+  get('aBests').innerHTML=['high','maxCombo'].map(key=>{
+   let best=null
+   for(const row of rows)if(row[key]!=null)best=Math.max(best??0,row[key])
+   for(const [id,record] of Object.entries(records[key]||{})){
+    const [mode,level,difficulty]=id.split('/')
+    if(!['0','5','10','endless'].includes(mode))continue
+    if([mode,difficulty,level].every((v,i)=>filters[i]==='*'||filters[i]===v)&&Number.isFinite(record?.score))best=Math.max(best??0,record.score)
+   }
+   return '<div>'+ui(key==='high'?'全期間の最高得点':'全期間の最高コンボ')+'<strong>'+format(key,best)+'</strong></div>'
+  }).join('')
+ }
  const filters=options.map(([,values],i)=>{
   const saved=prefs?.filters?.[i]
   return values.some(([v])=>String(v)===saved)?saved:'*'
@@ -391,10 +405,11 @@ export function analysisView(modal,store,options,back){
  get('latest').onclick=()=>{if(points.length)chart(true)}
  async function load(){
   const id=++version
+  showBests([])
   try{
    const result=await store.read(unit,[...filters])
    if(id!==version||!track.isConnected)return
-   rows=result;points=series(rows,unit);draw()
+   rows=result;showBests(rows);points=series(rows,unit);draw()
   }catch{
    if(track.isConnected)get('aInfo').textContent='分析データを読み込めません。端末の空き容量と保存設定をご確認ください。'
   }

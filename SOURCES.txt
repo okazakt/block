@@ -104,3 +104,7 @@ distribution of the software and/or database.  Title to copyright in
 this software, database and any associated documentation shall at all
 times remain with National Institute of Information and Communications
 Technology and LICENSEE agrees to preserve same.
+
+こども向けの読みは SudachiPy と SudachiDict Core（Works Applications、Apache License 2.0）で読み候補を作成し、一部を修正しました。
+https://github.com/WorksApplications/SudachiDict
+https://www.apache.org/licenses/LICENSE-2.0
