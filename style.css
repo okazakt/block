@@ -397,3 +397,6 @@ html[lang=en] .historyTop button,html[lang=en] #filters button{font-size:13px}
 html[lang=en] #reviewHint{font-size:15px}
 html[lang=en] #playInfo{letter-spacing:0}
 html[lang=en] #seating label{justify-content:start;gap:8px}
+.tile.romaji{grid-auto-flow:column;align-items:center;font-size:25px;line-height:30px;gap:4px}
+.tile.romaji.stacked{grid-auto-flow:row;gap:1px}
+.tile.romaji small{font:bold 14px/17px Arial,sans-serif}

@@ -110,7 +110,7 @@ https://github.com/WorksApplications/SudachiDict
 https://www.apache.org/licenses/LICENSE-2.0
 
 EN courses • PairWords
-The sound drills use practice spellings. Loanwords normally use katakana.
+Kana drills pair pictures and romanized readings with both kana scripts.
 Vocabulary and kanji exercises adapt the existing PairWords packs listed above,
 with original additions and reading corrections. For additional vocabulary,
 English and Japanese labels were checked for a shared WordNet synset using

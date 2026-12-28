@@ -8,14 +8,31 @@ export const englishCourses=[
  [121,'Beginner 1','NV1'],[122,'Beginner 2','NV2'],[123,'Intermediate','NV3'],
  [124,'Advanced','NV4'],[125,'Expert','NV5'],[126,'All Vocabulary','NV1 NV2 NV3 NV4 NV5']
 ]
+export const kidsOnly=[
+ [105,'English Words','NE'],
+ [106,'Animals','NA'],[107,'Food','NF'],[108,'Daily Life','ND'],
+ [109,'Actions','NX'],[110,'Colors & Numbers','NZ'],[116,'All Words','NA NF ND NX NZ'],
+ [117,'First Kanji','NS'],[118,'Kanji Words','NW']
+]
+export const kidsCourses=[kidsOnly[0],...englishCourses.slice(0,4),...kidsOnly.slice(1)]
+export const isKanji=id=>id>=111&&id<=118&&id!==116
+export const guidedKana=id=>id===101||id===102
 export function courseHint(id){
- if(id<=102)return 'Match the sound, not the meaning. '+(id===101?'apple → あっぷる':'apple → アップル')
+ if(guidedKana(id))return 'Read the sound and find its match! 🐶 inu → '+(id===101?'いぬ':'イヌ')
+ if(id===105)return 'Find the English word for the picture! 🐶 → dog'
  if(id<=104)return 'Match the picture to its Japanese name.'
- if(id<120)return 'Match the kanji to its reading. 学校 → がっこう'
+ if(isKanji(id))return id===117?'Find the reading! 犬 → いぬ':'Match the kanji to its reading. 学校 → がっこう'
+ if(id<120)return 'Find the Japanese word! '+({106:'dog → いぬ',108:'chair → いす',109:'run → はしる',110:'red → あか'}[id]||'apple → りんご')
  return 'Match the meaning. Read the small kana below the word.'
 }
-export const help=`<p><b>Hiragana &amp; Katakana</b><br>Match an English word to its Japanese loanword sound. Hiragana is used for practice. Loanwords are usually written in katakana.</p>
-<p>apple → あっぷる → アップル</p>
+export const kidsHelp=`<p>Tap a blue tile and its pink friend!</p>
+<p>🐶 ↔ dog · Learn English words.</p>
+<p>🐶 inu ↔ いぬ or イヌ · Say the sound. Then try pictures alone!</p>
+<p>dog ↔ いぬ · Learn Japanese words.</p>
+<p>犬 ↔ いぬ · Read kanji.</p>
+<p>Tap again to let go. Tap SKIP to drop a tile. Tap a gray tile to see its match!</p>`
+export const help=`<p><b>Hiragana &amp; Katakana</b><br>Read the Latin letters with the picture. Match the sound in kana. A bar marks a long vowel, as in zō.</p>
+<p>🐶 inu → いぬ or イヌ</p>
 <p><b>Picture courses</b> · Pair an emoji with its Japanese name or a sound it suggests.</p>
 <p><b>Kanji</b> · Match a word to its reading, like 宿題 and しゅくだい.</p>
 <p><b>Vocabulary</b> · Match meanings, like apple and りんご. Small kana show how to read the Japanese word. Levels are estimates.</p>

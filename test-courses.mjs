@@ -1,13 +1,13 @@
 import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
-import {englishCourses} from './en.mjs'
+import {englishCourses,kidsOnly} from './en.mjs'
 import {courses,buildCourse} from './courses.mjs'
 import {splitDeck,initial,match} from './engine.mjs'
 const json=name=>JSON.parse(readFileSync(new URL(name+'.json',import.meta.url)))
 const conflicts=json('conflicts'),senses=json('senses'),counts=json('packs/counts')
 const progress=json('packs/progress')
 for(const key of Object.keys(counts))assert.deepEqual(progress[key],json('packs/'+key).map(row=>row.slice(0,2)))
-for(const [id,label,names] of [...courses,...englishCourses]){
+for(const [id,label,names] of [...courses,...englishCourses,...kidsOnly]){
  const keys=names.split(' ')
  const deck=buildCourse(id,keys.map(k=>json('packs/'+k)),conflicts,senses)
  assert.equal(deck[0].length,keys.reduce((n,k)=>n+counts[k],0))
@@ -196,7 +196,17 @@ for(const [id,,packs] of childCourses(courses)){
 
 assert.equal(languageFor('EN',['ja']),'EN')
 assert.equal(languageFor('JP',['en-US']),'JP')
-assert.equal(new Map(progress.NH).get('apple'),'あっぷる')
-assert.equal(new Map(progress.NK).get('apple'),'アップル')
+assert.equal(new Map(progress.NH).get('🐶 inu'),'いぬ')
+assert.equal(new Map(progress.NK).get('🐶 inu'),'イヌ')
 assert.equal(new Map(progress.NV1).get('apple'),'りんご')
 assert.equal(new Map(progress.NC1).get('宿題'),'しゅくだい')
+assert.equal(languageFor('EN-kids',['ja']),'EN-kids')
+for(const [guided,pictures] of [['NH','K1'],['NK','K2']]){
+ assert.deepEqual(progress[guided].map(([x,y])=>[x.split(' ')[0],y]),progress[pictures])
+}
+assert.equal(new Map(progress.NE).get('🐶'),'dog')
+assert.equal(new Map(progress.NS).get('犬'),'いぬ')
+assert.equal(new Map(progress.NW).get('学校'),'がっこう')
+assert.equal(languageFor('EN-kids',['en-US']),'EN-kids')
+const alphabet=new Set(progress.NE.flatMap(([,word])=>[...word]))
+assert.equal([...alphabet].sort().join(''),'abcdefghijklmnopqrstuvwxyz')

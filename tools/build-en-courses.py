@@ -12,17 +12,6 @@ counts=load('counts')
 def save(k,rows):
  counts[k]=len(rows)
  open('packs/'+k+'.json','w').write(json.dumps(rows,ensure_ascii=False,separators=(',',':'))+'\n')
-kana="""apple あっぷる banana ばなな camera かめら tomato とまと lemon れもん hotel ほてる taxi たくしー bus ばす cake けーき coffee こーひー milk みるく cookie くっきー
-orange おれんじ juice じゅーす melon めろん ice-cream あいすくりーむ chocolate ちょこれーと pizza ぴざ salad さらだ soup すーぷ sandwich さんどいっち cheese ちーず butter ばたー yogurt よーぐると
-piano ぴあの guitar ぎたー violin ばいおりん drum どらむ tennis てにす soccer さっかー golf ごるふ ball ぼーる team ちーむ sports すぽーつ
-door どあ table てーぶる chair ちぇあ sofa そふぁ bed べっど lamp らんぷ curtain かーてん desk ですく pen ぺん pencil ぺんしる notebook のーとぶっく card かーど
-robot ろぼっと rocket ろけっと radio らじお computer こんぴゅーたー mouse まうす keyboard きーぼーど internet いんたーねっと game げーむ video びでお
-shirt しゃつ skirt すかーと coat こーと dress どれす sweater せーたー jacket じゃけっと belt べると bag ばっぐ socks そっくす
-panda ぱんだ koala こあら penguin ぺんぎん lion らいおん gorilla ごりら hamster はむすたー
-park ぱーく tunnel とんねる elevator えれべーたー restaurant れすとらん pool ぷーる museum みゅーじあむ
-shower しゃわー shampoo しゃんぷー brush ぶらし towel たおる cup かっぷ bottle ぼとる glass ぐらす spoon すぷーん fork ふぉーく knife ないふ""".split()
-h=[[x,y,''] for x,y in zip(kana[::2],kana[1::2])]
-save('NH',h);save('NK',[[x,''.join(chr(ord(c)+96) if 'ぁ'<=c<='ん' else c for c in y),b] for x,y,b in h])
 def words(lang):
  d=collections.defaultdict(set)
  for line in open(inputs / f'wn-data-{lang}.tab'):
