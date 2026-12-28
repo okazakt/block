@@ -4,7 +4,7 @@ import {progressResult,courses,koreanCourses,studyAdvice,buildCourse,japaneseDis
 import {loadProgress,progressWriter,exportProgress,parseBackup,restoreProgress} from './progress.mjs'
 import {analytics,analysisView,numberText,answerColors} from './analytics.mjs'
 let statsStore,scored=false
-import {manualPaces,duelPick,assistedTap,decodeProgress,defaultMix,nearestGlass,warningPeriod,previousPractice,notePractice,soloPicker,config as C,initial,draw,step,match,W,H,line,maxTileHeight,priorityPartner,rescueWord,landing,pairPhase,excludeRecent,retirePair,difficulties,setDifficulty,splitDeck,pairAge,advancePair,pace,pairScore,crowdFactor,studyRows,reviewList} from './engine.mjs'
+import {beginnerPool,beginnerStart,beginnerAttempt,manualPaces,duelPick,assistedTap,decodeProgress,defaultMix,nearestGlass,warningPeriod,previousPractice,notePractice,soloPicker,config as C,initial,draw,step,match,W,H,line,maxTileHeight,priorityPartner,rescueWord,landing,pairPhase,excludeRecent,retirePair,difficulties,setDifficulty,splitDeck,pairAge,advancePair,pace,pairScore,crowdFactor,studyRows,reviewList} from './engine.mjs'
 const silverRate=0.01
 const $=id=>document.getElementById(id)
 const modal=$('modal'),field=$('field')
@@ -12,7 +12,6 @@ const modal=$('modal'),field=$('field')
 const storageKey='drop1'
 const data={history:{},level:1,faceToFace:false,difficulty:'easy',...decodeProgress(localStorage.getItem(storageKey))}
 if(!Object.hasOwn(difficulties,data.difficulty))data.difficulty='easy'
-setDifficulty(data.difficulty)
 delete data.restrict
 delete data.fall
 delete data.flipped
@@ -52,6 +51,12 @@ const child=data.language==='JPこども'
 const enKids=data.language==='EN-kids'
 const en=enKids||data.language==='EN'
 const jp=data.language==='JP'
+const kidsLanguage=id=>id==='JPこども'||id==='EN-kids'
+data.difficultyByLanguage??={}
+if(!Object.hasOwn(data.difficultyByLanguage,data.language)&&kidsLanguage(data.language)&&data.difficulty==='easy')data.difficulty='beginner'
+data.difficultyByLanguage[data.language]=data.difficulty
+setDifficulty(data.difficulty)
+const beginner=()=>data.difficulty==='beginner'
 const target=()=>data.level>=200?'ko':'en'
 const ranges=enKids?EN.kidsCourses:en?EN.englishCourses:child?childCourses(courses):[...adultCourses(courses),...koreanCourses]
 const rangeName=()=>(ranges.find(([id])=>id===data.level)??courses.find(([id])=>id===data.level))[1]
@@ -72,8 +77,9 @@ function openLanguage(back=()=>modal.close()){
    if(data.language===id)return back()
    data.levels??={}
    data.levels[data.language]=data.level
-   if(enKids){data.kidsDifficulty=data.difficulty;data.difficulty=data.previousDifficulty??'easy'}
-   if(id==='EN-kids'){data.previousDifficulty=data.difficulty;data.difficulty=data.kidsDifficulty??'easy'}
+   data.difficultyByLanguage[data.language]=data.difficulty
+   const saved=data.difficultyByLanguage[id]
+   data.difficulty=Object.hasOwn(difficulties,saved)?saved:kidsLanguage(id)?'beginner':'easy'
    data.language=id
    data.level=data.levels[id]??(id==='EN-kids'?105:id==='EN'?101:id==='JP'?31:15)
    save()
@@ -154,6 +160,11 @@ function bindChoice(button,key,back=()=>modal.close()){
    if(key==='level'&&jp&&(value>=200)!==(target()==='ko'))continue
    const option=document.createElement('button')
    option.textContent=ui(label)
+   if(key==='difficulty'&&value==='beginner'){
+    const desc=document.createElement('small')
+    desc.textContent=en?'Start with 5 pairs. Learn more as you go.':child?'5くみから ゆっくり ふえるよ':'5組から開始。正解が安定すると1組ずつ追加'
+    option.append(desc)
+   }
    if(key==='duration'&&(value===0||value==='endless')){
     const desc=document.createElement('small')
     desc.textContent=en?(value===0?'Speeds up as you play':'Pause to change speed'):child?(value===0?'だんだん はやくなる':'はやさを かえられる'):value===0?'時間無制限・自動で加速':'時間無制限・ポーズで速度調整'
@@ -178,7 +189,7 @@ function bindChoice(button,key,back=()=>modal.close()){
    option.setAttribute('aria-pressed',value===data[key])
    option.onclick=()=>{
     data[key]=value
-    if(key==='difficulty')setDifficulty(value)
+    if(key==='difficulty'){setDifficulty(value);data.difficultyByLanguage[data.language]=value}
     save()
     bindChoice($(key),key)
     back()
@@ -575,7 +586,10 @@ document.addEventListener('pointerdown',()=>{if(!screenLock&&needsScreen())syncS
 
 let durationLimit=Infinity,finalTitle=''
 const manualSpeed=()=>!battle&&data.duration==='endless'
-const currentPace=()=>manualSpeed()?manualPaces[data.speedStep-1]:pace(data.difficulty,ok)
+const speedKey=()=>beginner()?'beginnerSpeed':'speedStep'
+const speedLimit=()=>beginner()?3:manualPaces.length
+if(![1,2,3].includes(data.beginnerSpeed))data.beginnerSpeed=1
+const currentPace=()=>manualSpeed()?manualPaces[data[speedKey()]-1]:pace(data.difficulty,ok)
 const generation={fallback:0,held:0}
 let fullDeck,deck,blocks,elapsed,due,next,chosen,ok,ng,points,combo,maxCombo,groups,active=false,last,locked,pending
 const ctx=document.createElement('canvas').getContext('2d')
@@ -724,7 +738,12 @@ function adviceCard(){
   }
  }
  const total=fullDeck[0].length,seen=total-counts.fresh,independent=counts.answered
- const message=en?EN.advice(ok,ng,hinted,expired,improved):child?(ok?'よくできたね！ こたえあわせも してみよう。':'こたえあわせで ペアを みてみよう！'):studyAdvice({level:data.level,difficulty:data.difficulty,ok,ng,expired,hinted,quick,seen,total,independent})
+ const attempts=ok+ng+expired
+ const tip=data.difficulty==='easy'&&attempts>=5&&ok/attempts<.6?
+  (en?'Try Beginner to practice just five pairs at first.':child?'「はじめて」で 5くみから やってみよう！':'ビギナーなら、少ない単語からゆっくり覚えられます。挑戦してみましょう！'):
+  beginner()&&ok>=15&&(ok-hinted)/attempts>=.85?
+  (en?'Great work! Try Easy to practice more words.':child?'いいね！「かんたん」にも ちょうせんしてみよう！':'いい調子です！イージーで、もっとたくさんの単語に挑戦してみましょう！'):''
+ const message=tip||(en?EN.advice(ok,ng,hinted,expired,improved):child?(ok?'よくできたね！ こたえあわせも してみよう。':'こたえあわせで ペアを みてみよう！'):studyAdvice({level:data.level,difficulty:data.difficulty,ok,ng,expired,hinted,quick,seen,total,independent}))
  const progress=improved?'前回苦戦した'+numberText(improved)+'組に、今回はヒントなしで正解！ ':
   first?'新しく'+numberText(first)+'組に挑戦しました！ ':''
  return '<aside class="advice"><b>★ '+(en?'Study tip':child?'ひとこと': '学習アドバイス')+'</b><div class="adviceLine">'+(child||en?'':progress)+message+'</div>'+rangeSummary(counts,total)+'</aside>'
@@ -763,6 +782,7 @@ async function presentResult(content){
 function recordTimeout(a,b){
  if(a.timeoutRecorded)return
  a.timeoutRecorded=true
+ trackAttempt(null)
  statsStore.event('timeout',a.v.sense)
  learn(a.v.lang?b.v:a.v,'expired')
 }
@@ -850,36 +870,58 @@ function aim(){
  preview.el.style.transform='translate('+(preview.x+1)+'px,'+(preview.y+1)+'px)'
  rail.classList.toggle('right',preview.x+preview.w/2>W/2)
 }
+let beginnerState=null
+const chooseStudy=options=>practice?practice.choose(options,sequence):duelPick(options)
+function trackAttempt(success){
+ if(!beginnerState)return
+ const added=beginnerAttempt(beginnerState,success,fullDeck,chooseStudy)
+ if(added){
+  deck[0].push(added)
+  deck[1].push([...added.links][0])
+ }
+}
 function beginCycle(pool){
  // Reuse the original objects so words still on the board retain their
  // translations, exclusions and duel ownership across the cycle boundary.
- fullDeck=deck=pool
+ fullDeck=pool
+ deck=beginnerState?beginnerPool(pool,beginnerState):pool
  for(const face of deck)for(const word of face)word.solved.clear()
- practice=battle?null:soloPicker(deck,data.practice,Date.now(),Math.random,Object.values(data.mix).some(Boolean)?data.mix:defaultMix,true)
+ practice=battle?null:soloPicker(pool,data.practice,Date.now(),Math.random,Object.values(data.mix).some(Boolean)?data.mix:defaultMix,true)
 }
 function reserve(){
  if(preview===chosen&&chosen)clear()
  preview?.el.remove()
  const board=boardWords()
- const rescue=priorityPartner(deck,board,next,ages(),excluded,unpairedDrops,danger())
- const choose=options=>practice.choose(options,sequence)
- const drawNext=lang=>draw(deck[lang],board,false,ages(),excluded,practice?choose:duelPick)
+ const firstMate=beginnerState&&sequence===1&&board.length===1
+ const rescue=firstMate?rescueWord(deck,board,next,ages()):priorityPartner(deck,board,next,ages(),excluded,unpairedDrops,danger())
+ const choose=options=>{
+  if(beginnerState?.repeats){
+   const focus=options.find(v=>v.sense===beginnerState.focus)
+   if(focus){beginnerState.repeats--;return focus}
+  }
+  return chooseStudy(options)
+ }
+ const drawNext=lang=>draw(deck[lang],board,false,ages(),excluded,choose)
  let result=rescue?{word:rescue}:drawNext(next)
  if(!result.word){
   const partner=rescueWord(deck,board,next,ages())
   result=partner?{word:partner}:drawNext(1-next)
  }
  // Remaining entries may all be paired or blocked by active synonyms.
- if(!result.word&&deck[0].length<fullDeck[0].length){
+ if(!result.word&&deck[0].length<(beginnerState?.ids.length??fullDeck[0].length)){
   beginCycle(fullDeck)
   result=drawNext(next)
   if(!result.word)result=drawNext(1-next)
+ }
+ if(!result.word&&beginnerState){
+  // With five pairs the last available move can be the most recent tile.
+  result.word=rescueWord(deck,board,next,ages())
  }
  const word=result.word
  preview=word?make(word):null
  if(!preview){generation.held++;return}
  preview.fallback=result.fallback
- if(Math.random()<silverRate){
+ if((!beginnerState||sequence>1)&&Math.random()<silverRate){
   preview.rare=true
   preview.el.classList.add('rare')
  }
@@ -1308,6 +1350,7 @@ function select(b){
    record(hinted?groups.slow:groups[result],a,b)
   }
   deck=retirePair(deck,a.v,b.v)
+  if(!retry)trackAttempt(hinted?null:a.v.sense)
   blocks=blocks.filter(t=>t!==a&&t!==b)
   for(const t of [a,b]){
    t.el.remove()
@@ -1324,6 +1367,7 @@ function select(b){
   else aim()
  }else{
   ng++
+  trackAttempt(null)
   statsStore.event('wrong',a.v.sense,b.v.sense)
   for(const t of [a,b]){
    if(t.frozen)continue // Review cannot replace a timeout.
@@ -1505,7 +1549,7 @@ function simulate(dt){
   if(!manualSpeed()&&!rail.classList.contains("critical"))due+=dt*(1-1/factor)
   tickPairs(dt,factor)
   if(pending.length)dropPenalties()
-  if(!preview)reserve()
+  if(!preview&&!beginnerState)reserve()
   const moving=blocks.some(b=>!b.rest)
   // A stationary stack only changes on placement or removal (step(...,0)).
   const over=moving?step(blocks,dt/1000,currentPace().speed):blocks.some(b=>b.y<line)
@@ -1540,11 +1584,11 @@ $('solo').onclick=()=>mode(false)
 $('duel').onclick=()=>mode(true)
 function snapshot(){
  return {fullDeck,deck,blocks,elapsed,due,next,chosen,ok,ng,points,combo,maxCombo,groups,locked,pending,
-  sequence,unpairedDrops,excluded,preview,answer,guideAfter}
+  sequence,unpairedDrops,excluded,preview,answer,guideAfter,beginnerState}
 }
 function restore(state){
  ;({fullDeck,deck,blocks,elapsed,due,next,chosen,ok,ng,points,combo,maxCombo,groups,locked,pending,
-  sequence,unpairedDrops,excluded,preview,answer,guideAfter}=state)
+  sequence,unpairedDrops,excluded,preview,answer,guideAfter,beginnerState}=state)
  field.replaceChildren(rail,...blocks.map(b=>b.el))
  if(preview)field.append(preview.el)
  rail.classList.toggle('critical',blocks.some(t=>t.rest&&t.y<line))
@@ -1580,7 +1624,7 @@ function packBoard(state){
 function savePause(handoff=false){
  try{
   const {level,difficulty,duration,duelMode,faceToFace}=data
-  const record={level,difficulty,duration,duelMode,faceToFace,handoff,speedStep:data.speedStep}
+  const record={level,difficulty,duration,duelMode,faceToFace,handoff,speedStep:data[speedKey()]}
   if(battle){
    const {decks,states,...meta}=battle
    const boards=states.slice()
@@ -1621,7 +1665,7 @@ function unpackBoard(saved,pool){
  answer?.el.classList.add('answer')
  const preview=hasPreview?items.pop():null
  preview?.el.classList.add('waitingWord')
- return {...state,fullDeck:pool,deck,blocks:items,preview,chosen,answer,excluded:byKey.get(excluded)??null,
+ return {...state,fullDeck:pool,deck:state.beginnerState?beginnerPool(deck,state.beginnerState):deck,blocks:items,preview,chosen,answer,excluded:byKey.get(excluded)??null,
   groups:Object.fromEntries(Object.entries(groups).map(([k,v])=>[k,new Map(v)]))}
 }
 function recoverPause(saved,all){
@@ -1642,6 +1686,7 @@ function recoverPause(saved,all){
   restore(battle.states[battle.side])
  }else{
   statusBar()
+  beginnerState=null
   beginCycle(all)
   sessionStudy={...saved.study,before:new Map(saved.study.before)}
   restore(unpackBoard(saved.board,all))
@@ -1728,8 +1773,14 @@ function newBoard(pool){
  chosen=answer=null;rail.classList.remove('critical')
  field.replaceChildren(rail);preview=null;blocks=[];groups=Object.fromEntries(Object.keys(categories).map(key=>[key,new Map()]))
  pending=[];unpairedDrops=sequence=elapsed=next=ok=ng=points=combo=maxCombo=locked=0;due=currentPace().interval
+ beginnerState=null
  beginCycle(pool)
- const opening=initial(deck,deck[0].length<40,practice?.choose??duelPick)
+ if(beginner()){
+  beginnerState=beginnerStart(pool,chooseStudy)
+  deck=beginnerPool(pool,beginnerState)
+  excluded=null
+ }
+ const opening=beginner()?[]:initial(deck,deck[0].length<40,practice?.choose??duelPick)
  const easy=data.difficulty==='easy'
  if(easy){
   // Mix both languages before filtering out tiles that need a third layer.
@@ -1890,14 +1941,14 @@ function pauseMenu(){
  const panel=$('pacePanel')
  const [minus,plus]=panel.querySelectorAll('button')
  function display(){
-  panel.querySelector('b').textContent=(en?'Speed ':child?'はやさ ':'速度 ')+data.speedStep+' / '+manualPaces.length
+  panel.querySelector('b').textContent=(en?'Speed ':child?'はやさ ':'速度 ')+data[speedKey()]+' / '+speedLimit()
   panel.querySelector('small').textContent=(en?'Drop every ':child?'おちるまで ':'落下間隔 ')+currentPace().interval/1000+(en?' s':'秒')
-  minus.disabled=data.speedStep===1
-  plus.disabled=data.speedStep===manualPaces.length
+  minus.disabled=data[speedKey()]===1
+  plus.disabled=data[speedKey()]===speedLimit()
  }
  function adjust(delta){
   const fraction=Math.max(0,due-elapsed)/currentPace().interval
-  data.speedStep+=delta
+  data[speedKey()]+=delta
   due=elapsed+fraction*currentPace().interval
   display();updateGauge();save();savePause()
   $('pauseNotice').innerHTML=pauseNotice()
@@ -2005,7 +2056,7 @@ Promise.all(['conflicts.json','senses.json','packs/counts.json','packs/progress.
   // A paused game may belong to a course moved to JPこども.
   if(!ranges.some(([id])=>id===saved.level))returnLevel=data.level
   for(const key of ['level','difficulty','duration','duelMode','faceToFace'])data[key]=saved[key]
-  if(Number.isInteger(saved.speedStep)&&manualPaces[saved.speedStep-1])data.speedStep=saved.speedStep
+  if(Number.isInteger(saved.speedStep)&&manualPaces[saved.speedStep-1])data[speedKey()]=Math.min(saved.speedStep,speedLimit())
   setDifficulty(data.difficulty)
   mode(!!saved.duel)
   for(const key of Object.keys(choices))if(key!=='level'||returnLevel==null)bindChoice($(key),key)

@@ -63,7 +63,7 @@ export function studyAdvice({level,difficulty,ok,ng,expired,hinted,quick,seen,to
  const attempts=ok+ng
  const accuracy=ok/attempts
  const intro=[11,14,21,31,51].includes(level)
- const easier=difficulty!=='easy'
+ const easier=difficulty==='normal'||difficulty==='hard'
  const next=[...courses,...koreanCourses].find(([id])=>id===nextRange[level])
  if(attempts<10)return 'まずは一歩ずつ！ 正解モードで気になる単語の意味を確かめてみましょう。'
  if(accuracy<.6){
@@ -76,7 +76,7 @@ export function studyAdvice({level,difficulty,ok,ng,expired,hinted,quick,seen,to
  if(accuracy<.8)return '半分以上正解できました！ 学習履歴の「誤答」から、気になる単語を復習しましょう。'
  if(accuracy>=.95&&seen>=total*.8&&independent>=seen*.9&&hinted<=ok*.1&&expired===0){
   if(next)return 'この範囲でしっかり正解できています！ 次は「'+next[1]+'」に挑戦してみましょう！'
-  if(difficulty!=='hard'&&quick>=ok*.5)return '即答が多く、いい調子です！ 難易度を一段上げて挑戦してみましょう。'
+  if(difficulty!=='hard'&&difficulty!=='beginner'&&quick>=ok*.5)return '即答が多く、いい調子です！ 難易度を一段上げて挑戦してみましょう。'
  }
  if(quick>=ok*.5)return '半分以上の正解が即答でした！ この調子で、同じ範囲のいろいろな単語に挑戦しましょう。'
  return 'いい調子です！ もう少しこの範囲で、すぐに意味が浮かぶ単語を増やしていきましょう。'

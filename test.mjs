@@ -561,3 +561,28 @@ import {assistedTap} from './engine.mjs'
 import {manualPaces} from './engine.mjs'
 assert.deepEqual(manualPaces.map(p=>p.interval),[10000,8000,7000,6000,5000,4000,3000,2000,1500,1000])
 assert(manualPaces.every((p,i)=>p.speed>0&&(!i||p.speed>manualPaces[i-1].speed)))
+
+import {beginnerStart,beginnerPool,beginnerAttempt} from './engine.mjs'
+{
+ const pool=senseDeck(Array.from({length:9},(_,i)=>({english:'w'+i,japanese:'字'+i,blocked:[],level:1})),1,{},{extra:{},avoid:{},specific:{}},true)
+ const first=items=>items[0]
+ let state=beginnerStart(pool,first)
+ assert.deepEqual(beginnerPool(pool,state).map(a=>a.length),[5,5])
+ const answer=i=>beginnerAttempt(state,i===null?null:state.ids[i],pool,first)
+ for(const x of [0,1,0,1,0,null,null,2,3])answer(x)
+ assert.equal(state.ids.length,5)
+ state=JSON.parse(JSON.stringify(state))
+ answer(4)
+ assert.equal(state.ids.length,5)
+ assert.equal(answer(1).sense,state.focus)
+ assert.equal(state.ids.length,6)
+ for(let i=0;i<50;i++)answer(i%5)
+ assert.equal(new Set(state.ids).size,9)
+ assert.equal(state.ids.length,9)
+ setDifficulty('beginner')
+ assert.equal(pairPhase(20000),'warning')
+ assert.equal(pairPhase(75000),'frozen')
+ assert.deepEqual(pace('beginner',0),{level:0,interval:9000,speed:80})
+ assert.deepEqual(pace('beginner',10000),pace('beginner',20))
+ setDifficulty('normal')
+}

@@ -1,5 +1,6 @@
 export const config={initialEnglishCount:8,initialJapaneseCount:8,immediateRate:.05,pairGenerationRate:.5,dropInterval:4000,fallSpeed:150,penaltyBlockCount:1,warnAfter:20000,freezeAfter:30000,freezePenalty:2,correctScore:100,incorrectScore:0,restrictHomophones:true,allowFallingSelection:true}
 export const difficulties={
+ beginner:{freezePenalty:1,label:'ビギナー',dropInterval:9000,fallSpeed:80,warnAfter:20000,freezeAfter:75000},
  easy:{freezePenalty:1,label:'イージー',dropInterval:7000,fallSpeed:105,warnAfter:40000,freezeAfter:60000},
  normal:{freezePenalty:2,label:'ノーマル',dropInterval:4000,fallSpeed:150,warnAfter:20000,freezeAfter:30000},
  hard:{freezePenalty:3,label:'ハード',dropInterval:3000,fallSpeed:200,warnAfter:15000,freezeAfter:22000}
@@ -196,6 +197,10 @@ export const manualPaces=[
 ].map(([interval,speed],level)=>({interval,speed,level}))
 
 export function pace(mode,correct){
+ if(mode==='beginner'){
+  const level=Math.min(2,Math.floor(correct/10))
+  return {level,interval:9000-level*1000,speed:80+level*10}
+ }
  const level=Math.floor(correct/10)
  const n=level+({easy:0,normal:3,hard:6})[mode]
  if(n<=3)return {level,interval:7000-n*1000,speed:105+15*n}
@@ -514,4 +519,35 @@ export function assistedTap(blocks,x,y,rectOf,margin=12){
   if(isolated)return tile
  }
  return null
+}
+
+// Beginner progress is local to a board. Keep only sense IDs in pause saves.
+export function beginnerPool(pool,state){
+ const allowed=new Set(state.ids)
+ return pool.map(face=>face.filter(v=>allowed.has(v.sense)))
+}
+export function beginnerStart(pool,choose){
+ const ids=[]
+ let available=pool[0]
+ while(ids.length<5&&available.length){
+  const word=choose(available)
+  ids.push(word.sense)
+  available=available.filter(v=>v!==word&&!word.ban.has(v))
+ }
+ return {ids,recent:[],focus:null,repeats:0}
+}
+export function beginnerAttempt(state,success,pool,choose){
+ if(state.ids.length>=pool[0].length)return
+ state.recent.push(success||null)
+ if(state.recent.length>5)state.recent.shift()
+ const correct=state.recent.filter(Boolean)
+ if(!success||state.recent.length<5||correct.length<4||new Set(correct).size<3)return
+ const used=new Set(state.ids)
+ const available=pool[0].filter(v=>!used.has(v.sense))
+ const word=choose(available)
+ state.ids.push(word.sense)
+ state.recent=[]
+ state.focus=word.sense
+ state.repeats=2
+ return word
 }
