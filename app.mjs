@@ -1,3 +1,4 @@
+import * as EN from './en.mjs'
 import {languageFor,adultCourses,childCourses,showReadings,reading,guides,labels as childLabels} from './kids.mjs'
 import {progressResult,courses,studyAdvice,buildCourse,japaneseDisplay} from './courses.mjs'
 import {loadProgress,progressWriter,exportProgress,parseBackup,restoreProgress} from './progress.mjs'
@@ -31,7 +32,7 @@ function storageWarning(failed){
  const warning=document.createElement('div')
  warning.id='saveWarning'
  warning.setAttribute('role','alert')
- warning.textContent='保存できませんでした。空き容量とブラウザの保存設定をご確認ください。'
+ warning.textContent=(en?'Unable to save. Check available space and browser storage.':'保存できませんでした。空き容量とブラウザの保存設定をご確認ください。')
  document.body.append(warning)
 }
 function save(){
@@ -48,17 +49,19 @@ if(!Number.isInteger(data.speedStep)||!manualPaces[data.speedStep-1])data.speedS
 data.duelMode??='fixed'
 data.language=languageFor(data.language,navigator.languages?.length?navigator.languages:[navigator.language||'ja'])
 const child=data.language==='JPこども'
-const ranges=child?childCourses(courses):adultCourses(courses)
+const en=data.language==='EN'
+const ranges=en?EN.englishCourses:child?childCourses(courses):adultCourses(courses)
 const rangeName=()=>(ranges.find(([id])=>id===data.level)??courses.find(([id])=>id===data.level))[1]
-const ui=text=>child?childLabels[text]??text:text
-const kanaGame=()=>data.level===15||data.level===16
-const columns=()=>kanaGame()?['え','なまえ']:child?['えいご','にほんご']:['英単語','和訳']
+const ui=text=>en?EN.labels[text]??text:child?childLabels[text]??text:text
+const kanaGame=()=>[15,16,103,104].includes(data.level)
+const courseById=id=>[...courses,...EN.englishCourses].find(([key])=>key===id)
+const columns=()=>en?(kanaGame()?['Picture','Name']:data.level<110?['English','Sound']:data.level<120?['Kanji','Reading']:['English','Japanese']):kanaGame()?['え','なまえ']:child?['えいご','にほんご']:['英単語','和訳']
 let readings
 $('language').textContent='🌐 '+data.language
 $('language').onclick=()=>openLanguage()
 function openLanguage(back=()=>modal.close()){
  popup('ことば / Language','<div id="options"></div>',{'戻る':back})
- for(const [id,title] of [['JP','JP　日本語'],['JPこども','JPこども　にほんご']]){
+ for(const [id,title] of [['JP','JP　日本語'],['EN','EN　English'],['JPこども','JPこども　にほんご']]){
   const b=document.createElement('button')
   b.textContent=title
   b.setAttribute('aria-pressed',id===data.language)
@@ -67,7 +70,7 @@ function openLanguage(back=()=>modal.close()){
    data.levels??={}
    data.levels[data.language]=data.level
    data.language=id
-   data.level=data.levels[id]??(id==='JP'?31:15)
+   data.level=data.levels[id]??(id==='EN'?101:id==='JP'?31:15)
    save()
    location.reload()
   }
@@ -82,13 +85,21 @@ if(child){
  $('skip').firstChild.textContent='はやく '
  $('pause').setAttribute('aria-label','ひとやすみ')
 }
+if(en){
+ document.documentElement.lang='en'
+ document.title='PairWords | Learn Japanese'
+ document.querySelector('.tag').textContent='Learn Japanese'
+ for(const [id,label] of Object.entries({solo:'Solo',duel:'Two players',help:'How to play',stats:'History',settings:'Settings',start:'▶ Start',cancelSelection:'Clear ×'}))$(id).lastChild.textContent=label
+ $('score').parentElement.firstChild.textContent='Score'
+ $('pause').setAttribute('aria-label','Pause')
+}
 const choices={
  duelMode:['対戦形式',[['fixed','5ラウンド'],['survival','エンドレス']]],
  level:['学習範囲',ranges],
  difficulty:['難易度',Object.entries(difficulties).map(([key,d])=>[key,d.label])],
  duration:['モード',[[5,'5分間'],[10,'10分間'],[0,'サバイバル'],['endless','エンドレス']]]
 }
-if(!ranges.some(([id])=>id===data.level))data.level=child?15:31
+if(!ranges.some(([id])=>id===data.level))data.level=en?101:child?15:31
 let packCounts,progressKeys
 function bindChoice(button,key,back=()=>modal.close()){
  const [title,options]=choices[key]
@@ -97,7 +108,7 @@ function bindChoice(button,key,back=()=>modal.close()){
  button.onclick=event=>{
   const keyboard=event.detail===0
   popup(title,'<div id="options"></div>',{'戻る':back})
-  if(key==='level'&&!child){
+  if(key==='level'&&!child&&!en){
    const invite=document.createElement('button')
    invite.id='kidsInvite'
    invite.textContent='🌐 こども向け教材は言語選択で「JPこども」を選んでください ›'
@@ -110,14 +121,14 @@ function bindChoice(button,key,back=()=>modal.close()){
    option.textContent=ui(label)
    if(key==='duration'&&(value===0||value==='endless')){
     const desc=document.createElement('small')
-    desc.textContent=child?(value===0?'だんだん はやくなる':'はやさを かえられる'):value===0?'時間無制限・自動で加速':'時間無制限・ポーズで速度調整'
+    desc.textContent=en?(value===0?'Speeds up as you play':'Pause to change speed'):child?(value===0?'だんだん はやくなる':'はやさを かえられる'):value===0?'時間無制限・自動で加速':'時間無制限・ポーズで速度調整'
     option.append(desc)
    }
    if(key==='level'&&value===44)option.className='fullHighSchool'
    if(key==='level'&&packCounts){
     const desc=document.createElement('small')
-    const parts=courses.find(([id])=>id===value)[2].split(' ')
-    desc.textContent=parts.reduce((sum,k)=>sum+packCounts[k],0).toLocaleString('ja-JP')+(child?' くみ':' 組')
+    const parts=courseById(value)[2].split(' ')
+    desc.textContent=parts.reduce((sum,k)=>sum+packCounts[k],0).toLocaleString('ja-JP')+(en?' pairs':child?' くみ':' 組')
     option.append(desc)
     if(totals){
      const bar=document.createElement('span')
@@ -125,7 +136,7 @@ function bindChoice(button,key,back=()=>modal.close()){
      const counts=Object.fromEntries(entries.map(([k])=>[k,parts.reduce((n,id)=>n+totals[id][k],0)]))
      bar.innerHTML=segments(counts)
      bar.setAttribute('role','img')
-     bar.setAttribute('aria-label',entries.map(([k,name])=>name+counts[k]+'組').join('、'))
+     bar.setAttribute('aria-label',entries.map(([k,name])=>ui(name)+' '+counts[k]+(en?' pairs':'組')).join('、'))
      option.append(bar)
     }
    }
@@ -143,13 +154,18 @@ function bindChoice(button,key,back=()=>modal.close()){
   if(keyboard)selected.focus({preventScroll:true})
   if(key==='level'){
    $('options').className='ranges'
+   if(en){
+    const note=document.createElement('small')
+    note.textContent='Kana courses teach sounds. Vocabulary courses teach meanings.'
+    $('options').before(note)
+   }
    selected.scrollIntoView({block:'nearest'})
   }
  }
 }
 for(const key of Object.keys(choices))bindChoice($(key),key)
 
-const date=t=>t?new Date(t).toLocaleString('ja-JP'):'—'
+const date=t=>t?new Date(t).toLocaleString(en?'en-US':'ja-JP'):'—'
 const clock=t=>[Math.floor(t/60000),Math.floor(t/1000)%60].map(v=>String(v).padStart(2,'0')).join(':')
 function popup(title,body,buttons={'閉じる':()=>modal.close()}){
  modal.classList.remove('history')
@@ -189,11 +205,11 @@ function award(score,player='',isCombo=false){
  records[key]={score,player,time:Date.now()}
  save()
  if(!score)return ''
- const title=child?(isCombo?'さいこうコンボ！':'さいこうてん！'):isCombo?(old?'最高コンボ更新！':'初コンボ記録おめでとう！'):(old?'最高得点更新！':'初記録おめでとう！')
- const unit=isCombo?' COMBO':child?' てん':' 点'
- return '<div class="award" role="status">★ '+(player?player+'　':'')+title+'<small>'+numberText(score)+unit+(old?(child?'　まえより ＋':'　前回より ＋')+numberText(score-old.score)+unit:'')+'</small></div>'
+ const title=en?(isCombo?'New combo record!':'New high score!'):child?(isCombo?'さいこうコンボ！':'さいこうてん！'):isCombo?(old?'最高コンボ更新！':'初コンボ記録おめでとう！'):(old?'最高得点更新！':'初記録おめでとう！')
+ const unit=isCombo?' COMBO':en?' pts':child?' てん':' 点'
+ return '<div class="award" role="status">★ '+(player?player+'　':'')+title+'<small>'+numberText(score)+unit+(old?(en?'  +':child?'　まえより ＋':'　前回より ＋')+numberText(score-old.score)+unit:'')+'</small></div>'
 }
-$('help').onclick=()=>child?popup('あそびかた','<p>🐶 ↔ いぬ　🐱 ↔ ネコ</p><p>えと おなじ なまえを さがそう。</p><p>🍎 apple ＋ りんご</p><p>えいごでは、みずいろと ピンクの ペアを さがそう。うえで まっている あいだも おせるよ。</p><p>いしに なったら、いしと みどりに ひかる あいてを おしてね。Ⅱで ひとやすみ。</p>'):popup('遊び方',`<span class="sample">apple</span> ＋ <span class="sample jp">りんご</span><ol>
+$('help').onclick=()=>en?popup('遊び方',EN.help):child?popup('あそびかた','<p>🐶 ↔ いぬ　🐱 ↔ ネコ</p><p>えと おなじ なまえを さがそう。</p><p>🍎 apple ＋ りんご</p><p>えいごでは、みずいろと ピンクの ペアを さがそう。うえで まっている あいだも おせるよ。</p><p>いしに なったら、いしと みどりに ひかる あいてを おしてね。Ⅱで ひとやすみ。</p>'):popup('遊び方',`<span class="sample">apple</span> ＋ <span class="sample jp">りんご</span><ol>
 <li>ひらがな・カタカナでは、絵とその名前を合わせます。例：🐶 ↔ いぬ、🐱 ↔ ネコ。</li>
 <li>青と赤から同じ意味のペアを選ぼう。上の待機中なら100点、落下中は90点、着地後は残り時間に応じて89〜2点です。</li>
 <li>右下のSKIP ▼▼を押すと、待ち時間だけを飛ばし、今の速度ですぐに落下を始めます。落下中も回答でき、次の単語を落とす空きがあれば続けてSKIPできます。</li>
@@ -212,7 +228,7 @@ $('help').onclick=()=>child?popup('あそびかた','<p>🐶 ↔ いぬ　🐱 �
 data.mix??={...defaultMix}
 const mixNames={fresh:'新規単語',quick:'即答',answered:'通常正解',expired:'時間切れ',ng:'誤答',hinted:'ヒント後正解'}
 function settings(){
- popup('設定','<h3>'+(child?'でやすさ｜ひとり':'出題優先度｜ひとり用')+'</h3><div id="mix"></div><small id="mixNote"></small><div id="sourceRow"></div>')
+ popup('設定','<h3>'+(en?'Practice priorities · Solo':child?'でやすさ｜ひとり':'出題優先度｜ひとり用')+'</h3><div id="mix"></div><small id="mixNote"></small><div id="sourceRow"></div>')
  const sliders=[]
  function refresh(){
   const total=Object.values(data.mix).reduce((sum,w)=>sum+w,0)
@@ -220,33 +236,33 @@ function settings(){
    input.value=data.mix[key]
    output.textContent=input.value+'　'+(total?(100*input.value/total).toFixed(1)+'%':'—')
   }
-  $('mixNote').textContent=child?'すうじが おおきいほど よく でるよ。':(total?'重み 0〜10 と配分の目安。':'全項目が0のため標準配分を使います。')+'直近の結果で分類します。即答は着地前、通常正解は着地後からヒント前です。出せる分類に配分し、候補がなければ他の単語で補います。ペアの補充と同じゲーム内の再出題は別枠です。'
+  $('mixNote').textContent=en?'Higher values make these pairs appear more often. Set all to zero to use the defaults. Early means matched before landing.':child?'すうじが おおきいほど よく でるよ。':(total?'重み 0〜10 と配分の目安。':'全項目が0のため標準配分を使います。')+'直近の結果で分類します。即答は着地前、通常正解は着地後からヒント前です。出せる分類に配分し、候補がなければ他の単語で補います。ペアの補充と同じゲーム内の再出題は別枠です。'
  }
  for(const [key,name] of Object.entries(mixNames)){
   const label=document.createElement('label'),input=document.createElement('input'),output=document.createElement('output')
-  input.type='range';input.min=0;input.max=10;input.step=1;input.setAttribute('aria-label',name)
+  input.type='range';input.min=0;input.max=10;input.step=1;input.setAttribute('aria-label',ui(name))
   input.oninput=()=>{data.mix[key]=Number(input.value);refresh();save()}
   sliders.push([key,input,output])
   label.append(ui(name),input,output);$('mix').append(label)
  }
  refresh()
  const defaults=document.createElement('button')
- defaults.textContent=child?'もとに もどす':'出題優先度を初期値に戻す'
+ defaults.textContent=child?'もとに もどす':(en?'Reset priorities':'出題優先度を初期値に戻す')
  defaults.onclick=()=>{data.mix={...defaultMix};refresh();save()}
  $('sourceRow').append(defaults)
  const sourceButton=document.createElement('button')
- sourceButton.textContent=(child?'きょうざいについて':'教材の出典・ライセンス')
+ sourceButton.textContent=(child?'きょうざいについて':(en?'Sources & licenses':'教材の出典・ライセンス'))
  sourceButton.onclick=showSources
  const reset=document.createElement('button')
- reset.textContent=child?'あそびかたを もういちど':'チュートリアルをリセット'
+ reset.textContent=child?'あそびかたを もういちど':(en?'Reset tutorials':'チュートリアルをリセット')
  reset.onclick=()=>{
   data.lessons={}
   save()
-  reset.textContent=(child?'つぎから また おしえるよ':'次のプレイから再案内します')
+  reset.textContent=(child?'つぎから また おしえるよ':(en?'Tutorials reset':'次のプレイから再案内します'))
   reset.disabled=true
  }
  const backup=document.createElement('button')
- backup.textContent=(child?'きろくの バックアップ':'学習履歴のバックアップ・復元')
+ backup.textContent=(child?'きろくの バックアップ':(en?'Back up or restore':'学習履歴のバックアップ・復元'))
  backup.onclick=backupMenu
  $('sourceRow').append(backup,sourceButton,reset)
 }
@@ -262,42 +278,42 @@ async function prepareBackup(){
 }
 function backupMenu(){
  releaseBackup()
- popup('学習データ','<div id="transfer"><p>単語ごとの学習履歴、出題に使う学習結果、日・週・月の分析をまとめて保存します。</p><small>設定と最高得点は対象外です。ファイルには学習内容が含まれます。ご自身で保管してください。</small><button id="makeBackup">バックアップを作成</button><button id="readBackup">ファイルから復元</button><input id="backupFile" type="file" accept=".json,application/json" hidden></div>',{'設定に戻る':settings})
+ popup('学習データ','<div id="transfer">'+(en?'<p>Export your learning history and stats. Settings and personal records are excluded. Keep your file private.</p><button id="makeBackup">Create backup</button><button id="readBackup">Restore from file</button>':'<p>単語ごとの学習履歴、出題に使う学習結果、日・週・月の分析をまとめて保存します。</p><small>設定と最高得点は対象外です。ファイルには学習内容が含まれます。ご自身で保管してください。</small><button id="makeBackup">バックアップを作成</button><button id="readBackup">ファイルから復元</button>')+'<input id="backupFile" type="file" accept=".json,application/json" hidden></div>',{'設定に戻る':settings})
  $('makeBackup').onclick=async()=>{
   if(backupBusy)return
-  busyTransfer('ファイルを作成しています…')
+  busyTransfer((en?'Preparing backup…':'ファイルを作成しています…'))
   try{
    const blob=await exportProgress(await prepareBackup())
    downloadUrl=URL.createObjectURL(blob)
-   popup('バックアップ','<p>下のボタンから端末に保存してください。</p><a id="downloadBackup">ファイルを保存</a><small>復元にはこのJSONファイルを使います。</small>',{'戻る':backupMenu})
+   popup('バックアップ',en?'<p>Keep this JSON file for restoring your history.</p><a id="downloadBackup">Save file</a>':'<p>下のボタンから端末に保存してください。</p><a id="downloadBackup">ファイルを保存</a><small>復元にはこのJSONファイルを使います。</small>',{'戻る':backupMenu})
    const link=$('downloadBackup')
    link.href=downloadUrl
    link.download='WordDrop-'+new Date().toISOString().slice(0,19).replaceAll(':','-')+'.json'
-  }catch{transferError('作成できませんでした。保存容量をご確認ください。')}
+  }catch{transferError((en?'Could not create the backup. Check storage.':'作成できませんでした。保存容量をご確認ください。'))}
   finally{backupBusy=false}
  }
  $('readBackup').onclick=()=>$('backupFile').click()
  $('backupFile').onchange=async e=>{
   const file=e.target.files[0]
   if(!file||backupBusy)return
-  busyTransfer('ファイルを確認しています…')
+  busyTransfer((en?'Checking file…':'ファイルを確認しています…'))
   try{
    const {created,records}=await parseBackup(file)
    const count=studyRows(Object.fromEntries(records.history)).length
    const days=records.totals.filter(([key])=>key[0]==='*/*/*'&&key[1]==='day').length
-   popup('復元の確認','<p>作成日　'+date(Date.parse(created))+'</p><strong>学習履歴 '+numberText(count)+'組　分析 '+numberText(days)+'日分</strong><p class="duelNote">現在の学習履歴と分析はすべてファイルの内容に置き換わります。元に戻すには、事前にバックアップを保存してください。</p>',{
+   popup('復元の確認',en?'<p>'+date(Date.parse(created))+' · '+count+' pairs · '+days+' days</p><p>This replaces all study history and stats. Back up your current data first.</p>':'<p>作成日　'+date(Date.parse(created))+'</p><strong>学習履歴 '+numberText(count)+'組　分析 '+numberText(days)+'日分</strong><p class="duelNote">現在の学習履歴と分析はすべてファイルの内容に置き換わります。元に戻すには、事前にバックアップを保存してください。</p>',{
     'キャンセル':backupMenu,
     '置き換えて復元':async()=>{
      if(backupBusy)return
-     busyTransfer('復元しています…')
+     busyTransfer((en?'Restoring…':'復元しています…'))
      try{
       await restoreProgress(await prepareBackup(),data,records)
-      popup('復元しました','<p>学習履歴 '+numberText(count)+'組と分析データを復元しました。</p>',{'学習履歴へ':openHistory,'設定へ':settings})
-     }catch{transferError('復元できませんでした。保存容量をご確認ください。')}
+      popup('復元しました',en?count+' pairs and statistics restored.':'<p>学習履歴 '+numberText(count)+'組と分析データを復元しました。</p>',{'学習履歴へ':openHistory,'設定へ':settings})
+     }catch{transferError((en?'Restore failed. Check storage.':'復元できませんでした。保存容量をご確認ください。'))}
      finally{backupBusy=false}
     }
    })
-  }catch{transferError('このファイルは読み込めません。PairWordsで作成したバックアップを選んでください。')}
+  }catch{transferError((en?'Invalid file. Choose a PairWords backup.':'このファイルは読み込めません。PairWordsで作成したバックアップを選んでください。'))}
   finally{backupBusy=false}
  }
 }
@@ -307,7 +323,7 @@ function busyTransfer(message){
  modal.querySelector('.actions').hidden=true
 }
 function transferError(text){
- popup('学習データ','<p>'+text+'</p><small>現在の記録は変更されていません。</small>',{'戻る':backupMenu})
+ popup('学習データ','<p>'+text+(en?'</p><small>No records were changed.</small>':'</p><small>現在の記録は変更されていません。</small>'),{'戻る':backupMenu})
 }
 async function showSources(){
  modal.classList.add('history')
@@ -315,7 +331,14 @@ async function showSources(){
  $('backSettings').onclick=settings
  $('backSettings').focus()
  const panel=$('credits')
- const cards=[
+ if(en){
+  modal.querySelector('h2').textContent='Sources'
+  $('backSettings').textContent='Settings'
+ }
+ const cards=en?[
+  ['Japanese vocabulary','PairWords · WordNet · SudachiDict','Adapted from our school courses. Readings are machine-assisted. Levels are estimates, not exam classifications.'],
+  ['Kana practice','PairWords','Loanwords are rendered in both scripts for sound practice. Emoji appearance varies by device.']
+ ]:[
   ['英単語と和訳','NGSL 1.2 ・ NAWL 1.2 ・ WordNet ・ wordfreq','見出し語を選び、生成AIによる訳案をもとに語義ごとに整理しました。難易度は独自の目安です。教材は試作中です。'],
   ['和訳と同時出現の制御','EJDict ・ WordNet ・ 日本語WordNet','英和辞書の訳語と日英の同義語データを照合し、紛らわしい組み合わせを同じ盤面に出さないようにしています。']
  ]
@@ -325,7 +348,7 @@ async function showSources(){
   panel.append(card)
  }
  const details=document.createElement('details')
- details.innerHTML='<summary>出典URL・利用条件の全文</summary><pre>読み込み中…</pre>'
+ details.innerHTML=en?'<summary>Sources and licenses (Japanese / English)</summary><pre>Loading…</pre>':'<summary>出典URL・利用条件の全文</summary><pre>読み込み中…</pre>'
  panel.append(details)
  const text=details.querySelector('pre')
  try{
@@ -333,15 +356,15 @@ async function showSources(){
   if(!response.ok)throw Error()
   text.textContent=await response.text()
  }catch{
-  text.textContent='全文を取得できませんでした。通信環境をご確認ください。'
+  text.textContent=(en?'Unable to load sources. Check your internet connection.':'全文を取得できませんでした。通信環境をご確認ください。')
  }
 }
 $('settings').onclick=settings
 const historyViews=[
- ['all','すべて','最近出た単語から表示'],
- ['expired','時間切れ','直近で時間切れになった単語・苦手順'],
- ['ng','誤答','直近で間違えた単語・苦手順'],
- ['hinted','ヒント後','直近で点滅後に正解した単語・苦手順']
+ ['all','すべて',(en?'Most recent first':'最近出た単語から表示')],
+ ['expired','時間切れ',(en?'Recent timeouts · hardest first':'直近で時間切れになった単語・苦手順')],
+ ['ng','誤答',(en?'Recent mistakes · hardest first':'直近で間違えた単語・苦手順')],
+ ['hinted','ヒント後',(en?'Matched after a hint · hardest first':'直近で点滅後に正解した単語・苦手順')]
 ]
 function historyDetail({labels,stats,result}){
  const detail=document.createElement('details')
@@ -354,11 +377,11 @@ function historyDetail({labels,stats,result}){
  detail.append(summary)
  const status=document.createElement('small')
  const latest={answered:'通常正解',quick:'即答',hinted:'ヒント後',expired:'時間切れ',ng:'誤答'}[result]||'未回答'
- status.textContent=(child?'さいごの けっか　':stats.some(s=>s.legacy)?'旧版の合算記録　':'直近の結果　')+ui(latest)
+ status.textContent=en?'Latest · '+ui(latest):(child?'さいごの けっか　':stats.some(s=>s.legacy)?'旧版の合算記録　':'直近の結果　')+ui(latest)
  detail.append(status)
  for(const s of stats){
   const info=document.createElement('small')
-  info.textContent=child?[
+  info.textContent=en?[s.label+' · Seen '+s.n+' times','Correct '+s.ok+' · Hinted '+(s.hinted||0),'Wrong '+s.ng+' · Timeouts '+(s.expired||0),'Last seen '+date(s.last),'Last correct '+date(s.success)].join('\n'):child?[
    s.label===labels[1]?reading(...labels,readings):s.label,
    'せいかい '+numberText(s.ok)+'かい　ヒントあり '+numberText(s.hinted||0)+'かい',
    'まちがい '+numberText(s.ng)+'かい　じかんぎれ '+numberText(s.expired||0)+'かい'
@@ -389,7 +412,7 @@ function openAnalysis(){
  modal.classList.add('history')
  analysisView(modal,statsStore,[
   ['全モード',choices.duration[1]],['全難易度',choices.difficulty[1]],['全学習範囲',choices.level[1]]
- ].map(([name,values])=>[ui(name),values.map(([k,v])=>[k,ui(v)])]),openHistory,{high:data.bests,maxCombo:data.comboBests},ui)
+ ].map(([name,values])=>[ui(name),values.map(([k,v])=>[k,ui(v)])]),openHistory,{high:data.bests,maxCombo:data.comboBests},ui,en)
  showStudy()
 }
 function openHistory(){
@@ -403,6 +426,13 @@ function openHistory(){
   modal.querySelector('h2').textContent='きろく'
   $('analysisOpen').textContent='ぶんせきへ'
  }
+ if(en){
+  modal.querySelector('h2').textContent='History'
+  $('analysisOpen').textContent='Stats'
+  $('backHome').textContent='Home'
+  $('filters').setAttribute('aria-label','Filter history')
+  modal.querySelector('.columns').innerHTML='<span>Prompt</span><span>Match</span>'
+ }
  const history=studyRows(data.history)
  for(const [key,label,note] of historyViews){
   const items=reviewList(history,key)
@@ -410,7 +440,7 @@ function openHistory(){
   button.dataset.view=key
   button.textContent=ui(label)
   const count=document.createElement('span')
-  count.textContent=numberText(items.length)+(child?'けん':'件')
+  count.textContent=numberText(items.length)+(en?'':child?'けん':'件')
   button.append(count)
   $('filters').append(button)
   button.onclick=()=>{
@@ -430,7 +460,7 @@ function openHistory(){
     if(list.scrollTop+list.clientHeight>=list.scrollHeight-300)appendPage()
    }
    if(items.length)appendPage()
-   else list.textContent=key==='all'?'プレイするとここに記録されます。':label+'の記録はありません。'
+   else list.textContent=key==='all'?(en?'Play a game to see your history here.':'プレイするとここに記録されます。'):en?'No matching records.':label+'の記録はありません。'
    if(data.historyView!==key){data.historyView=key;save()}
   }
  }
@@ -536,6 +566,17 @@ function standardLayout(el,v){
  return {w,h}
 }
 function tileLayout(el,v){
+ if(en&&v.reading&&v.label!==v.reading){
+  const note=document.createElement('small')
+  note.textContent=v.reading
+  el.append(document.createTextNode(v.label),note)
+  el.classList.add('withReading')
+  ctx.save()
+  ctx.font='bold 12px Arial,sans-serif'
+  const width=ctx.measureText(v.reading).width
+  ctx.restore()
+  return {w:Math.ceil(Math.max(width,ctx.measureText(v.label).width,36))+20,h:46}
+ }
  const form=v.lang&&v.verbBase&&v.label.match(/^(.+)(（(?:過去|過去分詞|過去・過去分詞|かこ|かこぶんし|かこ・かこぶんし)）)$/)
  if(form)return verbLayout(el,form[1],form[2])
  return standardLayout(el,v)
@@ -578,9 +619,10 @@ function rangeSummary(counts,total){
  let rows=''
  for(const [key,name] of entries){
   const n=counts[key],percent=n*100/total
-  const ratio=percent>0&&percent<1?'1%未満':percent>99&&percent<100?'99%超':Math.round(percent)+'%'
-  rows+='<li style="--tone:'+answerColors[key]+'"><span>'+ui(name)+'</span><b>'+numberText(n)+(child?'くみ':'組')+'</b><span>'+ratio+'</span></li>'
+  const ratio=percent>0&&percent<1?(en?'&lt;1%':'1%未満'):percent>99&&percent<100?(en?'&gt;99%':'99%超'):Math.round(percent)+'%'
+  rows+='<li style="--tone:'+answerColors[key]+'"><span>'+ui(name)+'</span><b>'+numberText(n)+(en?'':child?'くみ':'組')+'</b><span>'+ratio+'</span></li>'
  }
+ if(en)return '<footer class="rangeSummary"><b>'+label+' · '+numberText(total)+' pairs</b><div aria-hidden="true">'+segments(counts)+'</div><ul>'+rows+'</ul><small>Latest attempt per pair. A timeout takes priority over a mistake. Try the pair again to update its status.</small></footer>'
  if(child)return '<footer class="rangeSummary"><b>'+label+'　'+numberText(total)+'くみ</b><div aria-hidden="true">'+segments(counts)+'</div><ul>'+rows+'</ul></footer>'
  return '<footer class="rangeSummary"><b>'+label+'　全'+numberText(total)+'組</b><div aria-hidden="true">'+segments(counts)+'</div><ul>'+rows+'</ul><small>同じブロックで解き直しても誤答のままです。時間切れが優先され、再出題時の結果で更新されます。正解済みは即答と通常正解の合計です。割合は四捨五入のため、合計が100%にならない場合があります。</small></footer>'
 }
@@ -600,10 +642,10 @@ function adviceCard(){
   }
  }
  const total=fullDeck[0].length,seen=total-counts.fresh,independent=counts.answered
- const message=child?(ok?'よくできたね！ こたえあわせも してみよう。':'こたえあわせで ペアを みてみよう！'):studyAdvice({level:data.level,difficulty:data.difficulty,ok,ng,expired,hinted,quick,seen,total,independent})
+ const message=en?EN.advice(ok,ng,hinted,expired,improved):child?(ok?'よくできたね！ こたえあわせも してみよう。':'こたえあわせで ペアを みてみよう！'):studyAdvice({level:data.level,difficulty:data.difficulty,ok,ng,expired,hinted,quick,seen,total,independent})
  const progress=improved?'前回苦戦した'+numberText(improved)+'組に、今回はヒントなしで正解！ ':
   first?'新しく'+numberText(first)+'組に挑戦しました！ ':''
- return '<aside class="advice"><b>★ '+(child?'ひとこと': '学習アドバイス')+'</b><div class="adviceLine">'+(child?'':progress)+message+'</div>'+rangeSummary(counts,total)+'</aside>'
+ return '<aside class="advice"><b>★ '+(en?'Study tip':child?'ひとこと': '学習アドバイス')+'</b><div class="adviceLine">'+(child||en?'':progress)+message+'</div>'+rangeSummary(counts,total)+'</aside>'
 }
 async function presentResult(content){
  const animations=content.getAnimations({subtree:true})
@@ -803,7 +845,7 @@ function makeGlass({w,h,x,y,rest=false}){
  const el=document.createElement('div')
  el.className='tile glass'
  el.style.width=w-2+'px';el.style.height=h-2+'px'
- el.setAttribute('aria-label','透明ブロック')
+ el.setAttribute('aria-label',(en?'Glass tile':'透明ブロック'))
  return {glass:true,w,h,x,y,rest,el}
 }
 function glassBlock(shape){
@@ -858,7 +900,8 @@ function focusLesson(kind,tiles,text){
  document.body.classList.add('teaching')
  field.classList.add('teaching')
  for(const b of tiles)b.el.classList.add('focusTile')
- if(kind==='basic'&&kanaGame())text='えと おなじ なまえを えらぼう！'
+ if(en)text=kind==='basic'?EN.courseHint(data.level):EN.guides[kind]??text
+ else if(kind==='basic'&&kanaGame())text='えと おなじ なまえを えらぼう！'
  else if(child)text=guides[kind]??text
  positionCoach(tiles,text)
  last=performance.now()
@@ -881,13 +924,16 @@ function endLesson(){
  last=performance.now();scheduleFrame()
 }
 const introGuides=['basic','early']
+function lessonKey(){
+ return data.level<110?'en'+data.level:data.level<120?'enKanji':'enVocabulary'
+}
 function checkLesson(){
  if(!active||lesson)return
  const done=data.lessons
  if(!done.pause&&!battle&&durationLimit===Infinity&&elapsed>=12*60000){
   return focusLesson('pause',[{el:$('pause'),y:-80,h:50}],'ポーズボタンで休憩できるよ。得点を記録して終わるときは「終了して結果へ」を選んでね。')
  }
- const nextGuide=kanaGame()&&!done.kana?"basic":introGuides.find(key=>!done[key])
+ const nextGuide=en&&!done[lessonKey()]?'basic':kanaGame()&&!done.kana?"basic":introGuides.find(key=>!done[key])
  if(!nextGuide&&done.skip&&done.glass&&done.stone&&done.silver)return
  for(const tile of preview?[...blocks,preview]:blocks){
   if(tile.rare||tile.glass||tile.frozen)tile.seenAt??=elapsed
@@ -970,7 +1016,7 @@ function tickPairs(dt,factor){
    penalize(a,C.freezePenalty)
    const msg=document.createElement('div')
    msg.className='pop freezeNotice'
-   msg.textContent='時間切れ　＋'+C.freezePenalty+'個'
+   msg.textContent=en?'Timeout +'+C.freezePenalty:'時間切れ　＋'+C.freezePenalty+'個'
    field.append(msg);setTimeout(()=>msg.remove(),1300)
   }
  }
@@ -985,7 +1031,7 @@ function clear(){
  answer?.el.classList.remove('answer')
  chosen=answer=null
  cancelSelection.disabled=true
- if(reviewing)hint.textContent=child?'こたえあわせ\nしらべたい ブロックを おしてね':hasReviewPair()?'正解モード\n調べたいブロックをタップ':'全ペア消去！ 残った単語もタップで確認できます'
+ if(reviewing)hint.textContent=en?'Review · Tap any tile':child?'こたえあわせ\nしらべたい ブロックを おしてね':hasReviewPair()?'正解モード\n調べたいブロックをタップ':'全ペア消去！ 残った単語もタップで確認できます'
 }
 function reviewExample(tiles){
  const ordinary=tiles.filter(t=>!t.rare)
@@ -1006,8 +1052,8 @@ function review(){
  field.append(...reviewTiles.map(t=>t.el))
  $('pause').before(hint)
  boardInfo()
- $('pause').textContent='結果へ'
- $('pause').setAttribute('aria-label','結果へ')
+ $('pause').textContent=en?'Results':'結果へ'
+ $('pause').setAttribute('aria-label',en?'Results':'結果へ')
  clear()
  if(!data.lessons.review){
   const example=reviewExample(reviewTiles)
@@ -1021,7 +1067,7 @@ function endReview(){
  reviewTiles=[]
  field.classList.remove('reviewing')
  $('pause').textContent='Ⅱ'
- $('pause').setAttribute('aria-label','一時停止')
+ $('pause').setAttribute('aria-label',en?'Pause':'一時停止')
 }
 const categories={frozen:'時間切れになった単語',wrong:'間違えた単語',slow:'時間がかかった単語',answered:'通常正解',quick:'即答'}
 function record(group,a,b){
@@ -1047,13 +1093,13 @@ function wordRow(words){
 }
 function showPair(words,note){
  const status=document.createElement('small')
- status.textContent=note
+ status.textContent=en?({'✓ 正解':'✓ Correct','✓ 全ペア消去！':'✓ All clear!','盤面に相手なし':'No match on board'}[note]??note):note
  hint.replaceChildren(wordRow(words),status)
 }
 function recap(groups){
  return Object.entries(categories).map(([key,label])=>{
   const items=groups[key]
-  const heading=ui(label)+'　'+numberText(items.size)+(child?'けん':'件')
+  const heading=ui(label)+'　'+numberText(items.size)+(en?'':child?'けん':'件')
   if(!items.size)return '<div class="emptyGroup">'+heading+'</div>'
   const rows=[...items.values()].map(words=>wordRow(words).outerHTML).join('')
   return '<details class="recap"><summary>'+heading+'</summary><div class="columns"><span>'+columns()[0]+'</span><span>'+columns()[1]+'</span></div>'+rows+'</details>'
@@ -1080,7 +1126,7 @@ function reveal(b){
  answer=reviewTiles.find(t=>match(t.v,b.v))
  if(answer){
   answer.el.classList.add('answer')
-  hint.textContent='光っている答えをタップして消そう'
+  hint.textContent=(en?'Tap the highlighted match':'光っている答えをタップして消そう')
  }else showPair(translation(b),'盤面に相手なし')
 }
 // Settle the clock before dispatching any tap or movement at the boundary.
@@ -1137,17 +1183,17 @@ function select(b){
  const gained=good?10*combo+pairScore(early?0:pairAge(a,b,elapsed,true),stage,a.mistakes+b.mistakes):C.incorrectScore
  points+=gained
  const msg=document.createElement('div')
- msg.className='pop';msg.textContent=good?'+'+numberText(gained):child?'× とうめい＋1':'× 透明＋1'
+ msg.className='pop';msg.textContent=good?'+'+numberText(gained):child?'× とうめい＋1':en?'× Glass +1':'× 透明＋1'
  msg.style.left=Math.min(b.x,235)+'px';msg.style.top=Math.max(50,b.y)+'px'
  field.append(msg);setTimeout(()=>msg.remove(),660)
  if(good){
   const slow=lesson?.kind==='glass'
-  if(!a.rare&&!b.rare){data.lessons.basic=true;if(kanaGame())data.lessons.kana=true}
+  if(!a.rare&&!b.rare){data.lessons.basic=true;if(en)data.lessons[lessonKey()]=true;if(kanaGame())data.lessons.kana=true}
   endLesson()
   if(a.rare||b.rare){
    const glass=blocks.filter(t=>t.glass)
    for(const tile of glass)removeGlass(tile,false)
-   if(glass.length)msg.textContent+=child?'　ぜんぶ きえた！':'　透明全消去！'
+   if(glass.length)msg.textContent+=child?'　ぜんぶ きえた！':en?' Glass cleared!':'　透明全消去！'
   }else{
    const obstacle=nearestGlass(blocks,a,b)
    if(obstacle)removeGlass(obstacle,slow)
@@ -1164,7 +1210,7 @@ function select(b){
   const updated=currentPace()
   if(updated.level!==previous.level){
    due=elapsed+Math.max(0,due-elapsed)*updated.interval/previous.interval
-   msg.textContent+='　速度UP'
+   msg.textContent+=en?' Faster!':'　速度UP'
    msg.style.left=Math.min(b.x,158)+'px'
   }
   const answeredAt=Date.now()
@@ -1360,7 +1406,7 @@ function advance(now){
   statsStore.time(dt)
   elapsed=Math.min(until,elapsed+dt)
   if(!battle&&elapsed>=limit){
-   render();finish(data.duration+'分間クリア！');return
+   render();finish(en?data.duration+' minutes cleared!':data.duration+'分間クリア！');return
   }
   simulate(dt)
   if(active&&elapsed<limit)checkLesson()
@@ -1396,7 +1442,7 @@ function simulate(dt){
 const TURN=30000,WAIT=4000,ROUNDS=5
 const EXTRA_COST=100,EXTRA_INTERVAL=450
 const duelRule='一巡ごとの獲得点を比べ、低い側の次の手番に、点差'+EXTRA_COST+'点につき単語ブロックを1個追加します（端数切り上げ、同点は追加なし）。'
-const labels=['先攻','後攻']
+const labels=en?['P1','P2']:['先攻','後攻']
 let battle=null,versus=false,waiting=false,remainingWait=0
 function mode(value){
  versus=value
@@ -1404,7 +1450,7 @@ function mode(value){
  $('duelMode').hidden=!value
  $('solo').setAttribute('aria-pressed',String(!value))
  $('duel').setAttribute('aria-pressed',String(value))
- $('start').textContent=value?'▶　対戦スタート':'▶　スタート'
+ $('start').textContent=en?(value?'▶ Start match':'▶ Start'):value?'▶　対戦スタート':'▶　スタート'
 }
 $('solo').onclick=()=>mode(false)
 $('duel').onclick=()=>mode(true)
@@ -1422,7 +1468,7 @@ function restore(state){
 }
 function statusBar(){
  $('player').hidden=!battle
- $('timeTitle').textContent=battle?'残り秒':Number.isFinite(durationLimit)?(child?'のこり':'残り時間'):'タイム'
+ $('timeTitle').textContent=en?(battle||Number.isFinite(durationLimit)?'Left':'Time'):battle?'残り秒':Number.isFinite(durationLimit)?(child?'のこり':'残り時間'):'タイム'
  $('time').className=battle?'turn':''
  if(battle){
   document.body.dataset.side=battle.side
@@ -1520,11 +1566,12 @@ function recoverPause(saved,all){
  pauseMenu()
 }
 function handoffMenu(){
- popup('交代を一時停止','次は'+labels[battle.side]+'です'+pauseNotice(),{'交代を再開':()=>{
+ popup('交代を一時停止',(en?'Next up · '+labels[battle.side]:'次は'+labels[battle.side]+'です')+pauseNotice(),{'交代を再開':()=>{
   discardPause();field.classList.remove('paused');passTo(battle.side)
  },'タイトルへ':home})
 }
 function pauseNotice(){
+ if(en)return '<small class="pauseNote">'+(pauseSaved?'Saved. You can close and resume.':'Keep this window open to resume.')+'<br>'+(battle?'Home ends the match.':'Home ends play but keeps study history. Choose Finish to record your score.')+'</small>'
  if(child)return '<small class="pauseNote">'+(pauseSaved?'このまま とじても つづきから あそべるよ。':'とじないでね。')+'<br>タイトルに もどると おしまいだよ。</small>'
  const status=pauseSaved?'保存済み。このまま閉じても再開できます。':'保存できませんでした。閉じずに続けてください。'
  const note=battle?'「タイトルへ」で対戦終了。学習記録は残りません。':
@@ -1534,12 +1581,12 @@ function pauseNotice(){
 let loaded
 function start(){return loadGame(null)}
 async function loadGame(saved){
- const cancel=saved?()=>popup('中断データを削除しますか？','タイトルに戻ると、このプレイは再開できません。',{'再試行':()=>loadGame(saved),'削除して戻る':home}):home
+ const cancel=saved?()=>popup('中断データを削除しますか？',(en?'Returning home discards this game.':'タイトルに戻ると、このプレイは再開できません。'),{'再試行':()=>loadGame(saved),'削除して戻る':home}):home
 
  if(loaded?.level!==data.level){
   const level=data.level
-  const parts=courses.find(([id])=>id===level)[2].split(' ')
-  popup('教材を準備中','<p id="loadingPack">'+(child?'ちょっと まってね':'しばらくお待ちください')+'</p>',{'タイトルへ':cancel})
+  const parts=courseById(level)[2].split(' ')
+  popup('教材を準備中','<p id="loadingPack">'+(en?'One moment…':child?'ちょっと まってね':'しばらくお待ちください')+'</p>',{'タイトルへ':cancel})
   const token=$('loadingPack')
   try{
    const packs=await Promise.all(parts.map(async key=>{
@@ -1552,7 +1599,7 @@ async function loadGame(saved){
    if(!modal.open||$('loadingPack')!==token)return
    loaded={level,packs}
   }catch{
-   if(modal.open&&$('loadingPack')===token)popup('教材を読み込めません','初めて使う範囲は通信が必要です。接続を確認してください。',{'再試行':()=>loadGame(saved),'タイトルへ':cancel})
+   if(modal.open&&$('loadingPack')===token)popup('教材を読み込めません',(en?'Connect to the internet to download a new course.':'初めて使う範囲は通信が必要です。接続を確認してください。'),{'再試行':()=>loadGame(saved),'タイトルへ':cancel})
    return
   }
  }
@@ -1560,12 +1607,12 @@ async function loadGame(saved){
  if(saved){
   try{begin(saved)}catch{
    active=waiting=false
-   popup('中断データを開けません','教材や画面の変更により復元できません。タイトルへ戻ると中断データは削除されます。',{'再読み込み':()=>location.reload(),'タイトルへ':home})
+   popup('中断データを開けません',(en?'The saved game is incompatible. Returning home discards it.':'教材や画面の変更により復元できません。タイトルへ戻ると中断データは削除されます。'),{'再読み込み':()=>location.reload(),'タイトルへ':home})
   }
   return
  }
  if(!versus){begin();return}
- popup('ふたり対戦',`<p>先攻は青、後攻はオレンジ。各30秒で落下中でも停止し、4秒で交代します。次の自分の番で同じ位置から再開します。</p>
+ popup('ふたり対戦',en?`<p>Blue and orange take 30-second turns. Pass the device in 4 seconds. Each board resumes where it stopped.</p><p>The lower scorer each round gets one extra tile per ${EXTRA_COST} points behind, rounded up. Ties add nothing.</p><small>Multiplayer does not affect study records.</small><fieldset id="seating"><legend>Switch players</legend><label><input type="radio" name="seat" value="pass">Pass the device</label><label><input type="radio" name="seat" value="face">Rotate 180°</label></fieldset><small>${data.duelMode==='survival'?'First player out loses.':'Highest score in five rounds wins. A full board ends the match after that round.'}</small>`:`<p>先攻は青、後攻はオレンジ。各30秒で落下中でも停止し、4秒で交代します。次の自分の番で同じ位置から再開します。</p>
  <p>${duelRule}</p>
  <small class="duelNote">ふたり対戦時は学習履歴・分析に反映されません。</small>
  <fieldset id="seating"><legend>交代方法</legend>
@@ -1619,10 +1666,10 @@ function passTo(side){
  battle.side=side
  statusBar()
  document.body.classList.add('passing')
- const scores=battle.states.map((s,i)=>labels[i]+' '+numberText(s.points)+'点').join('　')
+ const scores=battle.states.map((s,i)=>labels[i]+' '+numberText(s.points)+(en?' pts':'点')).join('　')
  const report=battle.report?'<p class="roundReport">'+battle.report+'</p>':''
- const extra=battle.extra[side]?'<b class="extraNotice">この手番に単語 ＋'+numberText(battle.extra[side])+'個</b>':''
- popup(labels[side]+'の番です','第'+numberText(battle.round)+'ラウンド ／ '+(battle.survival?'∞':ROUNDS)+report+extra+'<b id="handoff">4</b>開始までの秒数<br><small>'+(scores?'累計　':'')+scores+'</small>',{'一時停止':pause})
+ const extra=battle.extra[side]?'<b class="extraNotice">'+(en?'Extra tiles +':'この手番に単語 ＋')+numberText(battle.extra[side])+'</b>':''
+ popup(labels[side]+(en?' to play':'の番です'),(en?'Round ':'第')+numberText(battle.round)+(en?' / ':'ラウンド ／ ')+(battle.survival?'∞':ROUNDS)+report+extra+'<b id="handoff">4</b>'+(en?'seconds to start<br><small>Total · ':'開始までの秒数<br><small>累計　')+scores+'</small>',{'一時停止':pause})
  last=performance.now();scheduleFrame()
 }
 function playTurn(){
@@ -1652,7 +1699,7 @@ function turnEnd(ended=false){
  const loser=first<second?0:1
  const count=Math.ceil(gap/EXTRA_COST)
  battle.extra[loser]+=count
- battle.report='第'+numberText(battle.round)+'ラウンドの獲得点<br>先攻 '+numberText(first)+'点　後攻 '+numberText(second)+'点<br>'+
+ battle.report=en?'Round '+battle.round+' · P1 '+first+' / P2 '+second+'<br>'+(gap?labels[loser]+' gets '+count+' extra':'Tie · No extra tiles'):'第'+numberText(battle.round)+'ラウンドの獲得点<br>先攻 '+numberText(first)+'点　後攻 '+numberText(second)+'点<br>'+
   (gap?numberText(gap)+'点差で'+labels[loser]+'に単語 ＋'+numberText(count)+'個':'同点・追加なし')
  battle.round++
  passTo(0)
@@ -1668,27 +1715,27 @@ function resultCard({points,maxCombo,ok,ng,elapsed},endless,animate,player=''){
  }
  const accuracy=ok+ng?Math.round(100*ok/(ok+ng))+'%':'—'
  return '<div class="resultCard'+(animate?' celebrate':'')+'">'+
-  stat((player?player+' ・ ':'')+'スコア',numberText(points),0)+
-  '<div class="resultStats">'+stat('MAX COMBO',numberText(maxCombo),85)+stat(child?'せいかいりつ':'正答率',accuracy,165)+
-  (endless?stat(child?'じかん':'プレイ時間',clock(elapsed),240):'')+'</div>'+
-  '<div class="resultCounts">'+ui("正解")+" "+numberText(ok)+(child?" かい　":" 回　")+ui("誤答")+" "+numberText(ng)+(child?" かい":" 回")+
+  stat((player?player+' ・ ':'')+(en?'Score':'スコア'),numberText(points),0)+
+  '<div class="resultStats">'+stat('MAX COMBO',numberText(maxCombo),85)+stat(en?'Accuracy':child?'せいかいりつ':'正答率',accuracy,165)+
+  (endless?stat(en?'Time':child?'じかん':'プレイ時間',clock(elapsed),240):'')+'</div>'+
+  '<div class="resultCounts">'+ui("正解")+" "+numberText(ok)+(en?' ':child?" かい　":" 回　")+ui("誤答")+" "+numberText(ng)+(en?' ':child?" かい":" 回")+
   (endless||player?'':'　'+clock(elapsed))+'</div></div>'
 }
 function results(){
  syncScreen()
  const [a,b]=battle.states
- const winner=battle.survival?labels[1-battle.loser]+'の勝ち！':a.points===b.points?'引き分け':labels[+(a.points<b.points)]+'の勝ち！'
+ const winner=battle.survival?labels[1-battle.loser]+(en?' wins!':'の勝ち！'):a.points===b.points?(en?'Draw':'引き分け'):labels[+(a.points<b.points)]+(en?' wins!':'の勝ち！')
  const high=Math.max(a.points,b?.points??0)
- const player=b?.points===a.points?'両者':labels[+(high>a.points)]
+ const player=b?.points===a.points?(en?'Both':'両者'):labels[+(high>a.points)]
  const peak=Math.max(a.maxCombo,b?.maxCombo??0)
- const leader=b?.maxCombo===a.maxCombo?'両者':labels[+(peak>a.maxCombo)]
+ const leader=b?.maxCombo===a.maxCombo?(en?'Both':'両者'):labels[+(peak>a.maxCombo)]
  const cards=battle.states.map((s,i)=>resultCard(s,battle.survival,!battle.presented,labels[i])).join('')
- const summary=battle.states.map((s,i)=>'<h3>'+labels[i]+'の単語</h3>'+recap(s.groups)).join('')
+ const summary=battle.states.map((s,i)=>'<h3>'+labels[i]+(en?' · Words</h3>':'の単語</h3>')+recap(s.groups)).join('')
  battle.presented=true
  const buttons={'もう一度対戦':start,'先攻の正解モード':()=>inspectSide(0)}
  if(b)buttons['後攻の正解モード']=()=>inspectSide(1)
  buttons['タイトルへ']=home
- popup(winner,cards+award(high,player)+award(peak,leader,true)+(battle.survival?'<small>'+labels[battle.loser]+'がゲームオーバー</small>':'')+summary,buttons)
+ popup(winner,cards+award(high,player)+award(peak,leader,true)+(battle.survival?'<small>'+labels[battle.loser]+(en?' is out</small>':'がゲームオーバー</small>'):'')+summary,buttons)
 }
 function inspectSide(side){
  battle.side=side;statusBar();restore(battle.states[side]);review()
@@ -1743,7 +1790,7 @@ function pause(){
 function pauseMenu(){
  const buttons={'つづける':resume}
  if(!battle)buttons['終了して結果へ']=()=>{
-  popup('ここで終了しますか？',child?'てんすうを のこして おわるよ。':'得点・最高コンボ・プレイ回数を記録します。終了後はこのプレイを再開できません。',{
+  popup('ここで終了しますか？',en?'Record your score and combo. This game cannot be resumed.':child?'てんすうを のこして おわるよ。':'得点・最高コンボ・プレイ回数を記録します。終了後はこのプレイを再開できません。',{
    '戻る':pauseMenu,
    '終了して結果へ':()=>{
     field.classList.remove('paused')
@@ -1753,14 +1800,14 @@ function pauseMenu(){
   })
  }
  buttons['タイトルへ']=home
- const speedPanel=manualSpeed()?'<div id="pacePanel"><button aria-label="遅く">−</button><div aria-live="polite"><b></b><small></small></div><button aria-label="速く">＋</button></div>':''
- popup('一時停止',clock(elapsed)+'　'+numberText(points)+(child?' てん':' 点')+speedPanel+'<div id="pauseNotice">'+pauseNotice()+'</div>',buttons)
+ const speedPanel=manualSpeed()?'<div id="pacePanel"><button aria-label="'+(en?'Slower':'遅く')+'">−</button><div aria-live="polite"><b></b><small></small></div><button aria-label="'+(en?'Faster':'速く')+'">＋</button></div>':''
+ popup('一時停止',clock(elapsed)+'　'+numberText(points)+(en?' pts':child?' てん':' 点')+speedPanel+'<div id="pauseNotice">'+pauseNotice()+'</div>',buttons)
  if(!speedPanel)return
  const panel=$('pacePanel')
  const [minus,plus]=panel.querySelectorAll('button')
  function display(){
-  panel.querySelector('b').textContent=(child?'はやさ ':'速度 ')+data.speedStep+' / '+manualPaces.length
-  panel.querySelector('small').textContent=(child?'おちるまで ':'落下間隔 ')+currentPace().interval/1000+'秒'
+  panel.querySelector('b').textContent=(en?'Speed ':child?'はやさ ':'速度 ')+data.speedStep+' / '+manualPaces.length
+  panel.querySelector('small').textContent=(en?'Drop every ':child?'おちるまで ':'落下間隔 ')+currentPace().interval/1000+(en?' s':'秒')
   minus.disabled=data.speedStep===1
   plus.disabled=data.speedStep===manualPaces.length
  }
@@ -1854,7 +1901,7 @@ Promise.all(['conflicts.json','senses.json','packs/counts.json','packs/progress.
   await loadProgress(db,data)
   writer=progressWriter(db,data,storageWarning)
  }catch{
-  popup('学習記録を開けません','ほかのタブのゲームを閉じ、保存設定と空き容量を確認してから再読み込みしてください。',{'再読み込み':()=>location.reload()})
+  popup('学習記録を開けません',(en?'Close other game tabs, check browser storage and reload.':'ほかのタブのゲームを閉じ、保存設定と空き容量を確認してから再読み込みしてください。'),{'再読み込み':()=>location.reload()})
   return
  }
  save()
@@ -1866,9 +1913,9 @@ Promise.all(['conflicts.json','senses.json','packs/counts.json','packs/progress.
   let saved
   try{
    saved=JSON.parse(raw)
-   if(!courses.some(([id])=>id===saved.level)||!Object.hasOwn(difficulties,saved.difficulty)||!(saved.board||saved.duel))throw Error()
+   if(!courseById(saved.level)||!Object.hasOwn(difficulties,saved.difficulty)||!(saved.board||saved.duel))throw Error()
   }catch{
-   popup('中断データを開けません','中断したプレイだけを削除し、学習履歴は残します。',{'削除して戻る':home})
+   popup('中断データを開けません',(en?'Only the saved game will be deleted. Your study history is safe.':'中断したプレイだけを削除し、学習履歴は残します。'),{'削除して戻る':home})
    return
   }
   // A paused game may belong to a course moved to JPこども.
@@ -1880,4 +1927,4 @@ Promise.all(['conflicts.json','senses.json','packs/counts.json','packs/progress.
   for(const key of Object.keys(choices))if(key!=='level'||returnLevel==null)bindChoice($(key),key)
   await loadGame(saved)
  }
-}).catch(()=>popup('教材を読み込めません','通信を確認し、再読み込みしてください。'))
+}).catch(()=>popup('教材を読み込めません',(en?'Check your internet connection and reload.':'通信を確認し、再読み込みしてください。')))

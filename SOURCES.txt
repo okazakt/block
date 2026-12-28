@@ -108,3 +108,14 @@ Technology and LICENSEE agrees to preserve same.
 こども向けの読みは SudachiPy と SudachiDict Core（Works Applications、Apache License 2.0）で読み候補を作成し、一部を修正しました。
 https://github.com/WorksApplications/SudachiDict
 https://www.apache.org/licenses/LICENSE-2.0
+
+EN courses • PairWords
+The sound drills use practice spellings. Loanwords normally use katakana.
+Vocabulary and kanji exercises adapt the existing PairWords packs listed above,
+with original additions and reading corrections. For additional vocabulary,
+English and Japanese labels were checked for a shared WordNet synset using
+https://github.com/omwn/omw-data/tree/406bf83b3c507a3d1f26e88252d5d66893fd36bf/wns
+(eng and jpn, see the WordNet notices above). Reading candidates were generated
+using SudachiPy and SudachiDict Core. PairWords adaptations are licensed under
+CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/
+Levels are estimates by PairWords. No official exam affiliation or endorsement.

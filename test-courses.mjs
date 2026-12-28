@@ -1,12 +1,13 @@
 import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
+import {englishCourses} from './en.mjs'
 import {courses,buildCourse} from './courses.mjs'
 import {splitDeck,initial,match} from './engine.mjs'
 const json=name=>JSON.parse(readFileSync(new URL(name+'.json',import.meta.url)))
 const conflicts=json('conflicts'),senses=json('senses'),counts=json('packs/counts')
 const progress=json('packs/progress')
 for(const key of Object.keys(counts))assert.deepEqual(progress[key],json('packs/'+key).map(row=>row.slice(0,2)))
-for(const [id,label,names] of courses){
+for(const [id,label,names] of [...courses,...englishCourses]){
  const keys=names.split(' ')
  const deck=buildCourse(id,keys.map(k=>json('packs/'+k)),conflicts,senses)
  assert.equal(deck[0].length,keys.reduce((n,k)=>n+counts[k],0))
@@ -14,6 +15,11 @@ for(const [id,label,names] of courses){
   assert.equal(v.links.size,1)
   assert(!v.ban.has([...v.links][0]))
  }
+ if(id>=121)for(const v of deck[1]){
+  assert.match(v.reading,/^[ぁ-んー]+$/)
+  assert(!v.verbBase)
+ }
+ if(id>=111&&id<=115)for(const v of deck[1])assert(!v.reading)
  const teams=splitDeck(deck)
  console.log(label,deck[0].length,teams.map(t=>t[0].length))
  for(const pool of [deck,...teams])for(let i=0;i<(pool[0].length<100?50:1);i++){
@@ -27,7 +33,7 @@ for(const [id,label,names] of courses){
  }
  if(id===70){
   const all=new Set(deck[0].map(v=>v.label))
-  for(const k of Object.keys(counts).filter(k=>!k.startsWith('K')))for(const [en] of json('packs/'+k))assert(all.has(en),en)
+  for(const k of Object.keys(counts).filter(k=>!k.startsWith('K')&&!k.startsWith('N')))for(const [en] of json('packs/'+k))assert(all.has(en),en)
  }
  if(id===45) {
   assert(word('reflective','思索的な').ban.has(word('reflective','光を反射する')))
@@ -146,7 +152,7 @@ import {progressResult,spellingPairs} from './courses.mjs'
 
 import {languageFor,adultCourses,childCourses,showReadings} from './kids.mjs'
 assert.deepEqual(adultCourses(courses).map(([id])=>id),[21,22,31,32,33,34,41,42,43,47,45,46,44,51,52,62,70])
-assert.equal(languageFor(null,['en-US','ja-JP']),'JP')
+assert.equal(languageFor(null,['en-US','ja-JP']),'EN')
 assert.equal(languageFor('JPこども',['ja']),'JPこども')
 assert.equal(languageFor('invalid',['ko']),'JP')
 const kana='あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわをん'
@@ -187,3 +193,10 @@ for(const [id,,packs] of childCourses(courses)){
   assert.equal([...word('went').links][0].label,'いく（かこ）')
  }
 }
+
+assert.equal(languageFor('EN',['ja']),'EN')
+assert.equal(languageFor('JP',['en-US']),'JP')
+assert.equal(new Map(progress.NH).get('apple'),'あっぷる')
+assert.equal(new Map(progress.NK).get('apple'),'アップル')
+assert.equal(new Map(progress.NV1).get('apple'),'りんご')
+assert.equal(new Map(progress.NC1).get('宿題'),'しゅくだい')

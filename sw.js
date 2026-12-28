@@ -1,7 +1,7 @@
-const version='v1.37.2'
+const version='v1.38.0'
 const prefix='word-drop-'+self.registration.scope+'-'
 const key=prefix+version
-const assets=['./','index.html','app.mjs','courses.mjs','kids.mjs','packs/readings.json','packs/K1.json','packs/K2.json','packs/counts.json','packs/progress.json','packs/J1.json','engine.mjs','analytics.mjs','progress.mjs','conflicts.json','senses.json','SOURCES.txt','style.css','sky.png','logo.png','192.png','512.png','manifest.webmanifest']
+const assets=['./','index.html','app.mjs','en.mjs','packs/NH.json','packs/NK.json','courses.mjs','kids.mjs','packs/readings.json','packs/K1.json','packs/K2.json','packs/counts.json','packs/progress.json','packs/J1.json','engine.mjs','analytics.mjs','progress.mjs','conflicts.json','senses.json','SOURCES.txt','style.css','sky.png','logo.png','192.png','512.png','manifest.webmanifest']
 self.skipWaiting()
 self.oninstall=e=>e.waitUntil((async()=>{
  const cache=await caches.open(key)

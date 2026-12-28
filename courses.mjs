@@ -16,7 +16,7 @@ export function buildCourse(id,parts,conflicts,senses){
   const key=JSON.stringify([english,japanese])
   if(seen.has(key))continue
   seen.add(key)
-  rows.push({english,japanese,base,level:id,blocked:excluded?excluded.split('|'):[]})
+  rows.push({english,japanese,...(id>=121?{reading:base}:{base}),level:id,blocked:excluded?excluded.split('|'):[]})
  }
  const deck=senseDeck(rows,id,conflicts,{...senses,extra:{}},true)
  for(const [i,tile] of deck[1].entries()){
@@ -24,7 +24,8 @@ export function buildCourse(id,parts,conflicts,senses){
    tile.verbBase=deck[0][i].verbBase=rows[i].base
   }
   tile.originalLabel=tile.label
-  tile.label=japaneseDisplay(tile.label)
+  if(rows[i].reading)tile.reading=rows[i].reading
+  if(id<100)tile.label=japaneseDisplay(tile.label)
  }
  return deck
 }
