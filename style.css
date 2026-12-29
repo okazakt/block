@@ -419,3 +419,19 @@ html:is([lang=en],[lang=ko]) #seating label{justify-content:start;gap:8px}
 #installSettings{background:#e4f0ff;font-size:15px;padding:8px}
 #analyticsSettings{margin-top:10px}
 .kidsAnalyticsNotice{padding:9px 12px;margin:10px 0;background:#e4f0ff;border-radius:10px;font-size:14px;line-height:1.5;font-weight:700}
+#customManage{margin-top:10px;background:#e4f0ff}
+.custom{display:grid;gap:12px;padding:4px 4px 10px;font-size:15px;line-height:1.5}
+.custom>*{min-width:0;margin:0}
+.custom input,.custom textarea{display:block;width:100%;padding:10px;border:2px solid #99b6dc;border-radius:10px;color:var(--ink);background:white;font-size:16px;user-select:text;touch-action:auto}
+.custom input[type=checkbox]{display:inline;width:20px;height:20px;vertical-align:middle;margin-right:10px}
+.custom article{display:grid;grid-template-columns:1fr 1fr;gap:10px;border-top:1px solid #99b6dc;padding:10px 0}
+.custom strong{grid-column:1/-1;overflow-wrap:anywhere}
+.custom button{font-size:15px;margin:0;padding:9px}
+.custom pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;background:#e4f0ff;border-radius:9px;padding:8px}
+.custom pre:empty{display:none}
+.studyLanguages:has(button:nth-child(4)){flex-wrap:wrap}
+.studyLanguages:has(button:nth-child(4)) button{flex:1 0 29%;font-size:13px}
+#options.customRanges button,.rangeSummary b{overflow-wrap:anywhere;white-space:normal}
+#level .value,#playInfo{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.custom input,.custom textarea{-webkit-user-select:text;-webkit-touch-callout:default}
+.custom a{color:#17467d;text-decoration:underline}

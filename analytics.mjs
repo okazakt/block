@@ -29,7 +29,7 @@ export function series(rows,unit,now=new Date()){
 const units=['day','week','month']
 const counts=['ms','quick','answered','hinted','wrong','timeout','sum','games']
 const empty=()=>({ms:0,quick:0,answered:0,hinted:0,wrong:0,timeout:0,sum:0,games:0,high:null,maxCombo:null,added:0})
-const studyScope=level=>level>=600?'hangul':level>=500?'english':level>=400?'ja':level>=200?'ko':'en'
+const studyScope=level=>level>=100000?'custom':level>=600?'hangul':level>=500?'english':level>=400?'ja':level>=200?'ko':'en'
 function scopes(mode,difficulty,level){
  const result=[]
  for(const m of ['*',mode])for(const d of ['*',difficulty])for(const l of [level>=200?studyScope(level):'*',level])result.push([m,d,l].join('/'))
@@ -220,7 +220,7 @@ export function analytics(history){
   },
   async read(unit,filters,target='all'){
    if(filters[2]==='*'&&(target==='all'||target==='koAll')){
-    const sets=await Promise.all((target==='koAll'?['ja','english','hangul']:['en','ko']).map(t=>this.read(unit,filters,t)))
+    const sets=await Promise.all((target==='koAll'?['ja','english','hangul','custom']:['en','ko','custom']).map(t=>this.read(unit,filters,t)))
     return combineTargets(...sets)
    }
    if(filters[2]==='*'&&target!=='en')filters=[filters[0],filters[1],target]
@@ -291,7 +291,7 @@ export function analysisView(modal,store,options,back,records={},ui=text=>text,e
    for(const [id,record] of Object.entries(records[key]||{})){
     const [mode,level,difficulty]=id.split('/')
     if(!['0','5','10','endless'].includes(mode))continue
-    if(target==='all'?ko!==(Number(level)>=400):studyScope(Number(level))!==target)continue
+    if(target==='all'?Number(level)<100000&&ko!==(Number(level)>=400):studyScope(Number(level))!==target)continue
     if([mode,difficulty,level].every((v,i)=>filters[i]==='*'||filters[i]===v)&&Number.isFinite(record?.score))best=Math.max(best??0,record.score)
    }
    return '<div>'+ui(key==='high'?'全期間の最高得点':'全期間の最高コンボ')+'<strong>'+format(key,best,ui)+'</strong></div>'

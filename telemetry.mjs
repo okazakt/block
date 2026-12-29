@@ -89,7 +89,7 @@ export function telemetry(language){
   },
   start({level,difficulty,duration},restored=false){
    context=null
-   if(!enabled()||!Number.isInteger(level)||level<31||navigator.onLine===false)return
+   if(!enabled()||!Number.isInteger(level)||level<31||level>=100000||navigator.onLine===false)return
    context={ui_language:language,course_id:'c'+level,difficulty,
     play_mode:duration===0?'survival':duration==='endless'?'endless':duration+'min',
     launch_type:launch()}
