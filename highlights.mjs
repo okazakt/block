@@ -12,11 +12,11 @@ export function boardPoint(event,rect,angle){
 // Time limits alone do not bound bursts of taps, especially during tutorials
 // where the game clock can stand still. Thin samples while keeping endpoints.
 const tailLimit=1024,clipLimit=384,effectLimit=12
-function compact(frames,limit){
+function compact(frames,limit,anchor){
  while(frames.length>limit){
   const end=frames.length-1
   let n=0
-  for(let i=0;i<end;i+=2)frames[n++]=frames[i]
+  for(let i=0;i<end;i++)if(i%2===0||frames[i]===anchor)frames[n++]=frames[i]
   frames[n++]=frames[end]
   frames.length=n
  }
@@ -25,22 +25,28 @@ function compact(frames,limit){
 export function highlights(){
  const tail=[],clips={},cache=new WeakMap()
  let last=-Infinity,peak=0,run,crisis,effects=[]
- function windowAt(t,before,after){
-  return {t,end:t+after,frames:compact(tail.filter(f=>f.t>=t-before),clipLimit)}
+ function windowAt(t,after){
+  // Keep enough context for one continuous 30s edit, even near the end.
+  return {t,end:t+after,anchor:tail.at(-1),frames:compact(tail.slice(),clipLimit)}
  }
- function capture(t,blocks,preview,chosen,points,combo,force=false,ok=0,due=t,interval=1,critical=false){
+ function capture(t,blocks,preview,chosen,points,combo,force=false,ok=0,due=t,interval=1,critical=false,skipDisabled=false){
   if(!force&&t-last<65)return
   last=t
   let top=H
   function tile(b){
    if(b.rest)top=Math.min(top,b.y)
    const state=b===chosen?'chosen':b.frozen?'stone':b.glass?'glass':b.phase==='warning'?'warning':''
+   const frozen=!!b.frozen,answer=b.el?.classList.contains('answer')
    let item=cache.get(b)
-   if(!item||item.x!==b.x||item.y!==b.y||item.state!==state){
+   if(!item||item.x!==b.x||item.y!==b.y||item.state!==state||item.frozen!==frozen||item.answer!==answer){
     const el=b.el
+    const verb=el?.firstElementChild?.querySelector('span')
+    const annotation=verb?.textContent
     const lines=item?.lines??(el?.lastElementChild?.tagName==='SMALL'?
      [el.firstChild.textContent,el.lastElementChild.textContent]:(el?.textContent||b.v?.label||'').split('\n'))
-    item={x:b.x,y:b.y,w:b.w,h:b.h,lines,size:parseFloat(el?.style.fontSize)||16,
+    const skin=item&&item.frozen===frozen?item.skin:
+     {classes:Array.from(el?.classList||[]).filter(c=>['jp','frozen','rare','glass','romaji','stacked','withReading'].includes(c)).join(' ')}
+    item={skin,frozen,answer,note:el?.lastElementChild?.tagName==='SMALL',x:b.x,y:b.y,w:b.w,h:b.h,lines,annotation,wrap:!!verb?.previousElementSibling,size:parseFloat(el?.style.fontSize)||16,
      side:b.v?.lang,state,rare:b.rare}
     cache.set(b,item)
    }
@@ -49,28 +55,28 @@ export function highlights(){
   const tiles=blocks.map(tile)
   if(preview)tiles.push(tile(preview))
   if(effects.some(e=>t-e.t>=e.duration))effects=effects.filter(e=>t-e.t<e.duration)
-  const f={t,points,combo,tiles,effects,ok,critical,gauge:Math.max(0,Math.min(1,(due-t)/interval))}
+  const f={t,points,combo,tiles,effects,ok,critical,skipDisabled,selected:!!chosen,gauge:Math.max(0,Math.min(1,(due-t)/interval))}
   tail.push(f)
   while(tail.length>1&&tail[1].t<t-32000)tail.shift()
   compact(tail,tailLimit)
   for(const c of new Set([...Object.values(clips),run,crisis])){
-   if(c&&t<=c.end){c.frames.push(f);compact(c.frames,clipLimit)}
+   if(c&&t<=c.end){c.frames.push(f);compact(c.frames,clipLimit,c.anchor)}
   }
-  clips.open??=windowAt(t,0,6000)
-  if(combo===1&&tail.at(-2)?.combo!==1)run=windowAt(t,1300,4200)
+  clips.open??=windowAt(t,28000)
+  if(combo===1&&tail.at(-2)?.combo!==1)run=windowAt(t,24000)
   if(combo>peak){
    peak=combo
    delete clips.break
    if(run)clips.start=run
-   clips.peak=windowAt(t,8500,3000)
+   clips.peak=windowAt(t,4000)
   }
   if(!combo&&peak&&tail.at(-2)?.combo===peak){
-   clips.break=windowAt(t,1200,2600)
+   clips.break=windowAt(t,5000)
   }
-  if(top<=line+maxTileHeight&&!crisis)crisis=windowAt(t,1600,4500)
+  if(top<=line+maxTileHeight&&!crisis)crisis=windowAt(t,18000)
   if(crisis&&top>line+2*maxTileHeight){
    clips.danger=crisis
-   clips.recovery=windowAt(t,4200,1800)
+   clips.recovery=windowAt(t,6000)
    crisis=null
   }
  }
@@ -87,49 +93,27 @@ export function fullLength(clips){
  // Include a score card and keep very short runs close to real time.
  return Math.ceil((clips.ending.t-clips.open.t+2400)/1000)
 }
-export function edit(clips,seconds){
- const out=seconds*1000, budget=out-2400
- const long=seconds===30
- const parts=[]
- function take(c,before,after){
-  if(!c)return
-  const frames=c.frames
-  const start=Math.max(frames[0].t,c.t-before)
-  const end=Math.min(frames.at(-1).t,c.t+after)
-  if(end>start)parts.push({start,end,frames})
+export function edit(clips,seconds,selection=['ending']){
+ const out=seconds*1000,budget=out-2400
+ const keys=[...new Set(selection)].filter(k=>clips[k]?.frames).slice(0,2)
+ if(!keys.length)keys.push('ending')
+ // Keep events close to the end of the shot, with time to see the outcome.
+ function shot(key,length){
+  const c=clips[key],frames=c.frames
+  const first=frames[0].t,last=frames.at(-1).t
+  const before=key==='open'?0:key==='ending'?length:
+   key==='start'||key==='danger'?length*.25:length-Math.min(length*.4,3000)
+  const start=Math.max(first,Math.min(c.t-before,last-length))
+  return {start,end:Math.min(last,start+length),frames}
  }
- if(clips.ending.t-clips.ending.frames[0].t<=budget&&clips.open.t===clips.ending.frames[0].t){
-  take(clips.ending,budget,0)
- }else{
-  take(clips.open,0,long?3000:1700)
-  take(clips.start,800,long?2600:1100)
-  take(clips.peak,long?5300:2800,long?2700:2000)
-  take(clips.break,900,long?2500:1900)
-  if(long||!clips.peak){
-   take(clips.danger,700,2200)
-   take(clips.recovery,2400,1000)
-  }
-  // Extend the tail to fill the budget even if the peak overlaps the ending.
-  let from=clips.ending.t-(long?5800:2900)
-  let remaining=budget-(clips.ending.t-from)
-  for(const p of parts.sort((a,b)=>b.end-a.end)){
-   if(p.start>=from)continue
-   if(p.end<from){
-    remaining-=520+p.end-p.start
-   }else{
-    remaining-=from-p.start
-    from=p.start
-   }
-  }
-  take(clips.ending,clips.ending.t-from+Math.max(0,remaining),0)
- }
- const scenes=[]
- for(const p of parts.sort((a,b)=>a.start-b.start)){
-  const prev=scenes.at(-1)
-  if(prev&&p.start<=prev.end+100){
-   prev.end=Math.max(prev.end,p.end)
-   prev.frames=[...new Set([...prev.frames,...p.frames])].sort((a,b)=>a.t-b.t)
-  }else scenes.push(p)
+ const scenes=keys.map(k=>shot(k,(budget-520*(keys.length-1))/keys.length))
+  .sort((a,b)=>a.start-b.start)
+ if(scenes.length===2&&scenes[1].start<=scenes[0].end+100){
+  // Nearby choices share one uninterrupted shot instead of replaying words.
+  const frames=[...new Set(scenes.flatMap(s=>s.frames))].sort((a,b)=>a.t-b.t)
+  const last=frames.at(-1).t
+  const start=Math.max(frames[0].t,Math.min(last-budget,Math.max(...scenes.map(s=>s.end))-budget))
+  scenes.splice(0,2,{start,end:Math.min(last,start+budget),frames})
  }
  const cuts=Math.max(0,scenes.length-1)*520
  const length=scenes.reduce((n,s)=>n+s.end-s.start,0)
@@ -159,9 +143,116 @@ function clock(ms){
  const s=Math.floor(ms/1000)
  return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')
 }
+// Rasterize a sheet of the game's own CSS elements once per edit. Never draw
+// foreignObject images directly to the recording canvas (WebKit may taint it).
+async function gameSprites(plan,kids,hud){
+ const width=hud.width||330
+ const sheet=document.createElement('div')
+ sheet.className=kids?'kids':''
+ sheet.style.cssText='position:relative;--vh:8px'
+ const css=document.createElement('style')
+ const rules=Array.from(document.styleSheets).find(s=>s.href?.endsWith('/style.css')).cssRules
+ css.textContent=Array.from(rules,r=>r.cssText).filter(r=>!r.includes('url(')).join('\n')+
+  '\n*{animation:none!important;transition:none!important}'
+ sheet.append(css)
+ const cells=new Map(),cols=1024
+ let x=0,y=0,row=0
+ function add(key,el,w,h){
+  if(cells.has(key))return
+  if(x+w+8>cols){x=0;y+=row;row=0}
+  if(y+h>2016)return
+  el.style.cssText+=';position:absolute;left:'+(x+4)+'px;top:'+(y+4)+'px;width:'+w+'px'
+  sheet.append(el)
+  cells.set(key,[x,y,w+8,h+8])
+  row=Math.max(row,h+8)
+  x+=w+8
+ }
+ const tiles=new Map(),footers=new Map(),headers=new Map()
+ for(const s of plan.scenes)for(const f of s.frames){
+  if(f.t<s.start-250||f.t>s.end+250)continue
+  for(const b of f.tiles)tiles.set(b.skin,b)
+  footers.set(footerKey(f),f)
+  headers.set(headerKey(f,hud),f)
+ }
+ for(const [key,b] of tiles){
+  if(!key)continue
+  const el=document.createElement('div')
+  el.className='tile '+key.classes
+  el.style.height=b.h-2+'px'
+  el.style.fontSize=b.size+'px'
+  if(b.annotation){
+   const label=document.createElement('span'),note=document.createElement('span')
+   label.append(b.lines[0].slice(0,-b.annotation.length))
+   if(b.wrap)label.append(document.createElement('br'))
+   note.style.fontSize='11px'
+   note.textContent=b.annotation
+   label.append(note);el.append(label)
+  }else if(b.note){
+   const note=document.createElement('small')
+   note.textContent=b.lines[1]
+   el.append(b.lines[0],note)
+  }else el.textContent=b.lines.join('\n')
+  add(key,el,b.w-2,b.h-2)
+ }
+ for(const [key,f] of footers){
+  const el=document.getElementById('boardInfo').cloneNode(true)
+  const get=id=>el.querySelector('#'+id)
+  get('combo').hidden=!f.combo
+  get('combo').classList.toggle('longCombo',f.combo>=1000)
+  get('comboNumber').textContent=f.combo.toLocaleString('en-US')
+  get('skip').disabled=f.skipDisabled
+  get('skip').hidden=false
+  get('cancelSelection').disabled=!f.selected
+  get('playRange').textContent=hud.range
+  get('playDifficulty').textContent=hud.difficulty
+  add(key,el,width,60)
+ }
+ for(const key of headers.keys()){
+  const el=document.querySelector('#play header').cloneNode(true)
+  const values=key.split('|')
+  for(const [i,id] of ['score','count','time'].entries()){
+   const b=el.querySelector('#'+id)
+   b.textContent=values[i]
+   b.classList.toggle('compact',values[i].length>=(i?5:7))
+  }
+  el.querySelector('#time').classList.remove('hurry')
+  el.querySelector('#player').hidden=true
+  el.querySelector('#pause').textContent='Ⅱ'
+  add(key,el,width,64)
+ }
+ const height=Math.max(1,y+row)
+ const xml=new XMLSerializer().serializeToString(sheet)
+ const svg='<svg xmlns="http://www.w3.org/2000/svg" width="2048" height="'+2*height+'" viewBox="0 0 1024 '+height+'"><foreignObject width="1024" height="'+height+'">'+xml+'</foreignObject></svg>'
+ const img=new Image()
+ img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)
+ await img.decode()
+ const surface=document.createElement('canvas')
+ surface.width=img.width;surface.height=img.height
+ const c=surface.getContext('2d')
+ c.drawImage(img,0,0)
+ if(!c.getImageData(0,0,200,100).data.some(v=>v))throw Error('CSS rasterization unavailable')
+ return (ctx,key,left,top,ratio=1,vertical=ratio)=>{
+  const cell=cells.get(key)
+  if(!cell)return false
+  const [sx,sy,w,h]=cell
+  ctx.drawImage(surface,sx*2,sy*2,w*2,h*2,left-4*ratio,top-4*vertical,w*ratio,h*vertical)
+  return true
+ }
+}
+function footerKey(f){return 'footer:'+f.combo+':'+!!f.selected+':'+!!f.skipDisabled}
+function headerKey(f,hud){
+ const t=Number.isFinite(hud.limit)?Math.ceil((hud.limit-f.t)/1000)*1000:f.t
+ return [f.points.toLocaleString('en-US'),String(f.ok),clock(t)].join('|')
+}
+
 function painter(canvas,kids,hud){
+ let sprite
  const ctx=canvas.getContext('2d')
- ctx.scale(canvas.width/405,canvas.height/720)
+ // Keep the layout close to the phone's portrait viewport.
+ const aspect=Math.max(.45,Math.min(9/16,hud.aspect||9/16))
+ canvas.height=2*Math.round(canvas.width/aspect/2)
+ ctx.scale(canvas.height/720,canvas.height/720)
+ ctx.translate((canvas.width*720/canvas.height-405)/2,0)
  const navy='#132957',gold='#ffe34e',white='#fffdf4'
  function box(x,y,w,h,color,r=9){
   ctx.fillStyle=color
@@ -191,16 +282,47 @@ function painter(canvas,kids,hud){
  }
  function tile(b,y){
   const {x,w,h,state,side,lines}=b
-  const fill=state==='stone'?'#697585':state==='glass'?'#b9e2ef99':b.rare?'#8895ae':
+  if(sprite?.(ctx,b.skin,x+1,y+1)){
+   if(state==='chosen'||state==='warning'||b.answer){
+    ctx.beginPath();ctx.roundRect(x+2,y+2,w-4,h-4,10)
+    ctx.strokeStyle=b.answer?'#00ad72':state==='chosen'?'#ffdf30':'#ff7300'
+    ctx.lineWidth=4;ctx.stroke()
+   }
+   return
+  }
+  const fill=b.frozen?'#6a7585':state==='glass'?'#b9e2ef99':b.rare?'#8895ae':
    kids?(side?'#ffb9d4':'#9de3ff'):side?'#e83f56':'#237be3'
-  const edge=state==='chosen'?gold:state==='warning'?'#ff8700':side?'#902038':'#153874'
+  const edge=state==='chosen'?gold:state==='warning'?'#ff8700':b.frozen?'#45526a':side?'#902038':'#153874'
   const pad=state==='chosen'?5:3
+  if(state==='glass'){
+   const g=ctx.createLinearGradient(x,y,x+w,y+h)
+   for(const [p,c] of [[0,'#fff9'],[.38,'#84bee744'],[.7,'#598fc566'],[1,'#e9fbffaa']])g.addColorStop(p,c)
+   box(x+2,y+2,w-4,h-4,g,9)
+   ctx.strokeStyle='#618ab4';ctx.lineWidth=2;ctx.stroke()
+   ctx.save();ctx.translate(x+11,y+11);ctx.rotate(-.35);box(0,0,12,6,'#fff9',3);ctx.restore()
+   return
+  }
   box(x+1,y+1,w-2,h-2,edge,10)
   box(x+pad,y+pad,w-2*pad,h-2*pad,fill,7)
   box(x+5,y+pad,w-10,3,'#ffffff52',2)
   box(x+5,y+h-pad-4,w-10,4,'#0002',2)
-  if(state==='glass')return
   const ink=kids&&!b.rare&&state!=='stone'?navy:'white'
+  if(b.annotation){
+   const main=lines[0].slice(0,-b.annotation.length)
+   if(b.wrap){
+    text(main,x+w/2,y+h/2-11,b.size,ink,w-10)
+    text(b.annotation,x+w/2,y+h/2+9,11,ink,w-10)
+   }else{
+    ctx.font='bold '+b.size+'px Arial,sans-serif'
+    const mw=ctx.measureText(main).width
+    ctx.font='bold 11px Arial,sans-serif'
+    const aw=ctx.measureText(b.annotation).width
+    const ratio=Math.min(1,(w-10)/(mw+aw))
+    text(main,x+w/2-aw*ratio/2,y+h/2-1,b.size,ink,mw*ratio)
+    text(b.annotation,x+w/2+mw*ratio/2,y+h/2+1,11,ink,aw*ratio)
+   }
+   return
+  }
   lines.forEach((label,i)=>text(label,x+w/2,y+h/2-1+(i-(lines.length-1)/2)*20,
    i&&h<60?12:b.size,ink,w-10))
  }
@@ -284,13 +406,17 @@ function painter(canvas,kids,hud){
  }
  function board(f,next,t,cues){
 
+  const ratio=(W*scale+6)/(hud.width||330)
+  if(!sprite?.(ctx,headerKey(f,hud),left-3,9,ratio,Math.min(ratio,.94))){
   panel(left-3,10,W*scale+6,52)
   const time=Number.isFinite(hud.limit)?Math.ceil((hud.limit-t)/1000)*1000:t
   for(const [x,title,value] of [[101,hud.score,f.points.toLocaleString('en-US')],[163,hud.count,f.ok],[231,hud.time,clock(time)]]){
    text(title,x,24,10,navy,56)
-   text(value,x,43,18,navy,63)
+   ctx.font='900 18px monospace'
+   ctx.fillText(value,x,43,63)
   }
   yellow(288,18,40,32,'Ⅱ')
+  }
   const selected=f.tiles.some(b=>b.state==='chosen')
   ctx.save()
   ctx.translate(left,top)
@@ -317,27 +443,32 @@ function painter(canvas,kids,hud){
   for(const e of f.effects)if(e.pair)effect(e,t)
   ctx.restore()
   const live=cues.filter(({event:e,lead,from})=>t>=e.t-(from?620:lead)&&t<e.t+e.duration)
+  const footer=sprite?.(ctx,footerKey(f),left-3,654,ratio,Math.min(ratio,1.04))
   for(const control of ['cancel','skip']){
    const cancel=control==='cancel'
    const hit=live.some(({event:e})=>t>=e.t&&t<e.t+200&&(e.control===control||(cancel&&e.cancel)))
-   if(cancel&&!selected&&!hit)continue
+   if(!hit&&(footer||cancel&&!selected))continue
    const x=cancel?left-3:263
    if(hit)box(x-3,652,89,42,white,14)
    yellow(x,hit?657:654,83,32,cancel?hud.cancel:'SKIP ▼▼')
   }
-  if(f.combo){
-   box(164,652,77,38,'#15295acc')
-   text(f.combo,203,663,20,gold)
-   text('COMBO',203,681,11)
+  if(!footer&&f.combo){
+   ctx.strokeStyle=navy;ctx.lineWidth=4;ctx.lineJoin='round'
+   for(const [label,y,size,color] of [[f.combo,663,20,gold],['COMBO',681,11,white]]){
+    ctx.font='bold '+size+'px Arial,sans-serif'
+    ctx.strokeText(label,203,y)
+    text(label,203,y,size,color)
+   }
   }
   for(const {event:e,lead,from} of live){
    const {x,y}=position(e)
    if(t<e.t)gather(x,y,1-(e.t-t)/lead,from&&position(from))
    else effect({...e,x,y},t)
   }
+  if(footer)return
   box(left-3,696,99,18,'#15295ae6')
   text('pairwords.xyz',left+46,705,12)
-  box(169,696,177,18,'#15295ae6')
+
   ctx.font="bold 11px Arial,sans-serif"
   const chars=Array.from(hud.range)
   while(chars.length&&ctx.measureText(chars.join("")+"…"+hud.difficulty).width>166)chars.pop()
@@ -345,17 +476,18 @@ function painter(canvas,kids,hud){
   text(label+(label===hud.range?"":"…")+hud.difficulty,257,705,11,white,166)
  }
  return (plan,ms)=>{
+  sprite=plan.sprite
   box(0,0,405,720,'#73caff',0)
   if(sky.naturalWidth)ctx.drawImage(sky,-337.5,0,1080,720)
   const s=plan.scenes.find(s=>ms<s.until)
   if(!s){
-   box(24,156,357,373,navy,22)
-   text('PAIRWORDS',203,219,41)
-   for(const x of [56,349])text('✦',x,219,23,gold)
+   box(51,156,303,373,navy,22)
+   text('PAIRWORDS',203,219,34)
+   for(const x of [74,331])text('✦',x,219,23,gold)
    text('SCORE',203,286,18)
    const age=ms-(plan.scenes.at(-1)?.until??0)
    const score=Math.round(plan.final.points*Math.min(1,age/650))
-   text(score.toLocaleString('en-US'),203,340,60,gold,320)
+   text(score.toLocaleString('en-US'),203,340,56,gold,280)
    text('MAX COMBO',203,418,18)
    text(plan.final.comboBest,203,464,40,gold)
   }else if(ms<s.at){
@@ -439,6 +571,33 @@ export function movieButton(clips,options,restart=0){
    short.before(quick)
    choices.set(full,quick)
   }
+  const names={
+   open:resumed?tr('再開直後','After resume','재개 직후'):tr('開始直後','Opening','시작'),
+   start:tr('コンボ開始','Combo start','콤보 시작'),
+   peak:tr('最高コンボ','Best combo','최고 콤보'),
+   break:tr('コンボ終了','Combo end','콤보 종료'),
+   danger:tr('ピンチ','Danger','위기'),
+   recovery:tr('ピンチからの回復','Comeback','위기 탈출'),
+   ending:tr('終了直前','Finish','마지막')
+  }
+  const keys=Object.keys(names).filter(k=>clips[k]).sort((a,b)=>clips[a].t-clips[b].t)
+  const picker=document.createElement('fieldset')
+  picker.innerHTML='<legend></legend><select></select><select></select>'
+  picker.querySelector('legend').textContent=tr('見どころ（1〜2つ・時間順）','Highlights (1–2 in time order)','주요 장면 (시간순 1~2개)')
+  const [first,second]=picker.querySelectorAll('select')
+  second.add(new Option(tr('追加なし（1シーン）','One scene only','한 장면만'),'' ))
+  for(const [i,select] of [first,second].entries()){
+   select.setAttribute('aria-label',tr('見どころ','Highlight','주요 장면')+' '+(i+1))
+   for(const k of keys)select.add(new Option(clock(clips[k].t)+'  '+names[k],k))
+  }
+  first.value=options.selection?.[0]||(clips.peak?'peak':clips.recovery?'recovery':'ending')
+  second.value=options.selection?.[1]||''
+  dialog.querySelector('.length').before(picker)
+  first.onchange=second.onchange=()=>choose(seconds===full&&full!==15&&full!==30?(full<15?15:30):seconds)
+  function lockChoices(locked){
+   first.disabled=second.disabled=locked
+   for(const option of choices.values())option.disabled=locked
+  }
   dialog.querySelector('h2').textContent=button.firstChild.textContent
   dialog.querySelector('small').textContent=[
    resumed?tr('再起動後の場面のみ','Scenes since reopening only','다시 연 이후 장면만'):'',
@@ -503,13 +662,20 @@ export function movieButton(clips,options,restart=0){
    }
    tick()
   }
-  function choose(n){
+  function choose(n,whole=false){
    clean()
    release()
    seconds=n
-   plan=edit(clips,n)
+   // The full-run shortcut uses the entire continuous tail.
+   if(whole){first.value='ending';second.value=''}
+   if(first.value===second.value)second.value=''
+   for(const o of second.options)o.disabled=o.value===first.value
+   options.selection=[first.value,second.value].filter(Boolean)
+   plan=edit(clips,n,options.selection)
+   const current=plan
+   current.ready=gameSprites(plan,kids,hud).then(draw=>{current.sprite=draw}).catch(()=>{ /* canvas fallback */ })
+   lockChoices(false)
    for(const [length,option] of choices){
-    option.disabled=false
     option.classList.toggle('yellow',length===n)
     option.setAttribute('aria-pressed',String(length===n))
    }
@@ -517,7 +683,7 @@ export function movieButton(clips,options,restart=0){
    save.disabled=!types.length
    share.hidden=true
    status.textContent=types.length?(full<n-2?tr('短いプレイは結果を長めに表示します','Short runs show the score longer.','짧은 플레이는 결과를 더 오래 표시합니다.'):''):tr('この環境では再生のみ対応','Preview only on this device','이 기기에서는 미리보기만 가능')
-   play(false)
+   current.ready.then(()=>{if(dialog.open&&plan===current&&!rec)play(false)})
   }
   function fail(message){
    choose(seconds)
@@ -532,10 +698,11 @@ export function movieButton(clips,options,restart=0){
    }
    if(preparing)return
    preparing=true
-   for(const option of choices.values())option.disabled=true
+   lockChoices(true)
    save.disabled=true
    const id=jobId=Date.now()+'-'+Math.random()
    const job={id,time:Date.now(),clips,options,seconds}
+   await plan.ready
    const stored=await movieStore(store=>{store.put(job,jobKey);return true}).catch(()=>false)
    preparing=false
    if(!dialog.open||jobId!==id){forgetMovie(id);return}
@@ -569,7 +736,7 @@ export function movieButton(clips,options,restart=0){
      file=new File(chunks,['pairwords',seconds+'s.'+format.split('/')[1]].join('-'),{type:format})
      release()
      url=URL.createObjectURL(file)
-     for(const option of choices.values())option.disabled=false
+     lockChoices(false)
      canvas.hidden=true
      video.hidden=false
      video.src=url
@@ -583,7 +750,7 @@ export function movieButton(clips,options,restart=0){
      share.hidden=!navigator.canShare?.({files:[file]})
      status.textContent=format.split('/')[1].toUpperCase()
     }
-    for(const option of choices.values())option.disabled=true
+    lockChoices(true)
     save.textContent=cancel
     completed=false
     watchdog=setTimeout(()=>fail(),plan.out+12000)
@@ -594,7 +761,7 @@ export function movieButton(clips,options,restart=0){
    if(file&&seconds===n&&!video.hidden){
     video.currentTime=0
     video.play().catch(()=>{})
-   }else choose(n)
+   }else choose(n,n===full&&n!==15&&n!==30)
   }
   const interrupt=()=>{
    if(!dialog.open)return
@@ -614,7 +781,7 @@ export function movieButton(clips,options,restart=0){
    dialog.remove()
   }
   dialog.showModal()
-  choose(restart||Math.min(full,15))
+  choose(restart||Math.min(full,15),!restart&&full<15)
   if(restart)save.click()
  }
  return button

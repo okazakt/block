@@ -1,7 +1,7 @@
 import {highlights,movieButton,boardPoint,pendingMovie,forgetMovie} from './highlights.mjs'
 let replay,reopened,resultClips
 function recordFrame(force=false){
- replay?.capture(elapsed,blocks,preview,chosen,points,combo,force,ok,due,currentPace().interval,rail.classList.contains("critical"))
+ replay?.capture(elapsed,blocks,preview,chosen,points,combo,force,ok,due,currentPace().interval,rail.classList.contains("critical"),!canSkip())
 }
 import {library,customManager,isCustom,customSense,customDeck} from './custom.mjs'
 import * as KO from './ko.mjs'
@@ -2070,9 +2070,11 @@ function reportPlay(outcome){
 function finish(title='ゲームオーバー'){
  discardPause()
  if(battle)return turnEnd(true)
+ const firstResult=!scored
  const card=resultCard({points,maxCombo,ok,ng,elapsed},!Number.isFinite(durationLimit),!scored)
  if(!scored){
   scored=true
+  data.lessons.movieResults=Math.min(2,(data.lessons.movieResults||0)+1)
   statsStore.score(points,maxCombo)
   reportPlay(title==='ゲームオーバー'?'game_over':title==='プレイ結果'?'manual':'cleared')
  }
@@ -2082,10 +2084,20 @@ function finish(title='ゲームオーバー'){
  if(replay)resultClips=replay.finish(maxCombo)
  replay=null
  popup(title,card+adviceCard()+award(points)+award(maxCombo,'',true)+recap(groups),{'正解モード':review,'再挑戦':start,'タイトルへ':home})
- if(resultClips)modal.querySelector('.resultCard').after(movieButton(resultClips,{language:data.language,en,ko,kids:child||enKids,custom:isCustom(data.level),resumed:reopened,
-  hud:{limit:durationLimit,score:$('score').parentElement.firstChild.textContent,count:$('speed').textContent,
+ if(resultClips)modal.querySelector('.advice').append(movieButton(resultClips,{language:data.language,en,ko,kids:child||enKids,custom:isCustom(data.level),resumed:reopened,
+  hud:{width:$('boardInfo').offsetWidth,aspect:Math.min(innerWidth,innerHeight)/Math.max(innerWidth,innerHeight),limit:durationLimit,score:$('score').parentElement.firstChild.textContent,count:$('speed').textContent,
    time:$('timeTitle').textContent,cancel:cancelSelection.textContent,difficulty:$('playDifficulty').textContent,
    range:isCustom(data.level)?ui('カスタム教材'):rangeName()}}))
+ if(firstResult&&resultClips&&data.lessons.movieResults===2&&!data.lessons.movieTip){
+  data.lessons.movieTip=true
+  save()
+  const tip=document.createElement('div')
+  tip.className='movieTip'
+  tip.setAttribute('role','status')
+  tip.textContent=en?(ko?'↓ 아래로 스크롤하면 학습 도움말 끝에서 플레이 영상을 저장할 수 있어요.':'↓ Scroll to the end of the study tip to save your gameplay video.'):
+   child?'↓ したに スクロールすると、どうがを ほぞんできるよ！':'↓ 下にスクロールすると、学習アドバイスの最後に動画の保存ボタンがあります。'
+  modal.querySelector('.resultCard').after(tip)
+ }
 }
 function pause(){
  if(lesson)return

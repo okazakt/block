@@ -14,14 +14,21 @@ assert.equal(clips.break.t,150000)
 assert.equal(clips.danger.frames.find(f=>f.t===250000).tiles[0].y,95)
 assert.ok(clips.ending.frames.length<330)
 for(const seconds of [15,30]){
- const {scenes,out,final}=edit(clips,seconds)
+ for(const key of ['open','start','peak','break','danger','recovery','ending']){
+  const single=edit(clips,seconds,[key])
+  assert.equal(single.scenes.length,1)
+  const [shot]=single.scenes
+  assert.ok(shot.start<=clips[key].t&&shot.end>=clips[key].t)
+  assert.ok(Math.abs(shot.until-single.out+2400)<1)
+ }
+ assert.equal(edit(clips,seconds,['peak','break']).scenes.length,1)
+ const {scenes,out,final}=edit(clips,seconds,['recovery','peak','ending'])
  assert.equal(out,seconds*1000)
  assert.equal(final.comboBest,50)
- assert.equal(scenes[0].start,0)
- assert.equal(scenes.at(-1).end,600000)
+ assert.equal(scenes.length,2)
+ assert.ok(scenes[0].start<=149000&&scenes[0].end>=149000)
+ assert.ok(scenes[1].start<=260000&&scenes[1].end>=260000)
  assert.ok(scenes.at(-1).until<=out-2399)
- for(const t of [100000,149000,151800,...seconds===30?[250000,260000]:[]])
-  assert.ok(scenes.some(s=>s.start<=t&&s.end>=t))
  scenes.slice(1).forEach((s,i)=>{
   assert.ok(s.start>scenes[i].end)
   assert.equal(Math.round(s.at-scenes[i].until),520)
