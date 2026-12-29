@@ -337,7 +337,7 @@ data.mix??={...defaultMix}
 const mixNames={fresh:'新規単語',quick:'即答',answered:'通常正解',expired:'時間切れ',ng:'誤答',hinted:'ヒント後正解'}
 const installation=installGuide({modal,popup,settings,en,child,ko})
 function settings(){
- popup('設定','<button id="settingsLanguage"></button><h3>'+(en?(ko?'혼자 하기 · 출제 비중':'Practice priorities · Solo'):child?'でやすさ｜ひとり':'出題優先度｜ひとり用')+'</h3><div id="mix"></div><small id="mixNote"></small><div id="sourceRow"></div>')
+ popup('設定','<button id="settingsLanguage"></button><hr class="mixDivider"><h3>'+(en?(ko?'출제 비중｜혼자 하기 · 모든 과정':'Solo priorities · All courses'):child?'でやすさ｜ひとりのとき ぜんぶ':'出題優先度｜ひとり用・全教材共通')+'</h3><div id="mix"></div><small id="mixNote"></small><div id="sourceRow"></div>')
  $('settingsLanguage').textContent='🌐 '+(en?(ko?'언어':'Language'):child?'ことば':'言語')+'　'+data.language
  $('settingsLanguage').onclick=()=>openLanguage(settings)
  installation.addSettings($('settingsLanguage'))
@@ -1879,7 +1879,8 @@ async function loadGame(saved){
  $('seating').onchange=e=>{data.faceToFace=e.target.value==='face';save()}
 }
 function begin(saved=null){
- $('playInfo').textContent=rangeName()+'　／　'+ui(difficulties[data.difficulty].label)
+ $('playRange').textContent=rangeName()
+ $('playDifficulty').textContent=' / '+ui(difficulties[data.difficulty].label)
  scored=false
  sessionStudy=versus?null:{before:new Map(),quick:0,answered:0,hinted:0,expired:0}
  statsStore.start(versus?null:data.duration,data.difficulty,data.level)
