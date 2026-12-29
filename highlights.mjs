@@ -9,11 +9,24 @@ export function boardPoint(event,rect,angle){
 
 // Keep only a rolling tail and bounded windows around candidate highlights.
 // Tile snapshots never retain DOM nodes or the original vocabulary graph.
+// Time limits alone do not bound bursts of taps, especially during tutorials
+// where the game clock can stand still. Thin samples while keeping endpoints.
+const tailLimit=1024,clipLimit=384,effectLimit=12
+function compact(frames,limit){
+ while(frames.length>limit){
+  const end=frames.length-1
+  let n=0
+  for(let i=0;i<end;i+=2)frames[n++]=frames[i]
+  frames[n++]=frames[end]
+  frames.length=n
+ }
+ return frames
+}
 export function highlights(){
  const tail=[],clips={},cache=new WeakMap()
  let last=-Infinity,peak=0,run,crisis,effects=[]
  function windowAt(t,before,after){
-  return {t,end:t+after,frames:tail.filter(f=>f.t>=t-before)}
+  return {t,end:t+after,frames:compact(tail.filter(f=>f.t>=t-before),clipLimit)}
  }
  function capture(t,blocks,preview,chosen,points,combo,force=false,ok=0,due=t,interval=1,critical=false){
   if(!force&&t-last<65)return
@@ -39,8 +52,9 @@ export function highlights(){
   const f={t,points,combo,tiles,effects,ok,critical,gauge:Math.max(0,Math.min(1,(due-t)/interval))}
   tail.push(f)
   while(tail.length>1&&tail[1].t<t-32000)tail.shift()
+  compact(tail,tailLimit)
   for(const c of new Set([...Object.values(clips),run,crisis])){
-   if(c&&t<=c.end)c.frames.push(f)
+   if(c&&t<=c.end){c.frames.push(f);compact(c.frames,clipLimit)}
   }
   clips.open??=windowAt(t,0,6000)
   if(combo===1&&tail.at(-2)?.combo!==1)run=windowAt(t,1300,4200)
@@ -61,9 +75,9 @@ export function highlights(){
   }
  }
  return {capture,
-  touch(t,pos){effects=[...effects,{t,...pos,duration:420}]},
+  touch(t,pos){effects=[...effects.slice(1-effectLimit),{t,...pos,duration:420}]},
   outcome(t,a,b,good,gained){
-   effects=[...effects,{t,pair:[cache.get(a),cache.get(b)],good,gained,duration:660}]
+   effects=[...effects.slice(1-effectLimit),{t,pair:[cache.get(a),cache.get(b)],good,gained,duration:660}]
   },
   finish(best){return {best,...clips,ending:{t:last,frames:tail}}}}
 }
@@ -296,11 +310,57 @@ function painter(canvas,kids,hud){
  }
 }
 
-export function movieButton(clips,{en,ko,kids,custom,resumed,hud}){
+// Only the in-flight export is durable. Structured cloning preserves shared
+// tile references. Never write video data to the user's study history.
+const jobKey='export'
+function movieStore(operation){
+ return new Promise((resolve,reject)=>{
+  const open=indexedDB.open('pairwords-movie-'+location.pathname,1)
+  open.onupgradeneeded=()=>open.result.createObjectStore('jobs')
+  open.onerror=()=>reject(open.error)
+  open.onsuccess=()=>{
+   const db=open.result
+   try{
+    const tx=db.transaction('jobs','readwrite')
+    const store=tx.objectStore('jobs')
+    const read=store.get(jobKey)
+    let result
+    read.onsuccess=()=>{
+     try{result=operation(store,read.result)}
+     catch{tx.abort()}
+    }
+    tx.oncomplete=()=>resolve(result)
+    tx.onabort=()=>reject(tx.error)
+   }catch(error){reject(error)}
+   finally{db.close()}
+  }
+ })
+}
+export function forgetMovie(id){
+ return movieStore((store,job)=>{
+  if(job?.id===id)store.delete(jobKey)
+ }).catch(()=>{})
+}
+export function pendingMovie(language){
+ return movieStore((store,job)=>{
+  if(!job)return
+  if(job.options?.language!==language||Date.now()-job.time>86400000){
+   store.delete(jobKey)
+   return
+  }
+  return job
+ }).catch(()=>null)
+}
+
+export function movieButton(clips,options,restart=0){
+ const {en,ko,kids,custom,resumed,hud}=options
  const tr=(ja,eng,kr)=>ko?kr:en?eng:ja
  const button=document.createElement('button')
  button.id='highlights'
  button.textContent='▶ '+tr(kids?'どうがを みる':'ダイジェスト動画','Highlights','하이라이트 영상')
+ const note=document.createElement('small')
+ note.textContent=tr(kids?'プレイどうがを ほぞんできるよ。タイトルに もどったり、もういちど あそんだりすると ほぞんできなくなるよ。':'プレイ動画が保存できます。結果画面を離れると、このプレイ動画は保存できなくなります。正解モードから戻った後も保存できます。','Save your gameplay video here or after reviewing answers. You can’t save it after retrying or returning to the title.','플레이 영상을 저장할 수 있어요. 정답 모드에서 돌아와도 저장할 수 있지만 다시 도전하거나 타이틀로 돌아가면 저장할 수 없어요.')
+ button.append(note)
  button.onclick=()=>{
   const dialog=document.createElement('dialog')
   dialog.id='movie'
@@ -318,7 +378,7 @@ export function movieButton(clips,{en,ko,kids,custom,resumed,hud}){
    short.before(quick)
    choices.set(full,quick)
   }
-  dialog.querySelector('h2').textContent=button.textContent
+  dialog.querySelector('h2').textContent=button.firstChild.textContent
   dialog.querySelector('small').textContent=[
    resumed?tr('再起動後の場面のみ','Scenes since reopening only','다시 연 이후 장면만'):'',
    custom?tr('教材の内容が映ります。共有前に確認してください。','Check custom content before sharing.','공유 전에 맞춤 교재 내용을 확인하세요.'):''
@@ -330,6 +390,12 @@ export function movieButton(clips,{en,ko,kids,custom,resumed,hud}){
    ['video/mp4;codecs=avc1.42E01F','video/mp4','video/webm;codecs=vp8','video/webm']
     .filter(m=>!MediaRecorder.isTypeSupported||MediaRecorder.isTypeSupported(m)):[]
   let raf,plan,rec,url,file,seconds,watchdog,completed
+  let jobId,preparing=false,retryOnReturn=false
+  function release(){
+   if(jobId)forgetMovie(jobId)
+   jobId=null
+  }
+  const unavailable=tr('一時保存できません。作成中はアプリを閉じないでください。','Recovery unavailable. Keep the app open.','임시 저장이 안 됩니다. 앱을 닫지 마세요.')
   const ready=tr('この画面のまま動画の完成をお待ちください','Keep this screen open until the video is ready.','영상이 완성될 때까지 이 화면을 유지하세요.')
   const paused=tr('作成を中断しました。もう一度作成できます。','Creation interrupted. You can try again.','제작이 중단되었습니다. 다시 시도하세요.')
   const cancel=tr('作成を中止','Cancel export','제작 취소')
@@ -365,7 +431,7 @@ export function movieButton(clips,{en,ko,kids,custom,resumed,hud}){
     const ms=performance.now()-start
     draw(plan,ms)
     if(recording){
-     const progress=Math.min(seconds,Math.floor(ms/1000))+' / '+seconds+' s · '+ready
+     const progress=Math.min(seconds,Math.floor(ms/1000))+' / '+seconds+' s · '+(jobId?ready:unavailable)
      if(status.textContent!==progress)status.textContent=progress
     }
     if(ms<plan.out)raf=requestAnimationFrame(tick)
@@ -378,6 +444,7 @@ export function movieButton(clips,{en,ko,kids,custom,resumed,hud}){
   }
   function choose(n){
    clean()
+   release()
    seconds=n
    plan=edit(clips,n)
    for(const [length,option] of choices){
@@ -395,13 +462,25 @@ export function movieButton(clips,{en,ko,kids,custom,resumed,hud}){
    choose(seconds)
    status.textContent=message||tr('動画を作成できませんでした','Could not create video','영상 제작 실패')
   }
-  save.onclick=()=>{
+  save.onclick=async()=>{
    if(rec)return fail(paused)
    if(file){
     const a=document.createElement('a')
     a.href=url;a.download=file.name;a.click()
     return
    }
+   if(preparing)return
+   preparing=true
+   for(const option of choices.values())option.disabled=true
+   save.disabled=true
+   const id=jobId=Date.now()+'-'+Math.random()
+   const job={id,time:Date.now(),clips,options,seconds}
+   const stored=await movieStore(store=>{store.put(job,jobKey);return true}).catch(()=>false)
+   preparing=false
+   if(!dialog.open||jobId!==id){forgetMovie(id);return}
+   if(!stored)jobId=null
+   save.disabled=false
+   if(document.hidden){retryOnReturn=true;return}
    let stream
    try{
     stream=canvas.captureStream(30)
@@ -427,6 +506,7 @@ export function movieButton(clips,{en,ko,kids,custom,resumed,hud}){
      if(!chunks.length||!completed)return fail()
      const format=(chunks[0].type||recorder.mimeType).split(';')[0]
      file=new File(chunks,['pairwords',seconds+'s.'+format.split('/')[1]].join('-'),{type:format})
+     release()
      url=URL.createObjectURL(file)
      for(const option of choices.values())option.disabled=false
      canvas.hidden=true
@@ -455,15 +535,26 @@ export function movieButton(clips,{en,ko,kids,custom,resumed,hud}){
     video.play().catch(()=>{})
    }else choose(n)
   }
-  const interrupt=()=>{if(document.hidden&&rec&&!completed)fail(paused)}
+  const interrupt=()=>{
+   if(!dialog.open)return
+   if(document.hidden&&rec&&!completed){
+    retryOnReturn=true
+    clean()
+   }else if(!document.hidden&&retryOnReturn){
+    retryOnReturn=false
+    save.click()
+   }
+  }
   document.addEventListener('visibilitychange',interrupt)
   dialog.onclose=()=>{
    document.removeEventListener('visibilitychange',interrupt)
+   release()
    clean()
    dialog.remove()
   }
   dialog.showModal()
-  choose(Math.min(full,15))
+  choose(restart||Math.min(full,15))
+  if(restart)save.click()
  }
  return button
 }

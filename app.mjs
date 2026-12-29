@@ -1,5 +1,5 @@
-import {highlights,movieButton,boardPoint} from './highlights.mjs'
-let replay,reopened
+import {highlights,movieButton,boardPoint,pendingMovie,forgetMovie} from './highlights.mjs'
+let replay,reopened,resultClips
 function recordFrame(force=false){
  replay?.capture(elapsed,blocks,preview,chosen,points,combo,force,ok,due,currentPace().interval,rail.classList.contains("critical"))
 }
@@ -1292,6 +1292,15 @@ function reviewExample(tiles){
  return ordinary.find(t=>t.frozen&&paired(t))||ordinary.find(paired)||
   ordinary.find(t=>!tiles.some(other=>match(t.v,other.v)))
 }
+function discardReplay(){
+ resultClips=replay=null
+ // A closed results dialog stays mounted. Release its clip closure explicitly.
+ const button=$('highlights')
+ if(button){
+  button.onclick=null
+  button.remove()
+ }
+}
 function review(){
  if(!battle)usage.send('pw_review')
  modal.close()
@@ -1845,7 +1854,7 @@ function pauseNotice(){
  return '<small class="pauseNote">'+status+'<br>'+note+'</small>'
 }
 let loaded
-function start(){return loadGame(null)}
+function start(){discardReplay();return loadGame(null)}
 async function loadGame(saved){
  const cancel=saved?()=>popup('中断データを削除しますか？',(en?(ko?'홈으로 가면 이 게임은 삭제됩니다.':'Returning home discards this game.'):'タイトルに戻ると、このプレイは再開できません。'),{'再試行':()=>loadGame(saved),'削除して戻る':home}):home
 
@@ -2023,7 +2032,7 @@ function inspectSide(side){
 }
 let returnLevel
 function home(){
- replay=null
+ discardReplay()
  discardPause()
  if(returnLevel!=null){
   data.level=returnLevel
@@ -2060,9 +2069,10 @@ function finish(title='ゲームオーバー'){
  save()
  active=false;syncScreen();finalTitle=title
  recordFrame(true)
- const clips=replay.finish(maxCombo)
+ if(replay)resultClips=replay.finish(maxCombo)
+ replay=null
  popup(title,card+adviceCard()+award(points)+award(maxCombo,'',true)+recap(groups),{'正解モード':review,'再挑戦':start,'タイトルへ':home})
- modal.querySelector('.resultCard').after(movieButton(clips,{en,ko,kids:child||enKids,custom:isCustom(data.level),resumed:reopened,
+ if(resultClips)modal.querySelector('.resultCard').after(movieButton(resultClips,{language:data.language,en,ko,kids:child||enKids,custom:isCustom(data.level),resumed:reopened,
   hud:{limit:durationLimit,score:$('score').parentElement.firstChild.textContent,count:$('speed').textContent,
    time:$('timeTitle').textContent,cancel:cancelSelection.textContent,difficulty:$('playDifficulty').textContent,
    range:isCustom(data.level)?ui('カスタム教材'):rangeName()}}))
@@ -2207,6 +2217,26 @@ Promise.all(['conflicts.json','senses.json','packs/counts.json','packs/progress.
  $('language').disabled=$('level').disabled=$('stats').disabled=$('settings').disabled=false
  $('start').disabled=false;$('start').onclick=start
  const raw=localStorage.getItem(pauseKey)
+ if(!raw&&!modal.open){
+  const job=await pendingMovie(data.language)
+  if(job&&!modal.open&&$('play').hidden){
+   const tr=(ja,eng,kr)=>ko?kr:en?eng:ja
+   popup(tr('プレイ動画','Gameplay video','플레이 영상'),
+    tr('動画の作成が中断されました。同じ動画を最初から作り直せます。','Export was interrupted. You can recreate the video from the beginning.','영상 제작이 중단되었습니다. 처음부터 다시 만들 수 있어요.'),{
+     [tr('作り直す','Recreate','다시 만들기')]:()=>{
+      modal.close()
+      movieButton(job.clips,job.options,job.seconds).click()
+     },
+     [tr('破棄する','Discard','삭제')]:()=>modal.close()
+    })
+   const recoveryActions=modal.lastElementChild
+   modal.addEventListener('close',()=>{
+    recoveryActions.remove()
+    forgetMovie(job.id)
+   },{once:true})
+   return
+  }
+ }
  if(raw){
   pauseSaved=true
   let saved

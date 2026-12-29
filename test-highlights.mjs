@@ -65,3 +65,18 @@ const late=highlights()
 for(let t=0;t<=90000;t+=100)late.capture(t,[],null,null,0,t>=89000?1:0)
 const ending=edit(late.finish(1),30)
 assert.ok(ending.scenes.at(-1).until>=27599)
+
+// Two hours of play, then a burst of forced captures at a stopped clock.
+const marathon=highlights()
+const stop=7200000
+for(let t=0;t<=stop;t+=66)marathon.capture(t,[tile],null,null,0,0)
+for(let i=0;i<4000;i++){
+ marathon.touch(stop,{x:i,y:0})
+ marathon.capture(stop,[tile],null,null,0,1,true)
+}
+const kept=marathon.finish(1)
+assert.ok(kept.ending.frames.length<=1024)
+assert.ok(kept.peak.frames.length<=384)
+assert.ok(kept.ending.frames.at(-1).effects.length<=12)
+assert.equal(kept.ending.frames.at(-1).effects.at(-1).x,3999)
+assert.equal(edit(kept,30).scenes.at(-1).end,stop)

@@ -448,3 +448,4 @@ html:is([lang=en],[lang=ko]) #seating label{justify-content:start;gap:8px}
 #movie button{font-size:15px;padding:7px;margin-top:8px}
 #movie small,#movie [role=status]{display:block;font-size:12px;margin-top:6px}
 #movie .back{flex:none}
+#highlights small{display:block;font-size:11px;line-height:1.4;margin-top:4px;font-weight:normal}
