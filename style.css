@@ -174,7 +174,7 @@ button:focus-visible,#seating input:focus-visible{outline:3px solid #368eed;outl
 @media(max-width:360px){#home #level{padding-inline:6px;font-size:11px}#level .value:after{margin-left:4px}}
 #frame:has(.chosen){border-color:#ffdc23;box-shadow:0 0 0 3px var(--ink),0 5px var(--ink),inset 0 0 0 2px #ffdc23}
 #rail.critical:before{margin-left:auto;margin-right:12px}
-#sourceRow button{padding:9px;font-size:14px;background:#e4f0ff}
+#sourceRow button{padding:9px;font-size:14px}
 #credits{overflow-y:auto;min-height:0;text-align:left;overscroll-behavior:contain;touch-action:pan-y;padding:0 1px 8px}
 #credits article{margin:14px 0;padding:12px;border:2px solid #bed4f2;border-radius:12px;background:#f1f7ff}
 #credits h3{margin:0;font-size:16px}
@@ -363,7 +363,7 @@ dialog:has(.recap,.emptyGroup) .popupBody{flex:1}
 @keyframes adviceLetter{from{color:transparent}to{color:inherit}}
 
 /* Keep the dialog and controls fixed while the result grows from the top. */
-dialog:has(.resultCard,#options,#installGuide)>h2:focus{outline:none}
+dialog:has(.resultCard,#options,#installGuide,#settingsLanguage,.custom)>h2:focus{outline:none}
 .popupBody:has(.resultCard){overflow-anchor:none}
 .popupBody[data-stage="score"]>:not(.resultCard),
 .popupBody[data-stage="comment"]>:not(.resultCard,.advice),
@@ -416,10 +416,10 @@ html:is([lang=en],[lang=ko]) #seating label{justify-content:start;gap:8px}
 #installGuide .browserHelp{background:#fff2bd;padding:8px;border-radius:10px}
 #installGuide label{justify-content:center;gap:8px;padding:9px 0;font-size:13px}
 #hideGuide{width:18px;height:18px;accent-color:#224480}
-#installSettings{background:#e4f0ff;font-size:15px;padding:8px}
+#installSettings{font-size:15px;padding:8px}
 #analyticsSettings{margin-top:10px}
 .kidsAnalyticsNotice{padding:9px 12px;margin:10px 0;background:#e4f0ff;border-radius:10px;font-size:14px;line-height:1.5;font-weight:700}
-#customManage{margin-top:10px;background:#e4f0ff}
+#customManage{margin-top:10px}
 .custom{display:grid;gap:12px;padding:4px 4px 10px;font-size:15px;line-height:1.5}
 .custom>*{min-width:0;margin:0}
 .custom input,.custom textarea{display:block;width:100%;padding:10px;border:2px solid #99b6dc;border-radius:10px;color:var(--ink);background:white;font-size:16px;user-select:text;touch-action:auto}

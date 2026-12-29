@@ -284,7 +284,7 @@ function popup(title,body,buttons={'閉じる':()=>modal.close()}){
  actions.firstChild.className='yellow'
  const content=modal.querySelector('.popupBody')
  const result=content.querySelector('.resultCard')
- if(result||content.querySelector('#options,#installGuide')){
+ if(result||content.querySelector('#options,#installGuide,#settingsLanguage,.custom')){
   // Otherwise showModal can focus the first summary and scroll past the score.
   const heading=modal.firstElementChild
   heading.tabIndex=-1
@@ -293,6 +293,7 @@ function popup(title,body,buttons={'閉じる':()=>modal.close()}){
    content.dataset.stage='score'
  }
  modal.showModal();modal.scrollTop=0
+ if(content.querySelector('#settingsLanguage,.custom'))modal.firstElementChild.focus({preventScroll:true})
  if(result){
   content.scrollTop=0
   if(content.dataset.stage)presentResult(content)
