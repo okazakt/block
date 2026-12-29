@@ -36,6 +36,26 @@ const defaults={
 }
 export const banks='ABC-'
 const tracks={sky:'Pixel Plaza',moon:'Moonlit Village',dash:'Arcade Dash'}
+// Keep the existing balance through the default (45). Higher settings
+// provide extra headroom for listening alongside other apps.
+export function liveBoost(level){
+ return 1+4*Math.max(0,(level-45)/55)**2
+}
+
+// Web Audio clamps a WaveShaper's input at +/-1, so scale the mix down
+// first. Leave quiet sounds untouched and round off only the peaks.
+export function playbackBus(ctx){
+ const mix=ctx.createGain(),limit=ctx.createWaveShaper()
+ mix.gain.value=1/16
+ limit.curve=Float32Array.from({length:8193},(_,i)=>{
+  const x=(i-4096)/256
+  if(Math.abs(x)<=.65)return x
+  return Math.sign(x)*(.65+.30*Math.tanh((Math.abs(x)-.65)/.30))
+ })
+ mix.connect(limit).connect(ctx.destination)
+ return mix
+}
+
 export function soundEngine(logCue){
  const key='pairwords-sound-1'
  let prefs={}
@@ -44,7 +64,7 @@ export function soundEngine(logCue){
  function persist(){try{localStorage.setItem(key,JSON.stringify(config))}catch{}}
  if(!Object.hasOwn(tracks,config.track))config.track='sky'
  let generation=0,cueCount=0
- let ctx,beat,music
+ let ctx,beat,music,output
  const buffers={},active=new Set(),last={}
  // Set ambient before constructing Web Audio and before resuming after interruption.
  // Do not activate a playback session, request a microphone or use silent media.
@@ -55,8 +75,9 @@ export function soundEngine(logCue){
   try{
    if(!ctx){
     ctx=new (window.AudioContext||window.webkitAudioContext)()
+    output=playbackBus(ctx)
     music=ctx.createGain()
-    music.connect(ctx.destination)
+    music.connect(output)
     music.gain.value=config.bgm/100
    }
    if(ctx.state!=='running')ctx.resume().catch(()=>{})
@@ -90,7 +111,9 @@ export function soundEngine(logCue){
   const ticket=generation
   const buffer=await load(bank)
   if(ticket!==generation||!buffer||document.hidden||(!preview&&(!config.fxOn||!config.fx||performance.now()-now>450)))return
-  schedule(name,bank,buffer,ctx.destination,active,ctx.currentTime,config.fx||45)
+  // External music isn't in the export, so this boost is live only.
+  const level=config.fx||45
+  schedule(name,bank,buffer,output,active,ctx.currentTime,level*liveBoost(level))
  }
  function schedule(name,bank,buffer,output,nodes,start,level){
   const [,,,volume,...notes]=cues[name]
@@ -212,7 +235,11 @@ export function soundPanel(root,engine,lang=0,kids=false){
    }
    if(key==='fx'&&!config.fx)silence()
   }
-  slider.onchange=()=>{prime();if(key==='fx'&&config.fx)cue('tap')}
+  slider.onchange=()=>{
+   if(!config.fxOn||!config.fx)return
+   prime()
+   cue(key==='fx'?'tap':'menu')
+  }
   const toggle=document.createElement('button'),flag=key+'On'
   toggle.type='button'
   toggle.setAttribute('role','switch')
