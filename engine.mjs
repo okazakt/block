@@ -536,18 +536,72 @@ export function beginnerStart(pool,choose){
  }
  return {ids,recent:[],focus:null,repeats:0}
 }
-export function beginnerAttempt(state,success,pool,choose){
- if(state.ids.length>=pool[0].length)return
- state.recent.push(success||null)
- if(state.recent.length>5)state.recent.shift()
- const correct=state.recent.filter(Boolean)
- if(!success||state.recent.length<5||correct.length<4||new Set(correct).size<3)return
- const used=new Set(state.ids)
+export function beginnerAttempt(state,success,pool,choose,quick=false,misses=[]){
+ const {ids,recent}=state
+ const counts=state.quick??=ids.map(()=>0)
+ const i=ids.indexOf(success)
+ if(i>=0&&quick)counts[i]=Math.min(2,counts[i]+1)
+ for(const id of misses)if(ids.includes(id))counts[ids.indexOf(id)]=0
+ recent.push(success||null)
+ if(recent.length>6)recent.shift()
+ if(!success){
+  const focus=misses.find(id=>ids.includes(id))
+  if(focus){state.focus=focus;state.repeats=2}
+  if(recent.slice(-4).filter(x=>!x).length>=2){
+   state.expanded=false
+   if(ids.length>2){
+    const remove=ids.map((id,i)=>({id,i})).reverse().filter(x=>!misses.includes(x.id))
+     .sort((a,b)=>counts[b.i]-counts[a.i])[0]
+    if(remove){ids.splice(remove.i,1);counts.splice(remove.i,1)}
+   }
+   recent.length=0
+  }
+  return
+ }
+ if(i<0||recent.length<6||!recent.every(Boolean)||counts.some(n=>n<2))return
+ const used=new Set(ids)
  const available=pool[0].filter(v=>!used.has(v.sense))
+ if(!available.length)return
  const word=choose(available)
- state.ids.push(word.sense)
- state.recent=[]
+ ids.push(word.sense);counts.push(0)
+ recent.length=0
  state.focus=word.sense
  state.repeats=2
+ state.expanded=true
  return word
+}
+
+// Pair each side in arrival order. A cross-match may leave two former partners.
+export function linkCopies(tiles,now){
+ const waiting=[]
+ for(const t of tiles.slice().sort((a,b)=>a.arrived-b.arrived)){
+  delete t.mate
+  const i=waiting.findIndex(w=>!!w.frozen===!!t.frozen&&match(w.v,t.v))
+  if(i<0){waiting.push(t);continue}
+  const [a]=waiting.splice(i,1)
+  a.mate=t
+  const later=(a.since??now)>(t.since??now)?a:t
+  a.since=t.since=later.since??now
+  a.relief=t.relief=later.relief||0
+ }
+ for(const t of waiting){delete t.since;delete t.relief}
+ return waiting
+}
+
+export function beginnerDraw(deck,tiles,state,next,random=Math.random){
+ const live=tiles.filter(t=>!t.frozen)
+ const paired=new Set(live.flatMap(t=>t.mate?[t,t.mate]:[]))
+ const singles=live.filter(t=>!paired.has(t)).sort((a,b)=>a.arrived-b.arrived)
+ const partner=singles.find(t=>t.v.lang!==next)||singles[0]
+ const mate=()=>[...partner.v.links][0]
+ // Always finish retired words and keep unmatched stacks short.
+ if(partner&&(!state.ids.includes(partner.v.sense)||singles.length>=3||
+   (live.length===1&&!state.recent.length)||random()<.55))return mate()
+ const options=deck[next].filter(v=>tiles.every(t=>t.v.sense===v.sense||!v.ban.has(t.v)))
+ if(!options.length)return partner?mate():null
+ const focus=state.repeats&&options.find(v=>v.sense===state.focus)
+ if(focus){state.repeats--;return focus}
+ const practice=options.filter(v=>(state.quick?.[state.ids.indexOf(v.sense)]||0)<2)
+ const list=practice.length&&random()<.8?practice:options
+ return list[Math.floor(random()*list.length)]
 }

@@ -472,3 +472,27 @@ html:is([lang=en],[lang=ko]) #seating label{justify-content:start;gap:8px}
 #movie .movieAudio{display:flex;justify-content:space-evenly;background:#e2f1ff;border-radius:10px;padding:4px 0}
 #movie .movieAudio label{display:flex;gap:6px;align-items:center;padding:6px;font-size:15px}
 #movie .movieAudio input{height:20px;width:20px;accent-color:#214786}
+#priority{border:1px solid #afc4df;border-radius:12px;margin:24px 0 16px;padding:8px 7px 13px}
+#priority h3{margin:0 0 6px}
+#priority small,#looks small{display:block;margin:10px 0;font-size:12px}
+#priority button,.copyTag,#looks button{font-size:14px;padding:9px}
+#looks button,.advice .copyTag{margin:8px 0}
+.popupBody[data-stage] .advice .copyTag{display:none}
+#looks .samples{display:flex;gap:8px}
+#looks .samples button{flex:1;display:flex;height:60px;background-size:cover;background-position:center;gap:2px;padding:4px}
+#looks .samples span{flex:1;border-radius:6px;line-height:40px}
+#looks [aria-pressed=true]{outline:3px solid #ef9d07}
+#looks label{display:inline-block;margin:10px}
+#looks input[type=color]{width:70px;height:38px;vertical-align:middle}
+.theme:not(.kids) .tile:not(.rare,.glass,.frozen){background:var(--face0);color:white;border-color:#153874;box-shadow:inset 0 3px #ffffff59,inset 0 -4px #0002}
+.theme:not(.kids) .tile.jp:not(.rare,.glass,.frozen){background:var(--face1);border-color:#872644}
+.theme.tinted .tile:not(.rare,.glass,.frozen){color:var(--ink0);border-color:#172950;text-shadow:none}
+.theme.tinted .tile.jp:not(.rare,.glass,.frozen){color:var(--ink1);border-color:#172950}
+.theme.customInk .tile:not(.rare,.glass,.frozen){color:var(--ink0);text-shadow:none}
+.theme.customInk .tile.jp:not(.rare,.glass,.frozen){color:var(--ink1)}
+.colorPairs{display:flex;gap:12px;margin:10px 0}
+.colorPairs>div{flex:1;min-width:0}
+.colorPairs strong{display:block;border:2px solid var(--ink);border-radius:9px;line-height:36px;text-align:center}
+#looks .colorPairs label,#movie .movieLook label{display:flex;margin:4px 0;padding:0;font-size:14px;gap:4px}
+#looks .colorPairs input{width:48%;margin:0}
+#movie .movieLook select{width:63%;font-size:16px}

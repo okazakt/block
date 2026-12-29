@@ -1,3 +1,4 @@
+import {paintTheme,inks,palettes,scenery} from './appearance.mjs'
 import {numberText} from './analytics.mjs'
 import {W,H,line,maxTileHeight} from './engine.mjs'
 
@@ -166,6 +167,7 @@ async function gameSprites(plan,kids,hud){
  const sheet=document.createElement('div')
  sheet.className=kids?'kids':''
  sheet.style.cssText='position:relative;--vh:8px'
+ paintTheme(sheet,hud.colors,hud.text)
  const css=document.createElement('style')
  const rules=Array.from(document.styleSheets).find(s=>s.href?.endsWith('/style.css')).cssRules
  css.textContent=Array.from(rules,r=>r.cssText).filter(r=>!r.includes('url(')).join('\n')+
@@ -311,7 +313,7 @@ export function movieY(b,i,f,next,t){
  return b.y+(n.y-b.y)*Math.min(1,Math.max(0,(t-f.t)/(next.t-f.t)))
 }
 
-function painter(canvas,kids,hud){
+function painter(canvas,kids,hud,sky=new Image()){
  let sprite
  const ctx=canvas.getContext('2d')
  // Keep the layout close to the phone's portrait viewport.
@@ -333,8 +335,14 @@ function painter(canvas,kids,hud){
   ctx.textBaseline='middle'
   ctx.fillText(value,x,y,width)
  }
- const sky=new Image()
- sky.src='sky.png'
+ if(!sky.src)sky.src=hud.background||'sky.png'
+ const inkColors=hud.text||hud.colors&&inks(hud.colors)
+ function backdrop(x=0,y=0,k=1){
+  if(!sky.naturalWidth)return
+  const zoom=Math.max(405/sky.naturalWidth,720/sky.naturalHeight)
+  const w=sky.naturalWidth*zoom,h=sky.naturalHeight*zoom
+  ctx.drawImage(sky,((405-w)/2-x)/k,((720-h)/2-y)/k,w/k,h/k)
+ }
  ctx.imageSmoothingEnabled=false
  const scale=.78,left=(405-W*scale)/2,top=73+78*scale
  function panel(x,y,w,h,fill=white,shadow='#cfdaf0'){
@@ -357,7 +365,7 @@ function painter(canvas,kids,hud){
    return
   }
   const fill=b.frozen?'#6a7585':state==='glass'?'#b9e2ef99':b.rare?'#8895ae':
-   kids?(side?'#ffb9d4':'#9de3ff'):side?'#e83f56':'#237be3'
+   hud.colors?hud.colors[+!!side]:kids?(side?'#ffb9d4':'#9de3ff'):side?'#e83f56':'#237be3'
   const edge=state==='chosen'?gold:state==='warning'?'#ff8700':b.frozen?'#45526a':side?'#902038':'#153874'
   const pad=state==='chosen'?5:3
   if(state==='glass'){
@@ -372,7 +380,7 @@ function painter(canvas,kids,hud){
   box(x+pad,y+pad,w-2*pad,h-2*pad,fill,7)
   box(x+5,y+pad,w-10,3,'#ffffff52',2)
   box(x+5,y+h-pad-4,w-10,4,'#0002',2)
-  const ink=kids&&!b.rare&&state!=='stone'?navy:'white'
+  const ink=b.frozen?'white':b.rare?'#101e37':inkColors?inkColors[+!!side]:kids?navy:'white'
   if(b.annotation){
    const main=lines[0].slice(0,-b.annotation.length)
    if(b.wrap){
@@ -494,7 +502,7 @@ function painter(canvas,kids,hud){
   box(-3,-81,W+6,H+84,selected?gold:navy,12)
   ctx.beginPath();ctx.roundRect(0,-78,W,H+78,10);ctx.clip()
   // Preserve the translucent playfield over the original pixel scenery.
-  if(sky.naturalWidth)ctx.drawImage(sky,(-337.5-left)/scale,-top/scale,1080/scale,720/scale)
+  backdrop(left,top,scale)
   box(0,-78,W,H+78,'#f4ffffbc',0)
   box(0,-78,W,78,f.critical?'#892c48':'#224480',0)
   for(let y=-72;y<H;y+=12){
@@ -545,7 +553,7 @@ function painter(canvas,kids,hud){
  return (plan,ms)=>{
   sprite=plan.sprite
   box(0,0,405,720,'#73caff',0)
-  if(sky.naturalWidth)ctx.drawImage(sky,-337.5,0,1080,720)
+  backdrop()
   const s=plan.scenes.find(s=>ms<s.until)
   if(!s){
    if(plan.logo){
@@ -727,19 +735,55 @@ export function movieButton(clips,options,restart=0,sound){
    audioChoices.append(label)
   }
   if(sound)dialog.querySelector('.movieActions').before(audioChoices)
+  const look=document.createElement('fieldset')
+  look.className='movieLook'
+  const legend=document.createElement('legend')
+  legend.textContent=tr('動画だけの設定','Video appearance only','영상 전용 설정')
+  look.append(legend)
+  picker.after(look)
+  options.look??={}
+  function selector(key,name,names){
+   const label=document.createElement('label'),select=document.createElement('select')
+   label.append(name,select);look.append(label)
+   select.name=key
+   select.add(new Option(tr('プレイ時','As played','플레이 설정'),''))
+   names.forEach((label,i)=>select.add(new Option(label,String(i))))
+   select.value=options.look[key]??''
+   select.onchange=()=>{options.look[key]=select.value;choose(seconds)}
+   return select
+  }
+  const colorSelect=selector('colors',tr('ブロック','Blocks','블록'),[
+   tr('青・赤','Blue / red','파랑 · 빨강'),tr('水色・ピンク','Sky blue / pink','하늘색 · 분홍'),tr('黄色・黄緑','Yellow / lime','노랑 · 연두')])
+  const inkSelect=selector('text',tr('文字','Text','글자'),[
+   tr('白','White','흰색'),tr('紺・えんじ','Navy / maroon','남색 · 자주'),tr('濃紺','Dark navy','진한 남색')])
+  const sceneSelect=selector('scene',tr('背景','Background','배경'),[
+   tr('青空','Blue sky','푸른 하늘'),tr('夕焼け','Sunset','노을'),tr('星空','Starry sky','별밤')])
   function lockChoices(locked){
+   look.disabled=locked
    audioChoices.disabled=locked
    first.disabled=second.disabled=locked
    for(const option of choices.values())option.disabled=locked
   }
   dialog.querySelector('h2').textContent=button.firstChild.textContent
-  dialog.querySelector('small').textContent=[
-   resumed?tr('再起動後の場面のみ','Scenes since reopening only','다시 연 이후 장면만'):'',
-   custom?tr('教材の内容が映ります。共有前に確認してください。','Check custom content before sharing.','공유 전에 맞춤 교재 내용을 확인하세요.'):''
-  ].join(' ')
   back.textContent=tr(kids?'もどる':'戻る','Back','뒤로')
   back.onclick=()=>dialog.close()
-  const draw=painter(canvas,kids,{...hud,playTime:tr(kids?'じかん':'プレイ時間','Play time','플레이 시간')})
+  let draw
+  function videoStyle(){
+   const view={...hud}
+   if(colorSelect.value!=='')view.colors=palettes[colorSelect.value]
+   view.text=inkSelect.value===''?hud.text||inks(hud.colors||palettes[+!!kids]):inks(palettes[inkSelect.value])
+   if(sceneSelect.value!=='')view.background=scenery(Number(sceneSelect.value))
+   dialog.querySelector('small').textContent=[
+    view.background?.startsWith('data:image/jpeg')?tr('背景の写真も動画に映ります。','Your background photo appears in the video.','배경 사진도 영상에 표시돼요.'):'',
+    resumed?tr('再起動後の場面のみ','Scenes since reopening only','다시 연 이후 장면만'):'',
+    custom?tr('教材の内容が映ります。共有前に確認してください。','Check custom content before sharing.','공유 전에 맞춤 교재 내용을 확인하세요.'):''
+   ].join(' ')
+   const sky=new Image()
+   sky.src=view.background||'sky.png'
+   const loaded=sky.decode().catch(()=>{sky.src='sky.png';return sky.decode()})
+   draw=painter(canvas,kids,{...view,playTime:tr(kids?'じかん':'プレイ時間','Play time','플레이 시간')},sky)
+   return {view,loaded}
+  }
   const logo=movieLogo().catch(()=>null)
   const types=movieFormats()
   let recordingAudio,raf,plan,rec,url,file,seconds,watchdog,completed
@@ -811,7 +855,8 @@ export function movieButton(clips,options,restart=0,sound){
    options.selection=[first.value,second.value].filter(Boolean)
    plan=edit(clips,n,options.selection)
    const current=plan
-   current.ready=Promise.all([logo,gameSprites(plan,kids,hud).catch(()=>null)]).then(([art,draw])=>{current.logo=art;current.sprite=draw})
+   const {view,loaded}=videoStyle()
+   current.ready=Promise.all([logo,gameSprites(plan,kids,view).catch(()=>null),loaded]).then(([art,draw])=>{current.logo=art;current.sprite=draw})
    lockChoices(false)
    for(const [length,option] of choices){
     option.classList.toggle('yellow',length===n)

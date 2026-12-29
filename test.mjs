@@ -562,23 +562,37 @@ import {manualPaces} from './engine.mjs'
 assert.deepEqual(manualPaces.map(p=>p.interval),[10000,8000,7000,6000,5000,4000,3000,2000,1500,1000])
 assert(manualPaces.every((p,i)=>p.speed>0&&(!i||p.speed>manualPaces[i-1].speed)))
 
-import {beginnerStart,beginnerPool,beginnerAttempt} from './engine.mjs'
+import {beginnerDraw,linkCopies,beginnerStart,beginnerPool,beginnerAttempt} from './engine.mjs'
 {
  const pool=senseDeck(Array.from({length:9},(_,i)=>({english:'w'+i,japanese:'字'+i,blocked:[],level:1})),1,{},{extra:{},avoid:{},specific:{}},true)
  const first=items=>items[0]
  let state=beginnerStart(pool,first)
  assert.deepEqual(beginnerPool(pool,state).map(a=>a.length),[5,5])
- const answer=i=>beginnerAttempt(state,i===null?null:state.ids[i],pool,first)
- for(const x of [0,1,0,1,0,null,null,2,3])answer(x)
+ const answer=(i,quick=true)=>beginnerAttempt(state,i===null?null:state.ids[i],pool,first,quick,i===null?state.ids.slice(0,2):[])
+ for(let i=0;i<10;i++)answer(i%5,false)
+ for(let i=0;i<5;i++)answer(i)
  assert.equal(state.ids.length,5)
+ answer(null);answer(null)
+ assert.equal(state.ids.length,4)
+ for(let i=0;i<8;i++)answer(null)
+ assert.equal(state.ids.length,2)
  state=JSON.parse(JSON.stringify(state))
- answer(4)
- assert.equal(state.ids.length,5)
- assert.equal(answer(1).sense,state.focus)
- assert.equal(state.ids.length,6)
- for(let i=0;i<50;i++)answer(i%5)
+ for(let i=0;i<100;i++)answer(i%state.ids.length)
  assert.equal(new Set(state.ids).size,9)
  assert.equal(state.ids.length,9)
+ const a=pool[0][0],b=[...a.links][0]
+ const tiles=[a,a,b,b].map((v,i)=>({v,arrived:i}))
+ linkCopies(tiles,123)
+ assert.equal(tiles[0].mate,tiles[2])
+ assert.equal(tiles[1].mate,tiles[3])
+ assert.equal(beginnerDraw([[a],[b]],tiles,state,0,()=>0),a)
+ for(const frozen of [false,true]){
+  const rest=[tiles[1],tiles[2]]
+  rest.forEach(t=>t.frozen=frozen)
+  linkCopies(rest,456)
+  assert.equal(rest[0].mate,rest[1])
+  assert.equal(rest[0].since,123)
+ }
  setDifficulty('beginner')
  assert.equal(pairPhase(20000),'warning')
  assert.equal(pairPhase(75000),'frozen')

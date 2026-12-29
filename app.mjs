@@ -1,3 +1,4 @@
+import {appearance,appearancePanel,paintTheme} from './appearance.mjs'
 import {soundEngine,soundPanel} from './sound.mjs'
 const sound=soundEngine(name=>replay?.audio(elapsed,name))
 // Capture the original control before a dialog rebuilds its DOM. Only play
@@ -32,7 +33,7 @@ import {englishKorean,kidsKorean,englishKidsKorean,isKoreanPicture,progressResul
 import {loadProgress,progressWriter,exportProgress,parseBackup,restoreProgress} from './progress.mjs'
 import {analytics,analysisView,numberText,answerColors} from './analytics.mjs'
 let statsStore,scored=false
-import {beginnerPool,beginnerStart,beginnerAttempt,manualPaces,duelPick,assistedTap,decodeProgress,defaultMix,nearestGlass,warningPeriod,previousPractice,notePractice,soloPicker,config as C,initial,draw,step,match,W,H,line,maxTileHeight,priorityPartner,rescueWord,landing,pairPhase,excludeRecent,retirePair,difficulties,setDifficulty,splitDeck,pairAge,advancePair,pace,pairScore,crowdFactor,studyRows,reviewList} from './engine.mjs'
+import {linkCopies,beginnerDraw,beginnerPool,beginnerStart,beginnerAttempt,manualPaces,duelPick,assistedTap,decodeProgress,defaultMix,nearestGlass,warningPeriod,previousPractice,notePractice,soloPicker,config as C,initial,draw,step,match,W,H,line,maxTileHeight,priorityPartner,rescueWord,landing,pairPhase,excludeRecent,retirePair,difficulties,setDifficulty,splitDeck,pairAge,advancePair,pace,pairScore,crowdFactor,studyRows,reviewList} from './engine.mjs'
 const silverRate=0.01
 const $=id=>document.getElementById(id)
 const modal=$('modal'),field=$('field')
@@ -110,7 +111,8 @@ const secondary=ko?(koKids?KO.kidsEnglish:KO.english):enKids?englishKidsKorean:e
 const groupsByLanguage=ko?{ja:primary,english:secondary,...(koKids?{hangul:KO.hangul}:{})}:{en:primary,ko:secondary}
 if(custom.visible)groupsByLanguage.custom=customNames()
 const ranges=Object.values(groupsByLanguage).flat()
-const rangeName=()=>(ranges.find(([id])=>id===data.level)??courses.find(([id])=>id===data.level))[1]
+const customPrefix=()=>ko?"맞춤: ":en?"Custom: ":"カスタム: "
+const rangeName=()=>(isCustom(data.level)?customPrefix():"")+(ranges.find(([id])=>id===data.level)??courses.find(([id])=>id===data.level))[1]
 const ui=text=>ko?KO.labels[text]??text:en?EN.labels[text]??text:child?childLabels[text]??text:text
 const kanaGame=()=>[15,16,103,104,105,403,404,501].includes(data.level)
 const courseById=id=>[...customNames(),...KO.courses,...courses,...koreanCourses,...englishKorean,...kidsKorean,...englishKidsKorean,...EN.englishCourses,...EN.kidsOnly].find(([key])=>key===id)
@@ -154,7 +156,8 @@ if(child){
 if(en){
  if(enKids)document.body.classList.add('kids')
  document.documentElement.lang=ko?'ko':'en'
- document.title=ko?'PairWords | 낱말 짝 맞추기':'PairWords | Word Matching Game'
+ document.title=ko?'PairWords | 영어 단어 게임과 일본어 공부｜어린이 한글 놀이':'PairWords | Japanese and Korean vocabulary games for beginners and kids'
+ document.querySelector('meta[name=description]').content=ko?'PairWords는 떨어지는 낱말과 뜻을 짝지어 지우는 단어 게임입니다. 브라우저에서 영어 단어와 일본어를 공부하고, 어린이 모드에서는 그림으로 한글을 익힐 수 있어요.':'Match falling words with their meanings or pictures in PairWords. Play in your browser to learn Japanese or Korean, or choose EN-kids for picture matching games.'
  document.querySelector('.tag').textContent=ko?'낱말 짝 맞추기':'Word Matching Game'
  for(const [id,label] of Object.entries(ko?{solo:'혼자 하기',duel:'둘이 하기',help:'게임 방법',stats:'학습 기록',settings:'설정',start:'▶ 시작',cancelSelection:'선택 취소 ×'}:{solo:'Solo',duel:'Two players',help:'How to play',stats:enKids?'My progress':(ko?'학습 기록':'History'),settings:(ko?'설정':'Settings'),start:enKids?'▶ Play':(ko?'▶ 시작':'▶ Start'),cancelSelection:'Clear ×'}))$(id).lastChild.textContent=label
  $('score').parentElement.firstChild.textContent=ko?'점수':(ko?'점수':'Score')
@@ -207,7 +210,7 @@ function languageTabs(anchor,current,select,all=false){
 function bindChoice(button,key,back=()=>modal.close()){
  const [title,options]=choices[key]
  button.setAttribute('aria-haspopup','dialog')
- const prefix=key==='level'&&en&&target()==='ko'&&!/^(Hangul|Korean|All Korean)/.test(rangeName())?'KO / ':key==='level'&&jp?(target()==='ko'?(data.level>=206&&data.level<=211?'韓国語／':''):'英語／'):''
+ const prefix=key==='level'&&isCustom(data.level)?customPrefix():key==='level'&&en&&target()==='ko'&&!/^(Hangul|Korean|All Korean)/.test(rangeName())?'KO / ':key==='level'&&jp?(target()==='ko'?(data.level>=206&&data.level<=211?'韓国語／':''):'英語／'):''
  const valueLabel=options.find(([v])=>v===data[key])[1]
  button.innerHTML='<span></span><span class="value"></span>'
  button.firstChild.textContent=ui(title)
@@ -237,10 +240,10 @@ function bindChoice(button,key,back=()=>modal.close()){
   for(const [value,label] of options){
    if(key==='level'&&targetOf(value)!==target())continue
    const option=document.createElement('button')
-   option.textContent=key==='level'&&isCustom(value)?label:ui(label)
+   option.textContent=key==='level'&&isCustom(value)?customPrefix()+label:ui(label)
    if(key==='difficulty'&&value==='beginner'){
     const desc=document.createElement('small')
-    desc.textContent=en?(ko?'5쌍부터 천천히 늘려요.':'Start with 5 pairs. Learn more as you go.'):child?'5くみから ゆっくり ふえるよ':'5組から開始。正解が安定すると1組ずつ追加'
+    desc.textContent=en?(ko?'5쌍으로 시작해 실력에 맞게 조절해요.':'Start with 5 pairs. The set adapts as you play.'):child?'5くみから はじめて ふえたり へったりするよ':'5組から開始。苦手なら減らし、即答が安定すると追加'
     option.append(desc)
    }
    if(key==='duration'&&(value===0||value==='endless')){
@@ -344,7 +347,7 @@ function award(score,player='',isCombo=false){
 $('help').onclick=()=>ko?popup('遊び方',KO.help):en?popup('遊び方',enKids?EN.kidsHelp:EN.help):child?popup('あそびかた','<p>かんこくごは 개 と 🐶 ケ、🐶、いぬ を あわせよう！</p><p>🐶 ↔ いぬ　🐱 ↔ ネコ</p><p>えと おなじ なまえを さがそう。</p><p>🍎 apple ＋ りんご</p><p>えいごでは、みずいろと ピンクの ペアを さがそう。うえで まっている あいだも おせるよ。</p><p>いしに なったら、いしと みどりに ひかる あいてを おしてね。Ⅱで ひとやすみ。</p>'):popup('遊び方',`<span class="sample">${target()==='ko'?'사과':'apple'}</span> ＋ <span class="sample jp">りんご</span><ol>
 <li>「学習範囲」の上部で英語と韓国語を切り替えられます。履歴や分析のタブは次のプレイに影響しません。</li>
 <li>ハングル入門では「개」と「🐶 ケ」を、練習では「개」と「🐶」を合わせます。カタカナは発音の目安です。</li>
-<li>青と赤から同じ意味のペアを選ぼう。上の待機中なら100点、落下中は90点、着地後は残り時間に応じて89〜2点です。</li>
+<li>違う色のブロックから同じ意味のペアを選ぼう。上の待機中なら100点、落下中は90点、着地後は残り時間に応じて89〜2点です。</li>
 <li>右下のSKIP ▼▼を押すと、待ち時間だけを飛ばし、今の速度ですぐに落下を始めます。落下中も回答でき、次の単語を落とす空きがあれば続けてSKIPできます。</li>
 <li>ポーズで「保存済み」と表示されたら、そのまま閉じても同じ端末の同じアプリから再開できます。「タイトルへ」でプレイを終了すると、続きからは遊べません。</li>
 <li>ひとりプレイでは「タイトルへ」でも学習履歴が残り、プレイ時間・回答・時間切れが学習分析に反映されます。得点・最高コンボ・プレイ回数も記録するには「終了して結果へ」を選んでください。</li>
@@ -358,11 +361,41 @@ $('help').onclick=()=>ko?popup('遊び方',KO.help):en?popup('遊び方',enKids?
 <li>ひとり用のエンドレスではポーズ中に速度を10段階で調整できます。落下間隔と落ちる速さは自分で変えるまで一定です。ほかのモードは10問正解ごとに加速します。混雑時は警告・時間切れまでの時間と、定速モード以外の落下間隔が最大25％延びます。</li>
 <li>赤い点線は2行ブロックの高さを示す警告の目安です。DANGER! 中は空きが少ないほど背景の赤い点滅が速くなります。点線を越えても続けられます。落下時に待機ブロックが入る場所がどこにもないと、そのブロックが点滅してゲームオーバーになります。</li>
 <li>時間制は指定時間まで生き残ればクリア。対戦は個人の学習履歴を使いません。${duelRule}</li></ol>`)
+$('help').addEventListener('click',()=>{
+ const guide=document.createElement('a')
+ guide.href=ko?'guide-ko.html':en?'guide-en.html':'guide-ja.html'
+ guide.textContent=ko?'학습 가이드':en?'Learning guide':child?'べんきょうの しかた':'学習ガイド'
+ modal.querySelector('.popupBody').append(guide)
+})
 data.mix??={...defaultMix}
 const mixNames={fresh:'新規単語',quick:'即答',answered:'通常正解',expired:'時間切れ',ng:'誤答',hinted:'ヒント後正解'}
 const installation=installGuide({modal,popup,settings,en,child,ko})
+const wording=(ja,eng,kr)=>ko?kr:en?eng:ja
+const tagButton=(label,tag)=>copyButton(label+' '+tag,tag)
+function copyButton(title,value){
+ const button=document.createElement('button')
+ button.className='copyTag'
+ button.textContent=title
+ button.setAttribute('aria-live','polite')
+ let timer
+ button.onclick=async()=>{
+  try{await navigator.clipboard.writeText(value)}
+  catch{
+   const input=document.createElement('textarea')
+   input.value=value;input.readOnly=true;button.after(input);input.select()
+   let copied=false
+   try{copied=document.execCommand('copy')}catch{}
+   input.remove()
+   if(!copied){window.prompt(wording('コピーしてください','Copy this text','복사해 주세요'),value);return}
+  }
+  clearTimeout(timer)
+  button.textContent=wording('コピーしました','Copied','복사했어요')+' ✓'
+  timer=setTimeout(()=>button.textContent=title,1700)
+ }
+ return button
+}
 function settings(){
- popup('設定','<button id="settingsLanguage"></button><hr class="mixDivider"><h3>'+(en?(ko?'출제 비중｜혼자 하기 · 모든 과정':'Solo priorities · All courses'):child?'でやすさ｜ひとりのとき ぜんぶ':'出題優先度｜ひとり用・全教材共通')+'</h3><div id="mix"></div><small id="mixNote"></small><div id="sourceRow"></div>')
+ popup('設定','<button id="settingsLanguage"></button><div id="priority"><h3>'+(en?(ko?'출제 비중｜혼자 하기':'Solo priorities'):child?'でやすさ｜ひとりのとき':'出題優先度｜ひとり用')+'</h3><div id="mix"></div><small id="mixNote"></small></div><div id="sourceRow"></div>')
  $('settingsLanguage').textContent='🌐 '+(en?(ko?'언어':'Language'):child?'ことば':'言語')+'　'+data.language
  $('settingsLanguage').onclick=()=>openLanguage(settings)
  installation.addSettings($('settingsLanguage'))
@@ -374,7 +407,14 @@ function settings(){
  const audioSettings=document.createElement('button')
  audioSettings.id='audioSettings'
  audioSettings.textContent=ko?'효과음 · BGM':en?'Sound & Music':child?'こうかおん・BGM':'効果音・BGM'
- manage.before(audioSettings)
+ const look=document.createElement('button')
+ look.id='appearanceSettings'
+ look.textContent=wording(child?'いろと はいけい':'ブロックの色と背景','Block colors & background','블록 색상과 배경')
+ look.onclick=()=>{
+  popup(look.textContent,'<div id="looks"></div>',{'戻る':settings})
+  appearancePanel($('looks'),child||enKids,wording)
+ }
+ manage.before(audioSettings,look)
  audioSettings.onclick=()=>{
   let stop
   popup(audioSettings.textContent,'<div id="audioPanel"></div>',{'戻る':()=>{
@@ -404,7 +444,9 @@ function settings(){
  const defaults=document.createElement('button')
  defaults.textContent=child?'もとに もどす':(en?(ko?'출제 비중 초기화':'Reset priorities'):'出題優先度を初期値に戻す')
  defaults.onclick=()=>{data.mix={...defaultMix};refresh();save()}
- $('sourceRow').append(defaults)
+ const exception=document.createElement('small')
+ exception.textContent=wording(child?'（はじめて は べつの ルールだよ）':'（ビギナーモードは別ルールが適用されます）','Beginner uses separate rules.','첫걸음에는 별도 규칙이 적용됩니다.')
+ $('priority').append(exception,defaults)
  const sourceButton=document.createElement('button')
  sourceButton.textContent=(child?'きょうざいについて':(en?(ko?'학습 자료 출처 및 이용 조건':'Sources & licenses'):'教材の出典・ライセンス'))
  sourceButton.onclick=showSources
@@ -419,7 +461,11 @@ function settings(){
  const backup=document.createElement('button')
  backup.textContent=(child?'きろくの バックアップ':(en?(ko?'학습 기록 백업 및 복원':'Back up or restore'):'学習履歴のバックアップ・復元'))
  backup.onclick=backupMenu
- $('sourceRow').append(backup,sourceButton,reset)
+ const contact=document.createElement('h3')
+ contact.textContent=wording('X でのご連絡','Feedback on X','X로 의견 보내기')
+ $('sourceRow').append(backup,sourceButton,reset,contact,
+  tagButton(wording('要望タグをコピー','Copy request tag','요청 태그 복사'),'#pairwords_req'),
+  tagButton(wording('不具合タグをコピー','Copy bug tag','버그 태그 복사'),'#pairwords_bug'))
  if(usage.eligible){
   const consent=document.createElement('button')
   consent.id='analyticsSettings'
@@ -605,7 +651,7 @@ function openAnalysis(){
  modal.classList.add('history')
  analysisView(modal,statsStore,[
   ['全モード',choices.duration[1]],['全難易度',choices.difficulty[1]],['全学習範囲',levels]
- ].map(([name,values])=>[ui(name),values.map(([k,v])=>[k,isCustom(k)?v:ui(v)])]),openHistory,{high:data.bests,maxCombo:data.comboBests},ui,en,scope,ko)
+ ].map(([name,values])=>[ui(name),values.map(([k,v])=>[k,isCustom(k)?customPrefix()+v:ui(v)])]),openHistory,{high:data.bests,maxCombo:data.comboBests},ui,en,scope,ko)
  languageTabs(modal.querySelector('.historyTop'),scope,to=>{viewing=to;openAnalysis()},true)
  showStudy()
 }
@@ -897,8 +943,9 @@ function adviceCard(){
  const attempts=ok+ng+expired
  const tip=data.difficulty==='easy'&&attempts>=5&&ok/attempts<.6?
   (en?(ko?'첫걸음에서 5쌍부터 연습해 봐요.':'Try Beginner to practice just five pairs at first.'):child?'「はじめて」で 5くみから やってみよう！':'ビギナーなら、少ない単語からゆっくり覚えられます。挑戦してみましょう！'):
-  beginner()&&ok>=15&&(ok-hinted)/attempts>=.85?
-  (en?(ko?'잘했어요! 쉬움에서 더 많은 낱말을 만나 봐요.':'Great work! Try Easy to practice more words.'):child?'いいね！「かんたん」にも ちょうせんしてみよう！':'いい調子です！イージーで、もっとたくさんの単語に挑戦してみましょう！'):''
+  beginner()&&beginnerState?.expanded&&ok>=15&&(ok-hinted)/attempts>=.85?
+  (en?(ko?'잘했어요! 쉬움에서 더 많은 낱말을 만나 봐요.':'Great work! Try Easy to practice more words.'):child?'いいね！「かんたん」にも ちょうせんしてみよう！':'いい調子です！イージーで、もっとたくさんの単語に挑戦してみましょう！'):
+  beginner()?(ko?'같은 범위에서 각 짝을 떨어지기 전에 여러 번 맞혀 봐요.':en?'Stay on this course and try matching each pair several times before it lands.':child?'おなじ くみを なんども おちるまえに そろえてみよう！':'この範囲で繰り返し練習しましょう。どのペアも着地前に何度も消せるようになるのが目標です。'):''
  const message=tip||(ko?KO.advice(ok,ng,hinted,expired,improved):en?EN.advice(ok,ng,hinted,expired,improved):child?(ok?'よくできたね！ こたえあわせも してみよう。':'こたえあわせで ペアを みてみよう！'):studyAdvice({level:data.level,difficulty:data.difficulty,ok,ng,expired,hinted,quick,seen,total,independent}))
  const progress=improved?'前回苦戦した'+numberText(improved)+'組に、今回はヒントなしで正解！ ':
   first?'新しく'+numberText(first)+'組に挑戦しました！ ':''
@@ -939,7 +986,7 @@ function recordTimeout(a,b){
  if(a.timeoutRecorded)return
  sound.cue('expired')
  a.timeoutRecorded=true
- trackAttempt(null)
+ trackAttempt(null,false,[a.v.sense,b.v.sense])
  statsStore.event('timeout',a.v.sense)
  learn(a.v.lang?b.v:a.v,'expired')
 }
@@ -961,7 +1008,11 @@ function place(b,pos,init=false){
  b.arrived=sequence
  b.x=pos.x
  if(init){b.y=pos.y;b.rest=true}
- const partner=wordTiles().find(a=>match(a.v,b.v))
+ // Physics sorts blocks by height, not by arrival.
+ const partner=beginnerState
+  ?wordTiles().filter(a=>match(a.v,b.v)&&!a.frozen&&!a.mate&&!blocks.some(t=>t.mate===a))
+   .sort((a,b)=>a.arrived-b.arrived)[0]
+  :wordTiles().find(a=>match(a.v,b.v))
  if(!init)unpairedDrops=partner?0:unpairedDrops+1
  if(partner){
   pairAge(partner,b,elapsed,true)
@@ -1033,14 +1084,17 @@ function aim(){
  preview.el.style.transform='translate('+(preview.x+1)+'px,'+(preview.y+1)+'px)'
  rail.classList.toggle('right',preview.x+preview.w/2>W/2)
 }
-let beginnerState=null
+let currentLook,beginnerState=null
 const chooseStudy=options=>practice?practice.choose(options,sequence):duelPick(options)
-function trackAttempt(success){
+function trackAttempt(success,quick=false,misses=[]){
  if(!beginnerState)return
- const added=beginnerAttempt(beginnerState,success,fullDeck,chooseStudy)
- if(added){
-  deck[0].push(added)
-  deck[1].push([...added.links][0])
+ const size=beginnerState.ids.length
+ beginnerAttempt(beginnerState,success,fullDeck,duelPick,quick,misses)
+ if(size!==beginnerState.ids.length)deck=beginnerPool(fullDeck,beginnerState)
+}
+function refreshCopies(){
+ for(const t of linkCopies(wordTiles(),elapsed)){
+  t.phase=null;t.period=null;t.el.classList.remove('warning')
  }
 }
 function beginCycle(pool){
@@ -1049,36 +1103,29 @@ function beginCycle(pool){
  fullDeck=pool
  deck=beginnerState?beginnerPool(pool,beginnerState):pool
  for(const face of deck)for(const word of face)word.solved.clear()
- practice=battle?null:soloPicker(pool,data.practice,Date.now(),Math.random,Object.values(data.mix).some(Boolean)?data.mix:defaultMix,true)
+ practice=battle||beginner()?null:soloPicker(pool,data.practice,Date.now(),Math.random,Object.values(data.mix).some(Boolean)?data.mix:defaultMix,true)
 }
 function reserve(){
  if(preview===chosen&&chosen)clear()
  preview?.el.remove()
- const board=boardWords()
- const firstMate=beginnerState&&sequence===1&&board.length===1
- const rescue=firstMate?rescueWord(deck,board,next,ages()):priorityPartner(deck,board,next,ages(),excluded,unpairedDrops,danger())
- const choose=options=>{
-  if(beginnerState?.repeats){
-   const focus=options.find(v=>v.sense===beginnerState.focus)
-   if(focus){beginnerState.repeats--;return focus}
+ let result
+ if(beginnerState){
+  result={word:beginnerDraw(deck,wordTiles(),beginnerState,next)}
+ }else{
+  const board=boardWords()
+  const rescue=priorityPartner(deck,board,next,ages(),excluded,unpairedDrops,danger())
+  const drawNext=lang=>draw(deck[lang],board,false,ages(),excluded,chooseStudy)
+  result=rescue?{word:rescue}:drawNext(next)
+  if(!result.word){
+   const partner=rescueWord(deck,board,next,ages())
+   result=partner?{word:partner}:drawNext(1-next)
   }
-  return chooseStudy(options)
- }
- const drawNext=lang=>draw(deck[lang],board,false,ages(),excluded,choose)
- let result=rescue?{word:rescue}:drawNext(next)
- if(!result.word){
-  const partner=rescueWord(deck,board,next,ages())
-  result=partner?{word:partner}:drawNext(1-next)
- }
- // Remaining entries may all be paired or blocked by active synonyms.
- if(!result.word&&deck[0].length<(beginnerState?.ids.length??fullDeck[0].length)){
-  beginCycle(fullDeck)
-  result=drawNext(next)
-  if(!result.word)result=drawNext(1-next)
- }
- if(!result.word&&beginnerState){
-  // With five pairs the last available move can be the most recent tile.
-  result.word=rescueWord(deck,board,next,ages())
+  // Remaining entries may all be paired or blocked by active synonyms.
+  if(!result.word&&deck[0].length<fullDeck[0].length){
+   beginCycle(fullDeck)
+   result=drawNext(next)
+   if(!result.word)result=drawNext(1-next)
+  }
  }
  const word=result.word
  preview=word?make(word):null
@@ -1488,17 +1535,18 @@ function select(b,event){
   cancelSelection.disabled=false
   return
  }
- const good=b.frozen?(a.mate===b||b.mate===a):match(a.v,b.v)
+ const good=b.frozen&&!beginnerState?(a.mate===b||b.mate===a):match(a.v,b.v)
  locked=elapsed+240
  if(good&&b.frozen){
   sound.cue('stone')
   endLesson()
   transformStones([a,b])
+  if(beginnerState)refreshCopies()
   save();render();return
  }
  const early=a===preview||b===preview
  if(early)observe(preview)
- const incoming=a.mate===b?b:a
+ const incoming=beginnerState?(a.arrived>b.arrived?a:b):a.mate===b?b:a
  const stage=early?'preview':!incoming.rest&&!incoming.landed
  combo=good?combo+1:0
  maxCombo=Math.max(maxCombo,combo)
@@ -1548,8 +1596,8 @@ function select(b,event){
    learn(a.v.lang?b.v:a.v,result)
    record(hinted?groups.slow:groups[result],a,b)
   }
-  deck=retirePair(deck,a.v,b.v)
-  if(!retry)trackAttempt(hinted?null:a.v.sense)
+  if(!beginnerState)deck=retirePair(deck,a.v,b.v)
+  if(!retry)trackAttempt(hinted?null:a.v.sense,result==='quick',hinted?[a.v.sense]:[])
   blocks=blocks.filter(t=>t!==a&&t!==b)
   for(const t of [a,b]){
    t.el.remove()
@@ -1561,12 +1609,13 @@ function select(b,event){
    if(!battle)writer.mark(t.v)
    t.s.ok++;t.s.answerKind=result;t.s.success=answeredAt;t.s.ms+=early?0:elapsed-t.since
   }
+  if(beginnerState)refreshCopies()
   step(blocks,0)
-  if(!preview||!deck[preview.v.lang].includes(preview.v))reserve()
+  if(!preview||(!beginnerState&&!deck[preview.v.lang].includes(preview.v)))reserve()
   else aim()
  }else{
   ng++
-  trackAttempt(null)
+  trackAttempt(null,false,[a.v.sense,b.v.sense])
   statsStore.event('wrong',a.v.sense,b.v.sense)
   for(const t of [a,b]){
    if(t.frozen)continue // Review cannot replace a timeout.
@@ -1848,7 +1897,7 @@ function savePause(handoff=false){
 function unpackBoard(saved,pool){
  const byKey=new Map(pool.flat().map(w=>[w.lang+w.sense,w]))
  const {tiles,retired,groups,hasPreview,excluded,...state}=saved
- const removed=new Set(retired)
+ const removed=new Set(state.beginnerState?[]:retired)
  const deck=pool.map(face=>face.filter(w=>{
   if(!removed.has(w.sense))return true
   for(const other of w.links)w.solved.add(other)
@@ -1872,7 +1921,7 @@ function unpackBoard(saved,pool){
  answer?.el.classList.add('answer')
  const preview=hasPreview?items.pop():null
  preview?.el.classList.add('waitingWord')
- return {...state,fullDeck:pool,deck:state.beginnerState?beginnerPool(deck,state.beginnerState):deck,blocks:items,preview,chosen,answer,excluded:byKey.get(excluded)??null,
+ return {...state,fullDeck:pool,deck:state.beginnerState?beginnerPool(pool,state.beginnerState):deck,blocks:items,preview,chosen,answer,excluded:byKey.get(excluded)??null,
   groups:Object.fromEntries(Object.entries(groups).map(([k,v])=>[k,new Map(v)]))}
 }
 function recoverPause(saved,all){
@@ -1974,6 +2023,12 @@ function begin(saved=null){
  lockPortrait()
  modal.close()
  active=false;waiting=false
+ currentLook=appearance(child||enKids)
+ paintTheme($('play'),currentLook.colors,currentLook.text)
+ if(currentLook.scene){
+  document.body.style.backgroundImage='url("'+currentLook.background+'")'
+  document.body.style.backgroundSize='cover'
+ }
  $('home').hidden=true;$('play').hidden=false
  const all=makeDeck()
  if(!versus)usage.start(data,!!saved)
@@ -1991,7 +2046,7 @@ function newBoard(pool){
  beginnerState=null
  beginCycle(pool)
  if(beginner()){
-  beginnerState=beginnerStart(pool,chooseStudy)
+  beginnerState=beginnerStart(pool,duelPick)
   deck=beginnerPool(pool,beginnerState)
   excluded=null
  }
@@ -2112,6 +2167,7 @@ function home(){
  active=waiting=false;battle=null;syncScreen()
  document.body.classList.remove('passing')
  statusBar();modal.close();$('play').hidden=true;$('home').hidden=false
+ document.body.style.backgroundImage=document.body.style.backgroundSize=''
  if(updateReady)location.reload()
 }
 function resume(){sound.background(true);sound.cue(elapsed?'resume':'start');discardPause();field.classList.remove('paused');modal.close();last=performance.now();active=true;syncScreen();scheduleFrame()}
@@ -2143,12 +2199,16 @@ function finish(title='ゲームオーバー'){
  if(replay)resultClips=replay.finish(maxCombo)
  replay=null
  popup(title,card+adviceCard()+award(points)+award(maxCombo,'',true)+recap(groups),{'正解モード':review,'再挑戦':start,'タイトルへ':home})
+ const invite=copyButton(wording(child?'ともだちに おしえる（URLをコピー）':'友達へ紹介する（URLをコピー）','Invite a friend (copy URL)','친구에게 소개하기 (URL 복사)'),'https://pairwords.xyz/')
+ invite.id='inviteFriend'
+ modal.querySelector('.advice').append(invite)
  if(resultClips)modal.querySelector('.advice').append(movieButton(resultClips,{language:data.language,en,ko,kids:child||enKids,custom:isCustom(data.level),resumed:reopened,
-  hud:{language:data.language,mode:ui(choices.duration[1].find(([id])=>id===data.duration)[1]),
+  hud:{colors:currentLook.colors,text:currentLook.text,background:currentLook.background,language:data.language,mode:ui(choices.duration[1].find(([id])=>id===data.duration)[1]),
    labels:ko?['언어','학습 범위','난이도','모드']:en?['Language','Course','Difficulty','Mode']:child?['ことば','はんい','むずかしさ','モード']:['言語','学習範囲','難易度','モード'],
    width:$('boardInfo').offsetWidth,aspect:Math.min(innerWidth,innerHeight)/Math.max(innerWidth,innerHeight),limit:durationLimit,score:$('score').parentElement.firstChild.textContent,count:$('speed').textContent,
    time:$('timeTitle').textContent,cancel:cancelSelection.textContent,difficulty:$('playDifficulty').textContent,
    range:isCustom(data.level)?ui('カスタム教材'):rangeName()}},0,sound))
+ modal.querySelector('.advice').append(tagButton(wording('感想タグをコピー','Copy sharing hashtag','후기 태그 복사'),'#pairwords'))
  if(firstResult&&resultClips&&data.lessons.movieResults===2&&!data.lessons.movieTip&&canSuggestMovie(resultClips)){
   data.lessons.movieTip=true
   save()
