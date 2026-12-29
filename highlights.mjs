@@ -220,24 +220,42 @@ async function gameSprites(plan,kids,hud){
   el.querySelector('#pause').textContent='Ⅱ'
   add(key,el,width,64)
  }
- const height=Math.max(1,y+row)
- const xml=new XMLSerializer().serializeToString(sheet)
- const svg='<svg xmlns="http://www.w3.org/2000/svg" width="2048" height="'+2*height+'" viewBox="0 0 1024 '+height+'"><foreignObject width="1024" height="'+height+'">'+xml+'</foreignObject></svg>'
- const img=new Image()
- img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)
- await img.decode()
- const surface=document.createElement('canvas')
- surface.width=img.width;surface.height=img.height
- const c=surface.getContext('2d')
- c.drawImage(img,0,0)
- if(!c.getImageData(0,0,200,100).data.some(v=>v))throw Error('CSS rasterization unavailable')
- return (ctx,key,left,top,ratio=1,vertical=ratio)=>{
-  const cell=cells.get(key)
-  if(!cell)return false
-  const [sx,sy,w,h]=cell
-  ctx.drawImage(surface,sx*2,sy*2,w*2,h*2,left-4*ratio,top-4*vertical,w*ratio,h*vertical)
-  return true
+ // Check the actual raster scale inside foreignObject. A successful decode
+ // alone doesn't guarantee CSS pixels align with SVG source coordinates.
+ const height=Math.ceil(y+row)+8
+ for(const left of [0,cols-8]){
+  const marker=document.createElement('div')
+  marker.style.cssText='position:absolute;left:'+left+'px;top:'+(height-8)+'px;width:8px;height:8px;background:#12e58c'
+  sheet.append(marker)
  }
+ const xml=new XMLSerializer().serializeToString(sheet)
+ async function raster(d){
+  const svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+cols*d+'" height="'+height*d+'" viewBox="0 0 '+cols+' '+height+'"><foreignObject width="'+cols+'" height="'+height+'">'+xml+'</foreignObject></svg>'
+  const img=new Image()
+  img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)
+  await img.decode()
+  const surface=document.createElement('canvas')
+  surface.width=cols*d;surface.height=height*d
+  const c=surface.getContext('2d',{willReadFrequently:true})
+  c.drawImage(img,0,0)
+  for(const x of [4,cols-4]){
+   const [r,g,b,a]=c.getImageData(x*d,(height-4)*d,1,1).data
+   if(a<250||r>55||g<190||b<100||b>180)throw Error('Misaligned game graphics')
+  }
+  // Freeze pixels before recording so a deferred SVG redraw cannot change
+  // which header, footer or tile is sampled between frames.
+  const pixels=c.getImageData(0,0,surface.width,surface.height)
+  surface.width=surface.width
+  c.putImageData(pixels,0,0)
+  return (ctx,key,left,top,ratio=1,vertical=ratio)=>{
+   const cell=cells.get(key)
+   if(!cell)return false
+   const [sx,sy,w,h]=cell
+   ctx.drawImage(surface,sx*d,sy*d,w*d,h*d,left-4*ratio,top-4*vertical,w*ratio,h*vertical)
+   return true
+  }
+ }
+ return raster(2).catch(()=>raster(1))
 }
 function footerKey(f){return 'footer:'+f.combo+':'+!!f.selected+':'+!!f.skipDisabled}
 function headerKey(f,hud){
