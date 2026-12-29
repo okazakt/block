@@ -496,3 +496,6 @@ html:is([lang=en],[lang=ko]) #seating label{justify-content:start;gap:8px}
 #looks .colorPairs label,#movie .movieLook label{display:flex;margin:4px 0;padding:0;font-size:14px;gap:4px}
 #looks .colorPairs input{width:48%;margin:0}
 #movie .movieLook select{width:63%;font-size:16px}
+#feedback{margin:24px 0 6px;padding:8px 7px 14px;border:1px solid #afc4df;border-radius:12px}
+#feedback small{display:block;font-size:13px;line-height:1.5;margin:8px 0 2px;text-wrap:pretty}
+#feedback button{margin-top:12px;font-size:clamp(12px,3.5vw,14px);padding-inline:4px}

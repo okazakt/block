@@ -461,9 +461,14 @@ function settings(){
  const backup=document.createElement('button')
  backup.textContent=(child?'きろくの バックアップ':(en?(ko?'학습 기록 백업 및 복원':'Back up or restore'):'学習履歴のバックアップ・復元'))
  backup.onclick=backupMenu
+ const feedback=document.createElement('div')
+ feedback.id='feedback'
  const contact=document.createElement('h3')
- contact.textContent=wording('X でのご連絡','Feedback on X','X로 의견 보내기')
- $('sourceRow').append(backup,sourceButton,reset,contact,
+ contact.textContent=wording('Xでのご要望・不具合報告','Suggestions & bug reports on X','X로 건의 및 오류 신고')
+ const instructions=document.createElement('small')
+ instructions.textContent=wording('下のタグをコピーして、投稿に添えてください。','Copy a tag below and add it to your post.','아래 태그를 복사해 게시물에 넣어 주세요.')
+ $('sourceRow').append(backup,sourceButton,reset,feedback)
+ feedback.append(contact,instructions,
   tagButton(wording('要望タグをコピー','Copy request tag','요청 태그 복사'),'#pairwords_req'),
   tagButton(wording('不具合タグをコピー','Copy bug tag','버그 태그 복사'),'#pairwords_bug'))
  if(usage.eligible){
@@ -2201,22 +2206,21 @@ function finish(title='ゲームオーバー'){
  popup(title,card+adviceCard()+award(points)+award(maxCombo,'',true)+recap(groups),{'正解モード':review,'再挑戦':start,'タイトルへ':home})
  const invite=copyButton(wording(child?'ともだちに おしえる（URLをコピー）':'友達へ紹介する（URLをコピー）','Invite a friend (copy URL)','친구에게 소개하기 (URL 복사)'),'https://pairwords.xyz/')
  invite.id='inviteFriend'
- modal.querySelector('.advice').append(invite)
  if(resultClips)modal.querySelector('.advice').append(movieButton(resultClips,{language:data.language,en,ko,kids:child||enKids,custom:isCustom(data.level),resumed:reopened,
   hud:{colors:currentLook.colors,text:currentLook.text,background:currentLook.background,language:data.language,mode:ui(choices.duration[1].find(([id])=>id===data.duration)[1]),
    labels:ko?['언어','학습 범위','난이도','모드']:en?['Language','Course','Difficulty','Mode']:child?['ことば','はんい','むずかしさ','モード']:['言語','学習範囲','難易度','モード'],
    width:$('boardInfo').offsetWidth,aspect:Math.min(innerWidth,innerHeight)/Math.max(innerWidth,innerHeight),limit:durationLimit,score:$('score').parentElement.firstChild.textContent,count:$('speed').textContent,
    time:$('timeTitle').textContent,cancel:cancelSelection.textContent,difficulty:$('playDifficulty').textContent,
    range:isCustom(data.level)?ui('カスタム教材'):rangeName()}},0,sound))
- modal.querySelector('.advice').append(tagButton(wording('感想タグをコピー','Copy sharing hashtag','후기 태그 복사'),'#pairwords'))
+ modal.querySelector('.advice').append(invite,copyButton(wording('SNS用ハッシュタグをコピー','Copy hashtag for social media','SNS 해시태그 복사'),'#pairwords'))
  if(firstResult&&resultClips&&data.lessons.movieResults===2&&!data.lessons.movieTip&&canSuggestMovie(resultClips)){
   data.lessons.movieTip=true
   save()
   const tip=document.createElement('div')
   tip.className='movieTip'
   tip.setAttribute('role','status')
-  tip.textContent=en?(ko?'↓ 아래로 스크롤하면 학습 도움말 끝에서 플레이 영상을 저장할 수 있어요.':'↓ Scroll to the end of the study tip to save your gameplay video.'):
-   child?'↓ したに スクロールすると、どうがを ほぞんできるよ！':'↓ 下にスクロールすると、学習アドバイスの最後に動画の保存ボタンがあります。'
+  tip.textContent=en?(ko?'↓ 아래로 스크롤하면 학습 도움말 아래에서 플레이 영상을 저장할 수 있어요.':'↓ Scroll below the study tip to save your gameplay video.'):
+   child?'↓ したに スクロールすると、どうがを ほぞんできるよ！':'↓ 下にスクロールすると、学習アドバイスの下に動画の保存ボタンがあります。'
   modal.querySelector('.resultCard').after(tip)
  }
 }
