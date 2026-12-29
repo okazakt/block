@@ -55,6 +55,16 @@ const enKids=data.language==='EN-kids'
 const en=enKids||data.language==='EN'
 const jp=data.language==='JP'
 const kidsLanguage=id=>id==='JPこども'||id==='EN-kids'
+if(jp||data.language==='EN'){
+ const publisher=document.querySelector('meta[name="google-adsense-account"]')?.content
+ if(publisher){
+  const ads=document.createElement('script')
+  ads.async=true
+  ads.crossOrigin='anonymous'
+  ads.src='https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client='+publisher
+  document.head.append(ads)
+ }
+}
 data.difficultyByLanguage??={}
 if(!Object.hasOwn(data.difficultyByLanguage,data.language)&&kidsLanguage(data.language)&&data.difficulty==='easy')data.difficulty='beginner'
 data.difficultyByLanguage[data.language]=data.difficulty
