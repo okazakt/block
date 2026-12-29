@@ -287,6 +287,15 @@ async function movieLogo(){
  return {letters,characters}
 }
 
+// A tile keeps its skin object across position samples, even after a clear
+// changes the array order. Array indices alone cannot identify it.
+export function movieY(b,i,f,next,t){
+ if(!next||next.t<=f.t||!b.skin)return b.y
+ const n=next.tiles[i]?.skin===b.skin?next.tiles[i]:next.tiles.find(v=>v.skin===b.skin)
+ if(!n||n.x!==b.x||n.y<b.y||b.y<0||n.y-b.y>Math.max(60,next.t-f.t))return b.y
+ return b.y+(n.y-b.y)*Math.min(1,Math.max(0,(t-f.t)/(next.t-f.t)))
+}
+
 function painter(canvas,kids,hud){
  let sprite
  const ctx=canvas.getContext('2d')
@@ -481,9 +490,7 @@ function painter(canvas,kids,hud){
   if(f.critical)text('DANGER!',f.tiles.at(-1)?.x>130?62:293,-40,15)
   for(let x=0;x<W;x+=12)box(x,line,6,2,'#dc3854',0)
   for(const [i,b] of f.tiles.entries()){
-   const n=next?.tiles[i]
-   const moving=n&&n.lines===b.lines&&n.x===b.x&&n.y>=b.y&&n.y-b.y<60&&next.t>f.t
-   tile(b,moving?b.y+(n.y-b.y)*(t-f.t)/(next.t-f.t):b.y)
+   tile(b,movieY(b,i,f,next,t))
   }
   for(const e of f.effects)if(e.pair)effect(e,t)
   ctx.restore()
@@ -540,9 +547,15 @@ function painter(canvas,kids,hud){
    const age=ms-(plan.scenes.at(-1)?.until??0)
    const score=Math.round(plan.final.points*Math.min(1,age/650))
    text(numberText(score),203,303,55,gold,263)
-   box(84,343,238,38,'#102651',11)
-   text('MAX COMBO',157,363,15)
-   text(numberText(plan.final.comboBest),264,363,24,gold,89)
+   box(68,338,270,54,'#102651',11)
+   const stats=[['MAX COMBO',numberText(plan.final.comboBest)],
+    [hud.count||'正解',numberText(plan.final.ok)],[hud.playTime||'プレイ時間',clock(plan.final.t)]]
+   for(const [i,[name,value]] of stats.entries()){
+    const x=113+i*90
+    if(i)box(x-45,348,1,34,'#47618e',0)
+    text(name,x,352,12,white,80)
+    text(value,x,375,21,gold,81)
+   }
    const labels=hud.labels||['言語','学習範囲','難易度','モード']
    const rows=[hud.language,hud.range,hud.difficulty?.replace(/^\s*\/\s*/,''),hud.mode]
    ctx.save()
@@ -622,7 +635,7 @@ export function pendingMovie(language){
 
 function movieFormats(){
  if(!globalThis.MediaRecorder||!globalThis.HTMLCanvasElement?.prototype.captureStream)return []
- return ['video/mp4;codecs=avc1.42E01F','video/mp4','video/webm;codecs=vp8','video/webm']
+ return ['video/mp4;codecs=avc1.42E028','video/mp4','video/webm;codecs=vp8','video/webm']
   .filter(m=>!MediaRecorder.isTypeSupported||MediaRecorder.isTypeSupported(m))
 }
 
@@ -643,7 +656,7 @@ export function movieButton(clips,options,restart=0){
  button.onclick=()=>{
   const dialog=document.createElement('dialog')
   dialog.id='movie'
-  dialog.innerHTML='<div class="popupBody"><h2></h2><canvas width="720" height="1280"></canvas><video controls playsinline muted hidden></video><div class="length"><button>15s</button><button>30s</button></div><small></small><div class="movieActions"><button></button><button></button></div><div role="status"></div></div><button class="back"></button>'
+  dialog.innerHTML='<div class="popupBody"><h2></h2><canvas width="864" height="1536"></canvas><video controls playsinline muted hidden></video><div class="length"><button>15s</button><button>30s</button></div><small></small><div class="movieActions"><button></button><button></button></div><div role="status"></div></div><button class="back"></button>'
   document.body.append(dialog)
   const canvas=dialog.querySelector('canvas')
   const [short,long,save,share,back]=dialog.querySelectorAll('button')
@@ -691,7 +704,7 @@ export function movieButton(clips,options,restart=0){
   ].join(' ')
   back.textContent=tr(kids?'もどる':'戻る','Back','뒤로')
   back.onclick=()=>dialog.close()
-  const draw=painter(canvas,kids,hud)
+  const draw=painter(canvas,kids,{...hud,playTime:tr(kids?'じかん':'プレイ時間','Play time','플레이 시간')})
   const logo=movieLogo().catch(()=>null)
   const types=movieFormats()
   let raf,plan,rec,url,file,seconds,watchdog,completed
@@ -801,7 +814,7 @@ export function movieButton(clips,options,restart=0){
     draw(plan,0)
     for(const mimeType of types){
      try{
-      const candidate=new MediaRecorder(stream,{mimeType,videoBitsPerSecond:3500000})
+      const candidate=new MediaRecorder(stream,{mimeType,videoBitsPerSecond:6000000})
       candidate.start()
       rec=candidate
       break

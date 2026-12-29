@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {movieHeader,highlights,edit,boardPoint,fullLength} from './highlights.mjs'
+import {movieY,movieHeader,highlights,edit,boardPoint,fullLength} from './highlights.mjs'
 
 const log=highlights()
 const tile={x:0,y:600,w:50,h:40,rest:true,v:{label:'apple'}}
@@ -110,3 +110,14 @@ const hudFrame={points:12345,ok:1234,t:5100}
 assert.deepEqual(movieHeader(hudFrame,Infinity),['12,345','1,234','00:05','0'])
 assert.deepEqual(movieHeader(hudFrame,10100),['12,345','1,234','00:05','1'])
 assert.deepEqual(movieHeader(hudFrame,10101),['12,345','1,234','00:06','0'])
+
+// A moving block has new lines and may shift index when a pair disappears.
+const falling=highlights()
+const drop={...tile,y:100,rest:false}
+falling.capture(0,[tile,drop],null,null,0,0)
+drop.y=120
+falling.capture(100,[drop],null,null,100,1,false,1)
+const [before,after]=falling.finish(1).ending.frames
+assert.equal(movieY(before.tiles[1],1,before,after,50),110)
+assert.equal(movieY(before.tiles[0],0,before,after,50),before.tiles[0].y)
+assert.equal(movieY(after.tiles[0],0,after,null,101),120)
