@@ -417,3 +417,5 @@ html[lang=en] #seating label{justify-content:start;gap:8px}
 #installGuide label{justify-content:center;gap:8px;padding:9px 0;font-size:13px}
 #hideGuide{width:18px;height:18px;accent-color:#224480}
 #installSettings{background:#e4f0ff;font-size:15px;padding:8px}
+#analyticsSettings{margin-top:10px}
+.kidsAnalyticsNotice{padding:9px 12px;margin:10px 0;background:#e4f0ff;border-radius:10px;font-size:14px;line-height:1.5;font-weight:700}

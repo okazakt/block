@@ -48,6 +48,8 @@ if(![0,5,10,'endless'].includes(data.duration))data.duration=0
 if(!Number.isInteger(data.speedStep)||!manualPaces[data.speedStep-1])data.speedStep=5
 data.duelMode??='fixed'
 data.language=languageFor(data.language,navigator.languages?.length?navigator.languages:[navigator.language||'ja'])
+import {telemetry} from './telemetry.mjs'
+const usage=telemetry(data.language)
 const child=data.language==='JPこども'
 const enKids=data.language==='EN-kids'
 const en=enKids||data.language==='EN'
@@ -84,6 +86,10 @@ function openLanguage(back=()=>modal.close()){
    data.language=id
    data.level=data.levels[id]??(id==='EN-kids'?105:id==='EN'?101:id==='JP'?31:15)
    save()
+   if(kidsLanguage(id)&&usage.eligible){
+    for(const button of $('options').children)button.disabled=true
+    return usage.switchKids(()=>location.reload())
+   }
    location.reload()
   }
   $('options').append(b)
@@ -322,6 +328,32 @@ function settings(){
  backup.textContent=(child?'きろくの バックアップ':(en?'Back up or restore':'学習履歴のバックアップ・復元'))
  backup.onclick=backupMenu
  $('sourceRow').append(backup,sourceButton,reset)
+ if(usage.eligible){
+  const consent=document.createElement('button')
+  consent.id='analyticsSettings'
+  consent.textContent=(en?'Analytics cookies':'分析用Cookie')+' · '+(usage.enabled?'ON':'OFF')
+  consent.onclick=()=>analyticsChoice(settings)
+  $('settingsLanguage').after(consent)
+  consent.after(kidsAnalyticsNotice())
+ }else $('settingsLanguage').after(kidsAnalyticsNotice())
+}
+function kidsAnalyticsNotice(){
+ const note=document.createElement('p')
+ note.className='kidsAnalyticsNotice'
+ note.textContent=en?'Even if you agree, Google Analytics is off in Kids mode.':
+  '同意済みでも、こどもモードではGoogle アナリティクスによる分析は行いません。'
+ return note
+}
+function analyticsChoice(back){
+ const choose=allow=>()=>{usage.choose(allow);back()}
+ popup(en?'Analytics cookies':'分析用Cookie',(en?
+  'Help us improve the lessons and difficulty levels. May we use Google Analytics cookies? We measure solo course progress, errors and repeat visits. Without cookies, we still notify Google of app opens and switches to Kids. Change your choice anytime in Settings.':
+  '教材と難易度の改善にご協力ください。<p>Google アナリティクスのCookieを使って、学習の進み具合や誤答数、継続状況を分析してもよいですか？</p>')+
+  (en?'':'<p>同意しない場合も、起動とこどもモードへの切り替えをCookieなしでGoogleに通知します。同意は設定からいつでも変更できます。</p>')+
+  '<p><a href="https://policies.google.com/technologies/partner-sites" target="_blank" rel="noreferrer">'+(en?'How Google uses data':'Googleのデータ利用について')+'</a></p>',
+  {[en?'No cookies':'同意しない']:choose(false),[en?'Agree (18+)':'同意する（18歳以上）']:choose(true)})
+ modal.querySelector('.popupBody a').parentElement.before(kidsAnalyticsNotice())
+ modal.lastElementChild.firstChild.classList.remove('yellow')
 }
 let backupBusy=false,downloadUrl
 function releaseBackup(){
@@ -725,8 +757,8 @@ function rangeSummary(counts,total){
  if(child)return '<footer class="rangeSummary"><b>'+label+'　'+numberText(total)+'くみ</b><div aria-hidden="true">'+segments(counts)+'</div><ul>'+rows+'</ul></footer>'
  return '<footer class="rangeSummary"><b>'+label+'　全'+numberText(total)+'組</b><div aria-hidden="true">'+segments(counts)+'</div><ul>'+rows+'</ul><small>同じブロックで解き直しても誤答のままです。時間切れが優先され、再出題時の結果で更新されます。正解済みは即答と通常正解の合計です。割合は四捨五入のため、合計が100%にならない場合があります。</small></footer>'
 }
-function adviceCard(){
- const {before,quick,hinted,expired}=sessionStudy
+function courseProgress(){
+ const {before}=sessionStudy
  const counts={answered:0,hinted:0,wrong:0,timeout:0,fresh:0}
  let improved=0,first=0
  for(const v of fullDeck[0]){
@@ -741,6 +773,11 @@ function adviceCard(){
   }
  }
  const total=fullDeck[0].length,seen=total-counts.fresh,independent=counts.answered
+ return {total,seen,independent,improved,first,counts}
+}
+function adviceCard(){
+ const {quick,hinted,expired}=sessionStudy
+ const {total,seen,independent,improved,first,counts}=courseProgress()
  const attempts=ok+ng+expired
  const tip=data.difficulty==='easy'&&attempts>=5&&ok/attempts<.6?
   (en?'Try Beginner to practice just five pairs at first.':child?'「はじめて」で 5くみから やってみよう！':'ビギナーなら、少ない単語からゆっくり覚えられます。挑戦してみましょう！'):
@@ -1169,6 +1206,7 @@ function reviewExample(tiles){
   ordinary.find(t=>!tiles.some(other=>match(t.v,other.v)))
 }
 function review(){
+ if(!battle)usage.send('pw_review')
  modal.close()
  reviewing=true;syncScreen()
  for(const t of blocks)t.el.classList.remove('warning')
@@ -1765,6 +1803,7 @@ function begin(saved=null){
  active=false;waiting=false
  $('home').hidden=true;$('play').hidden=false
  const all=makeDeck()
+ if(!versus)usage.start(data,!!saved)
  if(saved?.board||saved?.duel)return recoverPause(saved,all)
  battle=versus?{survival:data.duelMode==='survival',side:0,round:1,states:[],earned:[0,0],extra:[0,0],decks:splitDeck(all),ended:false}:null
  statusBar()
@@ -1896,6 +1935,14 @@ function home(){
  if(updateReady)location.reload()
 }
 function resume(){discardPause();field.classList.remove('paused');modal.close();last=performance.now();active=true;syncScreen();scheduleFrame()}
+function reportPlay(outcome){
+ if(!usage.enabled)return
+ const {total,seen,independent,improved,first}=courseProgress()
+ usage.send('pw_end',{outcome,play_seconds:Math.floor(elapsed/1000),correct_count:ok,
+  wrong_count:ng,timeout_count:sessionStudy.expired,hint_count:sessionStudy.hinted,
+  quick_count:sessionStudy.quick,recovered_count:improved,new_count:first,
+  seen_pct:Math.round(100*seen/total),independent_pct:Math.round(100*independent/total)})
+}
 function finish(title='ゲームオーバー'){
  discardPause()
  if(battle)return turnEnd(true)
@@ -1903,6 +1950,7 @@ function finish(title='ゲームオーバー'){
  if(!scored){
   scored=true
   statsStore.score(points,maxCombo)
+  reportPlay(title==='ゲームオーバー'?'game_over':title==='プレイ結果'?'manual':'cleared')
  }
  save()
  active=false;syncScreen();finalTitle=title
@@ -1926,7 +1974,7 @@ function pause(){
  pauseMenu()
 }
 function pauseMenu(){
- const buttons={'つづける':resume}
+ const buttons={'つづける':()=>{if(!battle)usage.send('pw_resume');resume()}}
  if(!battle)buttons['終了して結果へ']=()=>{
   popup('ここで終了しますか？',en?'Record your score and combo. This game cannot be resumed.':child?'てんすうを のこして おわるよ。':'得点・最高コンボ・プレイ回数を記録します。終了後はこのプレイを再開できません。',{
    '戻る':pauseMenu,
@@ -1937,7 +1985,7 @@ function pauseMenu(){
    }
   })
  }
- buttons['タイトルへ']=home
+ buttons['タイトルへ']=()=>{if(!battle)reportPlay('quit');home()}
  const speedPanel=manualSpeed()?'<div id="pacePanel"><button aria-label="'+(en?'Slower':'遅く')+'">−</button><div aria-live="polite"><b></b><small></small></div><button aria-label="'+(en?'Faster':'速く')+'">＋</button></div>':''
  popup('一時停止',clock(elapsed)+'　'+numberText(points)+(en?' pts':child?' てん':' 点')+speedPanel+'<div id="pauseNotice">'+pauseNotice()+'</div>',buttons)
  if(!speedPanel)return
@@ -2066,5 +2114,10 @@ Promise.all(['conflicts.json','senses.json','packs/counts.json','packs/progress.
   await loadGame(saved)
  }else if(!modal.open){
   installation.start()
+  if(usage.shouldAskOnLaunch()){
+   const ask=()=>{if(usage.undecided&&!modal.open&&!$('home').hidden)analyticsChoice(()=>modal.close())}
+   if(modal.open)modal.addEventListener('close',ask,{once:true})
+   else ask()
+  }
  }
 }).catch(()=>popup('教材を読み込めません',(en?'Check your internet connection and reload.':'通信を確認し、再読み込みしてください。')))
