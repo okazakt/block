@@ -36,11 +36,11 @@ const defaults={
 }
 export const banks='ABC-'
 const tracks={sky:'Pixel Plaza',moon:'Moonlit Village',dash:'Arcade Dash'}
-export function soundEngine(){
+export function soundEngine(logCue){
  const key='pairwords-sound-1'
  let prefs={}
  try{prefs=JSON.parse(localStorage.getItem(key))||{}}catch{}
- const config={fx:45,bgm:30,...prefs,choices:{...defaults,...prefs.choices}}
+ const config={fx:45,bgm:30,fxOn:true,bgmOn:true,...prefs,choices:{...defaults,...prefs.choices}}
  function persist(){try{localStorage.setItem(key,JSON.stringify(config))}catch{}}
  if(!Object.hasOwn(tracks,config.track))config.track='sky'
  let generation=0
@@ -76,21 +76,27 @@ export function soundEngine(){
  }
  async function cue(name,preview){
   const bank=preview||config.choices[name]
-  if(!cues[name]||!bank||bank==='-'||document.hidden||(!preview&&!config.fx))return
+  if(!cues[name]||!bank||bank==='-'||document.hidden)return
   const now=performance.now()
   if(!preview&&now-last[name]<(name==='danger'?3000:name==='hint'?1500:65))return
   last[name]=now
+  if(!preview){
+   logCue?.(name)
+   if(!config.fxOn||!config.fx)return
+  }
   if(preview){silence();if(!unlock())return}
   if(!ctx)return
   const ticket=generation
   const buffer=await load(bank)
-  if(ticket!==generation||!buffer||document.hidden||(!preview&&(!config.fx||performance.now()-now>450)))return
+  if(ticket!==generation||!buffer||document.hidden||(!preview&&(!config.fxOn||!config.fx||performance.now()-now>450)))return
+  schedule(name,bank,buffer,ctx.destination,active,ctx.currentTime,config.fx||45)
+ }
+ function schedule(name,bank,buffer,output,nodes,start,level){
   const [,,,volume,...notes]=cues[name]
   const long=['start','end','finish','record','turn','danger'].includes(name)
   const spacing=long ? .133 : bank==='B' ? .058 : bank==='C' ? .088 : .074
   const length=long ? .29 : notes.length===1 ? .115 : .17
-  const gainLevel=volume*(config.fx||45)/100
-  const start=ctx.currentTime
+  const gainLevel=volume*level/100
   notes.forEach((note,i)=>{
    const at=start+i*spacing
    const node=ctx.createBufferSource(),gain=ctx.createGain()
@@ -99,13 +105,54 @@ export function soundEngine(){
    gain.gain.setValueAtTime(gainLevel,at)
    gain.gain.setValueAtTime(gainLevel,at+length*.58)
    gain.gain.linearRampToValueAtTime(0,at+length)
-   node.connect(gain).connect(ctx.destination)
-   node.onended=()=>active.delete(node)
-   active.add(node)
+   node.connect(gain).connect(output)
+   node.onended=()=>nodes.delete(node)
+   nodes.add(node)
    node.start(at);node.stop(at+length)
   })
  }
- function background(on,volume=config.bgm){
+ // Export has its own output bus. Never capture the microphone, preview,
+ // external music or any unrelated sounds playing on the device.
+ async function movieAudio(plan,selection){
+  if(!selection.fx&&!selection.bgm)return null
+  if(!unlock()||!ctx.createMediaStreamDestination)throw Error('Audio recording unavailable')
+  if(ctx.state!=='running')await ctx.resume()
+  const events=selection.fx?plan.sounds.filter(e=>config.choices[e.name]!=='-'):[]
+  const samples={}
+  await Promise.all([...new Set(events.map(e=>config.choices[e.name]))].map(async bank=>{
+   samples[bank]=await load(bank)
+   if(!samples[bank])throw Error('Missing sound')
+  }))
+  const dest=ctx.createMediaStreamDestination(),bus=ctx.createGain()
+  bus.connect(dest)
+  const nodes=new Set()
+  let tune
+  return {
+   track:dest.stream.getAudioTracks()[0],
+   start(){
+    const now=ctx.currentTime,end=now+plan.out/1000
+    bus.gain.setValueAtTime(1,end-.65)
+    bus.gain.linearRampToValueAtTime(0,end)
+    if(selection.bgm){
+     const level=ctx.createGain()
+     level.gain.value=(config.bgm||30)/100
+     level.connect(bus)
+     tune=playMusic(ctx,level,config.track)
+    }
+    for(const {name,ms} of events){
+     const bank=config.choices[name]
+     schedule(name,bank,samples[bank],bus,nodes,now+ms/1000,config.fx||45)
+    }
+   },
+   stop(){
+    tune?.stop()
+    for(const node of nodes)node.stop()
+    bus.disconnect()
+    dest.stream.getTracks().forEach(t=>t.stop())
+   }
+  }
+ }
+ function background(on,volume=config.bgmOn?config.bgm:0){
   if(music)music.gain.value=volume/100
   if(!on||!volume||document.hidden){
    beat?.stop();beat=null;return
@@ -114,14 +161,14 @@ export function soundEngine(){
   beat=playMusic(ctx,music,config.track)
  }
  function prime(){
-  if((config.fx||config.bgm)&&unlock()){
-   if(config.fx)for(const b of "ABC")load(b)
+  if((config.fxOn&&config.fx||config.bgmOn&&config.bgm)&&unlock()){
+   if(config.fxOn&&config.fx)for(const b of "ABC")load(b)
   }
  }
  document.addEventListener('visibilitychange',()=>{
   if(document.hidden){silence();background(false)}
  })
- return {config,persist,unlock,prime,cue,background,silence}
+ return {config,movieAudio,persist,unlock,prime,cue,background,silence}
 }
 
 export function soundPanel(root,engine,lang=0,kids=false){
@@ -129,7 +176,7 @@ export function soundPanel(root,engine,lang=0,kids=false){
  const tr=(ja,en,ko)=>[ja,en,ko][lang]
  root.className='soundPanel'
  root.innerHTML='<p></p><div class="levels"></div><button class="listen"></button><h3></h3><div class="soundRows"></div><button class="copySound"></button><textarea readonly hidden></textarea>'
- root.querySelector('p').textContent=tr('音楽アプリと一緒に使うときはBGMを0に。A・B・Cを押すと試聴して選択できます。音量0でも試聴音が鳴ります。','Set music to 0 to listen to another app. Tap A, B or C to hear and select, even at volume 0.','다른 앱 음악과 함께 들으려면 BGM을 0으로 설정하세요. 음량이 0이어도 A, B, C를 누르면 소리를 듣고 선택할 수 있어요.')
+ root.querySelector('p').textContent=tr('音楽アプリと一緒に使うときはBGMをオフに。A・B・Cを押すと試聴して選択できます。オフ・音量0でも試聴音が鳴ります。','Turn music off to listen to another app. Tap A, B or C to hear and select, even when off or at volume 0.','다른 앱 음악과 함께 들으려면 BGM을 끄세요. 꺼져 있거나 음량이 0이어도 A, B, C를 누르면 소리를 듣고 선택할 수 있어요.')
  const picker=document.createElement('select')
  picker.setAttribute('aria-label',tr('BGMの曲','Music track','배경 음악 선택'))
  for(const [id,title] of Object.entries(tracks))picker.add(new Option(title,id))
@@ -160,13 +207,32 @@ export function soundPanel(root,engine,lang=0,kids=false){
    persist()
    if(key==='bgm'&&preview){
     if(!config.bgm)preview=false
-    background(preview);refresh()
+    background(preview,config.bgm);refresh()
    }
    if(key==='fx'&&!config.fx)silence()
   }
   slider.onchange=()=>{prime();if(key==='fx'&&config.fx)cue('tap')}
+  const toggle=document.createElement('button'),flag=key+'On'
+  toggle.type='button'
+  toggle.setAttribute('role','switch')
+  toggle.setAttribute('aria-label',label.textContent)
+  const update=()=>{
+   toggle.textContent=config[flag]?'ON':'OFF'
+   toggle.setAttribute('aria-checked',String(config[flag]))
+  }
+  toggle.onclick=()=>{
+   config[flag]=!config[flag]
+   if(!config[flag]){
+    if(key==='fx')silence()
+    else{preview=false;background(false);refresh()}
+   }
+   area.hidden=true;update();persist()
+  }
+  update()
+  const row=document.createElement('div')
   label.append(slider,value)
-  root.querySelector('.levels').append(label)
+  row.append(label,toggle)
+  root.querySelector('.levels').append(row)
  }
  listen.onclick=()=>{
   preview=!preview
@@ -203,7 +269,7 @@ export function soundPanel(root,engine,lang=0,kids=false){
  const copy=root.querySelector('.copySound')
  copy.textContent=tr('選択結果をコピー','Copy choices','선택 결과 복사')
  copy.onclick=async()=>{
-  area.value=Object.entries(cues).map(([k,v])=>v[lang]+' '+config.choices[k]).join('\n')+'\nFX '+config.fx+' / BGM '+config.bgm+' '+tracks[config.track]
+  area.value=Object.entries(cues).map(([k,v])=>v[lang]+' '+config.choices[k]).join('\n')+'\nFX '+config.fx+(config.fxOn?'':' OFF')+' / BGM '+config.bgm+(config.bgmOn?'':' OFF')+' '+tracks[config.track]
   area.hidden=false;area.select()
   try{await navigator.clipboard.writeText(area.value)}catch{}
  }

@@ -25,6 +25,7 @@ function compact(frames,limit,anchor){
 }
 export function highlights(){
  const tail=[],clips={},cache=new WeakMap()
+ let audio=[],resultSound
  let last=-Infinity,peak=0,run,crisis,effects=[]
  function windowAt(t,after){
   // Keep enough context for one continuous 30s edit, even near the end.
@@ -56,7 +57,8 @@ export function highlights(){
   const tiles=blocks.map(tile)
   if(preview)tiles.push(tile(preview))
   if(effects.some(e=>t-e.t>=e.duration))effects=effects.filter(e=>t-e.t<e.duration)
-  const f={t,points,combo,tiles,effects,ok,critical,skipDisabled,selected:!!chosen,gauge:Math.max(0,Math.min(1,(due-t)/interval))}
+  audio=audio.filter(e=>t-e.t<1200)
+  const f={audio,t,points,combo,tiles,effects,ok,critical,skipDisabled,selected:!!chosen,gauge:Math.max(0,Math.min(1,(due-t)/interval))}
   tail.push(f)
   while(tail.length>1&&tail[1].t<t-32000)tail.shift()
   compact(tail,tailLimit)
@@ -82,11 +84,15 @@ export function highlights(){
   }
  }
  return {capture,
+  audio(t,name){
+   if(['end','finish','record'].includes(name))resultSound=name
+   else if(!['pause','resume','menu'].includes(name))audio=[...audio.slice(-47),{t,name}]
+  },
   touch(t,pos){effects=[...effects.slice(1-effectLimit),{t,...pos,duration:420}]},
   outcome(t,a,b,good,gained){
    effects=[...effects.slice(1-effectLimit),{t,pair:[cache.get(a),cache.get(b)],good,gained,duration:660}]
   },
-  finish(best){return {best,...clips,ending:{t:last,frames:tail}}}}
+  finish(best){return {best,resultSound,...clips,ending:{t:last,frames:tail}}}}
 }
 
 // Select in game time, merge overlaps and leave an explicit cut between jumps.
@@ -118,6 +124,7 @@ export function edit(clips,seconds,selection=['ending']){
  }
  const cuts=Math.max(0,scenes.length-1)*520
  const length=scenes.reduce((n,s)=>n+s.end-s.start,0)
+ const sounds=[]
  const speed=Math.max(0.65,length/(budget-cuts))
  let cursor=0
  for(const s of scenes){
@@ -133,11 +140,19 @@ export function edit(clips,seconds,selection=['ending']){
    const from=previous&&event.t-previous.t>=620?previous:null
    return {event,lead:340,from}
   })
+  // Samples share recent events so thinning long recordings preserves cues.
+  const heard=new Set()
+  for(const frame of s.frames)for(const e of frame.audio||[]){
+   if(heard.has(e)||e.t<s.start||e.t>s.end)continue
+   heard.add(e)
+   sounds.push({name:e.name,ms:cursor+(e.t-s.start)/speed})
+  }
   s.at=cursor
   s.until=cursor+=(s.end-s.start)/speed
   cursor+=520
  }
- return {scenes,speed,out,final:{...clips.ending.frames.at(-1),comboBest:clips.best}}
+ if(clips.resultSound)sounds.push({name:clips.resultSound,ms:scenes.at(-1).until})
+ return {scenes,speed,out,sounds,final:{...clips.ending.frames.at(-1),comboBest:clips.best}}
 }
 
 function clock(ms){
@@ -644,7 +659,7 @@ export function canSuggestMovie(clips){
  return clips.ending.t-clips.open.t>=15000&&movieFormats().length>0
 }
 
-export function movieButton(clips,options,restart=0){
+export function movieButton(clips,options,restart=0,sound){
  const {en,ko,kids,custom,resumed,hud}=options
  const tr=(ja,eng,kr)=>ko?kr:en?eng:ja
  const button=document.createElement('button')
@@ -693,7 +708,27 @@ export function movieButton(clips,options,restart=0){
   second.value=options.selection?.[1]||''
   dialog.querySelector('.length').before(picker)
   first.onchange=second.onchange=()=>choose(seconds===full&&full!==15&&full!==30?(full<15?15:30):seconds)
+  const audioChoices=document.createElement('fieldset')
+  audioChoices.className='movieAudio'
+  const title=document.createElement('legend')
+  title.textContent=tr('動画に入れる音','Include in video','영상에 넣을 소리')
+  audioChoices.append(title)
+  options.audio??={fx:!!(sound?.config.fxOn&&sound.config.fx),bgm:!!(sound?.config.bgmOn&&sound.config.bgm)}
+  for(const key of ['fx','bgm']){
+   const label=document.createElement('label'),input=document.createElement('input')
+   input.type='checkbox';input.checked=options.audio[key];input.name=key
+   input.onchange=()=>{
+    options.audio[key]=input.checked
+    if(file)choose(seconds)
+   }
+   const name=key==='fx'?tr(kids?'こうかおん':'効果音','Effects','효과음'):tr('BGM','Music','BGM')
+   const volume=sound?.config[key]||(key==='fx'?45:30)
+   label.append(input,name+' '+volume)
+   audioChoices.append(label)
+  }
+  if(sound)dialog.querySelector('.movieActions').before(audioChoices)
   function lockChoices(locked){
+   audioChoices.disabled=locked
    first.disabled=second.disabled=locked
    for(const option of choices.values())option.disabled=locked
   }
@@ -707,7 +742,7 @@ export function movieButton(clips,options,restart=0){
   const draw=painter(canvas,kids,{...hud,playTime:tr(kids?'じかん':'プレイ時間','Play time','플레이 시간')})
   const logo=movieLogo().catch(()=>null)
   const types=movieFormats()
-  let raf,plan,rec,url,file,seconds,watchdog,completed
+  let recordingAudio,raf,plan,rec,url,file,seconds,watchdog,completed
   let jobId,preparing=false,retryOnReturn=false
   function release(){
    if(jobId)forgetMovie(jobId)
@@ -723,7 +758,12 @@ export function movieButton(clips,options,restart=0){
    try{await navigator.share({files:[file]})}
    catch(e){if(e.name!=='AbortError')status.textContent=tr('保存して共有してください','Save first to share','저장 후 공유하세요')}
   }
+  function stopAudio(){
+   recordingAudio?.stop()
+   recordingAudio=null
+  }
   function clean(){
+   stopAudio()
    cancelAnimationFrame(raf)
    clearTimeout(watchdog)
    if(url){
@@ -799,20 +839,26 @@ export function movieButton(clips,options,restart=0){
    lockChoices(true)
    save.disabled=true
    const id=jobId=Date.now()+'-'+Math.random()
+   const audioReady=sound?.movieAudio(plan,options.audio).catch(()=>false)
    const job={id,time:Date.now(),clips,options,seconds}
    await plan.ready
    const stored=await movieStore(store=>{store.put(job,jobKey);return true}).catch(()=>false)
+   const audio=await audioReady
    preparing=false
-   if(!dialog.open||jobId!==id){forgetMovie(id);return}
+   if(!dialog.open||jobId!==id){if(audio)audio.stop();forgetMovie(id);return}
+   if(audio===false)return fail(tr('音声を準備できません。再試行するか、音を両方オフにしてください。','Audio unavailable. Retry or disable both sounds.','오디오 준비 실패. 다시 시도하거나 소리를 모두 꺼 주세요.'))
    if(!stored)jobId=null
    save.disabled=false
-   if(document.hidden){retryOnReturn=true;return}
+   if(document.hidden){audio?.stop();retryOnReturn=true;return}
+   recordingAudio=audio
    let stream
    try{
     stream=canvas.captureStream(30)
+    if(audio)stream.addTrack(audio.track)
     // Safari and Chromium can advertise a format without an available encoder.
     draw(plan,0)
-    for(const mimeType of types){
+    const formats=audio?['video/mp4;codecs="avc1.42E028,mp4a.40.2"','video/mp4','video/webm;codecs=vp8,opus','video/webm']:types
+    for(const mimeType of formats){
      try{
       const candidate=new MediaRecorder(stream,{mimeType,videoBitsPerSecond:6000000})
       candidate.start()
@@ -826,6 +872,7 @@ export function movieButton(clips,options,restart=0){
     rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)}
     rec.onerror=()=>fail()
     rec.onstop=()=>{
+     stopAudio()
      clearTimeout(watchdog)
      stream.getTracks().forEach(t=>t.stop())
      rec=null
@@ -837,6 +884,7 @@ export function movieButton(clips,options,restart=0){
      lockChoices(false)
      canvas.hidden=true
      video.hidden=false
+     video.muted=!audio
      video.src=url
      video.onerror=()=>{
       if(!file)return
@@ -852,6 +900,7 @@ export function movieButton(clips,options,restart=0){
     save.textContent=cancel
     completed=false
     watchdog=setTimeout(()=>fail(),plan.out+12000)
+    audio?.start()
     play(true)
    }catch{stream?.getTracks().forEach(t=>t.stop());fail()}
   }

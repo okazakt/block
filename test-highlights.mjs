@@ -121,3 +121,18 @@ const [before,after]=falling.finish(1).ending.frames
 assert.equal(movieY(before.tiles[1],1,before,after,50),110)
 assert.equal(movieY(before.tiles[0],0,before,after,50),before.tiles[0].y)
 assert.equal(movieY(after.tiles[0],0,after,null,101),120)
+
+// Keep only audio from the chosen shots and cue the final card once.
+const soundtrack=highlights()
+for(let t=0;t<=40000;t+=100){
+ if(t===1000)soundtrack.audio(t,'tap')
+ if(t===20000)soundtrack.audio(t,'miss')
+ if(t===39000)soundtrack.audio(t,'correct')
+ if(t===40000)soundtrack.audio(t,'finish')
+ soundtrack.capture(t,[],null,null,0,0)
+}
+const mix=edit(structuredClone(soundtrack.finish(0)),15,['open','ending'])
+assert.deepEqual(mix.sounds.map(e=>e.name),['tap','correct','finish'])
+assert.equal(mix.sounds[0].ms,1000)
+assert.equal(mix.sounds[1].ms,mix.scenes[1].until-1000)
+assert.equal(mix.sounds[2].ms,mix.scenes[1].until)

@@ -1,5 +1,5 @@
 import {soundEngine,soundPanel} from './sound.mjs'
-const sound=soundEngine()
+const sound=soundEngine(name=>replay?.audio(elapsed,name))
 document.addEventListener('click',e=>{
  if(e.target.closest('.soundPanel'))return
  sound.prime()
@@ -1741,7 +1741,7 @@ function simulate(dt){
   const moving=blocks.some(b=>!b.rest)
   // A stationary stack only changes on placement or removal (step(...,0)).
   const over=moving?step(blocks,dt/1000,currentPace().speed):blocks.some(b=>b.y<line)
-  if(moving&&sound.config.fx){
+  if(moving&&sound.config.choices.land!=='-'){
    for(const tile of blocks)if(tile.rest&&!tile.soundLanded){
     tile.soundLanded=true
     if(tile.landed)sound.cue('land')
@@ -2135,7 +2135,7 @@ function finish(title='ゲームオーバー'){
    labels:ko?['언어','학습 범위','난이도','모드']:en?['Language','Course','Difficulty','Mode']:child?['ことば','はんい','むずかしさ','モード']:['言語','学習範囲','難易度','モード'],
    width:$('boardInfo').offsetWidth,aspect:Math.min(innerWidth,innerHeight)/Math.max(innerWidth,innerHeight),limit:durationLimit,score:$('score').parentElement.firstChild.textContent,count:$('speed').textContent,
    time:$('timeTitle').textContent,cancel:cancelSelection.textContent,difficulty:$('playDifficulty').textContent,
-   range:isCustom(data.level)?ui('カスタム教材'):rangeName()}}))
+   range:isCustom(data.level)?ui('カスタム教材'):rangeName()}},0,sound))
  if(firstResult&&resultClips&&data.lessons.movieResults===2&&!data.lessons.movieTip&&canSuggestMovie(resultClips)){
   data.lessons.movieTip=true
   save()
@@ -2292,7 +2292,7 @@ Promise.all(['conflicts.json','senses.json','packs/counts.json','packs/progress.
     tr('動画の作成が中断されました。同じ動画を最初から作り直せます。','Export was interrupted. You can recreate the video from the beginning.','영상 제작이 중단되었습니다. 처음부터 다시 만들 수 있어요.'),{
      [tr('作り直す','Recreate','다시 만들기')]:()=>{
       modal.close()
-      movieButton(job.clips,job.options,job.seconds).click()
+      movieButton(job.clips,job.options,job.seconds,sound).click()
      },
      [tr('破棄する','Discard','삭제')]:()=>modal.close()
     })
