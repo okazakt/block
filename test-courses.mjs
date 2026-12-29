@@ -1,13 +1,13 @@
 import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import {englishCourses,kidsOnly} from './en.mjs'
-import {courses,buildCourse,koreanCourses} from './courses.mjs'
+import {englishKorean,kidsKorean,englishKidsKorean,isKoreanPicture,courses,buildCourse,koreanCourses} from './courses.mjs'
 import {splitDeck,initial,match} from './engine.mjs'
 const json=name=>JSON.parse(readFileSync(new URL(name+'.json',import.meta.url)))
 const conflicts=json('conflicts'),senses=json('senses'),counts=json('packs/counts')
 const progress=json('packs/progress')
 for(const key of Object.keys(counts))assert.deepEqual(progress[key],json('packs/'+key).map(row=>row.slice(0,2)))
-for(const [id,label,names] of [...courses,...englishCourses,...kidsOnly,...koreanCourses]){
+for(const [id,label,names] of [...courses,...englishCourses,...kidsOnly,...koreanCourses,...kidsKorean,...englishKorean,...englishKidsKorean]){
  const keys=names.split(' ')
  const deck=buildCourse(id,keys.map(k=>json('packs/'+k)),conflicts,senses)
  assert.equal(deck[0].length,keys.reduce((n,k)=>n+counts[k],0))
@@ -15,7 +15,8 @@ for(const [id,label,names] of [...courses,...englishCourses,...kidsOnly,...korea
   assert.equal(v.links.size,1)
   assert(!v.ban.has([...v.links][0]))
  }
- if(id>=203)for(const v of deck[0])assert.match(v.reading,/^[ァ-ヺー]+$/)
+ if(id>=300&&!isKoreanPicture(id))for(const v of deck[0])assert.match(v.reading,/^[a-z]+$/)
+ if(id>=203&&id<300&&!isKoreanPicture(id))for(const v of deck[0])assert.match(v.reading,/^[ァ-ヺー]+$/)
  if(id>=121&&id<200)for(const v of deck[1]){
   assert.match(v.reading,/^[ぁ-んー]+$/)
   assert(!v.verbBase)
@@ -34,7 +35,7 @@ for(const [id,label,names] of [...courses,...englishCourses,...kidsOnly,...korea
  }
  if(id===70){
   const all=new Set(deck[0].map(v=>v.label))
-  for(const k of Object.keys(counts).filter(k=>!k.startsWith('K')&&!k.startsWith('N')))for(const [en] of json('packs/'+k))assert(all.has(en),en)
+  for(const k of Object.keys(counts).filter(k=>!k.startsWith('K')&&!k.startsWith('N')&&!k.startsWith('EK')))for(const [en] of json('packs/'+k))assert(all.has(en),en)
  }
  if(id===45) {
   assert(word('reflective','思索的な').ban.has(word('reflective','光を反射する')))
@@ -217,3 +218,12 @@ assert.deepEqual([mixedTargets.ms,mixedTargets.games,mixedTargets.sum,mixedTarge
 const krWords=new Set(['KR1','KR2','KR3'].flatMap(k=>progress[k].map(JSON.stringify)))
 assert.equal(krWords.size,3800)
 for(const k of ['KRD','KRT','KRF','KRS','KRL','KRM'])for(const pair of progress[k])assert(krWords.has(JSON.stringify(pair)))
+const ekWords=new Map(['EK1','EK2','EK3'].flatMap(k=>progress[k]))
+assert.equal(ekWords.size,3800)
+for(const k of ['EKD','EKT','EKF','EKS','EKL','EKM','EKC'])for(const [w,e] of progress[k])assert.equal(ekWords.get(w),e)
+for(const [, ,key] of [...kidsKorean,...englishKidsKorean]){
+ for(const [w] of progress[key])assert(!['맥주','와인','칼'].includes(w))
+}
+assert.equal(new Map(progress.EKHC).get('개'),'🐶 gae')
+assert.equal(new Map(progress.KRC).get('개'),'いぬ')
+assert.equal(json('packs/EK1').find(([w])=>w==='학교')[3],'hakgyo')

@@ -128,3 +128,11 @@ https://krdict.korean.go.kr/kor/kboardPolicy/copyRightTermsInfo
 原資料のテキストと韓国語加工教材は CC BY-SA 2.0 KR（表示・継承）。
 https://creativecommons.org/licenses/by-sa/2.0/kr/
 画像・音声等のメディアは収録していません。国立国語院の監修・推奨を示すものではありません。
+
+Korean courses (EK*, KR* and corresponding progress index entries)
+National Institute of Korean Language, Korean Basic Dictionary, 2026-12-19
+https://krdict.korean.go.kr/
+Adapted selections, shortened and supplemented translations, romanization,
+kana, emoji and matching restrictions. Text and adapted Korean course data
+are licensed under CC BY-SA 2.0 KR https://creativecommons.org/licenses/by-sa/2.0/kr/
+No endorsement is implied. No dictionary audio or images are included.

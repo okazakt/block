@@ -26,12 +26,14 @@ export function courseHint(id){
  return 'Match the meaning. Read the small kana below the word.'
 }
 export const kidsHelp=`<p>Tap a blue tile and its pink friend!</p>
+<p>Korean · Match 개 with 🐶 gae, then 🐶, then dog!</p>
 <p>🐶 ↔ dog · Learn English words.</p>
 <p>🐶 inu ↔ いぬ or イヌ · Say the sound. Then try pictures alone!</p>
 <p>dog ↔ いぬ · Learn Japanese words.</p>
 <p>犬 ↔ いぬ · Read kanji.</p>
 <p>Tap again to let go. Tap SKIP to drop a tile. Tap a gray tile to see its match!</p>`
-export const help=`<p><b>Hiragana &amp; Katakana</b><br>Read the Latin letters with the picture. Match the sound in kana. A bar marks a long vowel, as in zō.</p>
+export const help=`<p><b>Korean</b> · Choose Korean in Course. Match 개 with 🐶 gae in Hangul Basics, 🐶 in Hangul Practice, or dog in vocabulary courses.</p>
+<p><b>Hiragana &amp; Katakana</b><br>Read the Latin letters with the picture. Match the sound in kana. A bar marks a long vowel, as in zō.</p>
 <p>🐶 inu → いぬ or イヌ</p>
 <p><b>Picture courses</b> · Pair an emoji with its Japanese name or a sound it suggests.</p>
 <p><b>Kanji</b> · Match a word to its reading, like 宿題 and しゅくだい.</p>

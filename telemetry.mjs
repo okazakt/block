@@ -3,7 +3,7 @@ import {appWindow} from './install.mjs'
 const measurementId='G-QG61ZFBLDV'
 const consentKey='pairwords:analytics-v1'
 const progressKey='pairwords:course-journey-v1'
-const paths=[[31,32,33,41,42,43,45,46],[111,112,113,114],[121,122,123,124,125],[201,202,203,204,205]]
+const paths=[[31,32,33,41,42,43,45,46],[111,112,113,114],[121,122,123,124,125],[201,202,203,204,205],[301,302,303,304,305]]
 function journey(level){
  const path=paths.find(p=>p.includes(level))
  try{

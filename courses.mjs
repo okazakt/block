@@ -17,6 +17,15 @@ export const koreanCourses=[
  [209,'買い物','KRS'],[210,'ドラマ・恋愛','KRL'],[211,'K-POP・推し活','KRM'],
  [212,'韓国語 すべて','KR1 KR2 KR3']
 ]
+const koreanEnglishNames=['Hangul Basics','Hangul Practice','Korean Starter','Korean Beginner','Intermediate','Daily Life','Travel','Food & Dining','Shopping','K-Drama','K-Pop','All Korean']
+export const englishKorean=koreanCourses.map(([id,,packs],i)=>[id+100,koreanEnglishNames[i],id===202?packs:packs.replaceAll('KR','EK')])
+export const kidsKorean=[
+ [221,'えと よみ','KRHC'],[222,'えで れんしゅう','KRPC'],[223,'かんこくご と ひらがな','KRC']
+]
+export const englishKidsKorean=[
+ [321,'Hangul Hints','EKHC'],[322,'Hangul Pictures','KRPC'],[323,'Korean Words','EKC']
+]
+export const isKoreanPicture=id=>[201,202,221,222,301,302,321,322].includes(id)
 export function buildCourse(id,parts,conflicts,senses){
  const seen=new Set(),rows=[]
  for(const [english,japanese,excluded,base] of parts.flat()){
