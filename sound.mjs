@@ -43,7 +43,7 @@ export function soundEngine(logCue){
  const config={fx:45,bgm:30,fxOn:true,bgmOn:true,...prefs,choices:{...defaults,...prefs.choices}}
  function persist(){try{localStorage.setItem(key,JSON.stringify(config))}catch{}}
  if(!Object.hasOwn(tracks,config.track))config.track='sky'
- let generation=0
+ let generation=0,cueCount=0
  let ctx,beat,music
  const buffers={},active=new Set(),last={}
  // Set ambient before constructing Web Audio and before resuming after interruption.
@@ -75,6 +75,7 @@ export function soundEngine(logCue){
   active.clear()
  }
  async function cue(name,preview){
+  cueCount++
   const bank=preview||config.choices[name]
   if(!cues[name]||!bank||bank==='-'||document.hidden)return
   const now=performance.now()
@@ -168,7 +169,7 @@ export function soundEngine(logCue){
  document.addEventListener('visibilitychange',()=>{
   if(document.hidden){silence();background(false)}
  })
- return {config,movieAudio,persist,unlock,prime,cue,background,silence}
+ return {get cueCount(){return cueCount},config,movieAudio,persist,unlock,prime,cue,background,silence}
 }
 
 export function soundPanel(root,engine,lang=0,kids=false){

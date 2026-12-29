@@ -1,10 +1,23 @@
 import {soundEngine,soundPanel} from './sound.mjs'
 const sound=soundEngine(name=>replay?.audio(elapsed,name))
+// Capture the original control before a dialog rebuilds its DOM. Only play
+// the fallback after the action, so its own cue (even muted) takes priority.
+const menuClicks=new WeakMap()
 document.addEventListener('click',e=>{
- if(e.target.closest('.soundPanel'))return
+ if(!e.isTrusted)return
+ const button=e.target.closest('button,summary,[role="button"],[role="tab"],input[type="button"],input[type="submit"]')
+ if(button?.matches(':disabled,[aria-disabled="true"]'))return
+ if(button?.closest('.soundRows,.listen,.tile'))return
  sound.prime()
- if(e.target.closest('#home button:not(#start)'))sound.cue('menu')
+ if(button&&button.onclick!==start&&!button.matches('#skip,#cancelSelection')){
+  menuClicks.set(e,sound.cueCount)
+ }
 },true)
+document.addEventListener('click',e=>{
+ if(menuClicks.get(e)!==sound.cueCount)return
+ sound.prime()
+ sound.cue('menu')
+})
 import {highlights,movieButton,canSuggestMovie,boardPoint,pendingMovie,forgetMovie} from './highlights.mjs'
 let replay,reopened,resultClips
 function recordFrame(force=false){
