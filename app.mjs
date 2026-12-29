@@ -345,7 +345,7 @@ function backupMenu(){
    popup('バックアップ',en?'<p>Keep this JSON file for restoring your history.</p><a id="downloadBackup">Save file</a>':'<p>下のボタンから端末に保存してください。</p><a id="downloadBackup">ファイルを保存</a><small>復元にはこのJSONファイルを使います。</small>',{'戻る':backupMenu})
    const link=$('downloadBackup')
    link.href=downloadUrl
-   link.download='WordDrop-'+new Date().toISOString().slice(0,19).replaceAll(':','-')+'.json'
+   link.download='pairwords-'+new Date().toISOString().slice(0,19).replaceAll(':','-')+'.json'
   }catch{transferError((en?'Could not create the backup. Check storage.':'作成できませんでした。保存容量をご確認ください。'))}
   finally{backupBusy=false}
  }
