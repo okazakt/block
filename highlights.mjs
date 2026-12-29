@@ -1,3 +1,4 @@
+import {numberText} from './analytics.mjs'
 import {W,H,line,maxTileHeight} from './engine.mjs'
 
 // Use the same logical coordinates for rotated phones and the upright clip.
@@ -213,9 +214,9 @@ async function gameSprites(plan,kids,hud){
   for(const [i,id] of ['score','count','time'].entries()){
    const b=el.querySelector('#'+id)
    b.textContent=values[i]
-   b.classList.toggle('compact',values[i].length>=(i?5:7))
+   b.classList.toggle('compact',compactNumber(i,values[i]))
   }
-  el.querySelector('#time').classList.remove('hurry')
+  el.querySelector('#time').classList.toggle('hurry',values[3]==='1')
   el.querySelector('#player').hidden=true
   el.querySelector('#pause').textContent='Ⅱ'
   add(key,el,width,64)
@@ -251,16 +252,25 @@ async function gameSprites(plan,kids,hud){
    const cell=cells.get(key)
    if(!cell)return false
    const [sx,sy,w,h]=cell
+   ctx.imageSmoothingEnabled=true
    ctx.drawImage(surface,sx*d,sy*d,w*d,h*d,left-4*ratio,top-4*vertical,w*ratio,h*vertical)
+   ctx.imageSmoothingEnabled=false
    return true
   }
  }
  return raster(2).catch(()=>raster(1))
 }
 function footerKey(f){return 'footer:'+f.combo+':'+!!f.selected+':'+!!f.skipDisabled}
+function compactNumber(index,value){
+ return index===0?value.length>=7:index===1&&value.length>=5
+}
+export function movieHeader(f,limit){
+ const remaining=Number.isFinite(limit)?Math.max(0,limit-f.t):Infinity
+ const time=remaining===Infinity?f.t:Math.ceil(remaining/1000)*1000
+ return [numberText(f.points),numberText(f.ok),clock(time),remaining<=5000?'1':'0']
+}
 function headerKey(f,hud){
- const t=Number.isFinite(hud.limit)?Math.ceil((hud.limit-f.t)/1000)*1000:f.t
- return [f.points.toLocaleString('en-US'),String(f.ok),clock(t)].join('|')
+ return movieHeader(f,hud.limit).join('|')
 }
 
 function painter(canvas,kids,hud){
@@ -425,15 +435,18 @@ function painter(canvas,kids,hud){
  function board(f,next,t,cues){
 
   const ratio=(W*scale+6)/(hud.width||330)
-  if(!sprite?.(ctx,headerKey(f,hud),left-3,9,ratio,Math.min(ratio,.94))){
-  panel(left-3,10,W*scale+6,52)
-  const time=Number.isFinite(hud.limit)?Math.ceil((hud.limit-t)/1000)*1000:t
-  for(const [x,title,value] of [[101,hud.score,f.points.toLocaleString('en-US')],[163,hud.count,f.ok],[231,hud.time,clock(time)]]){
-   text(title,x,24,10,navy,56)
-   ctx.font='900 18px monospace'
-   ctx.fillText(value,x,43,63)
-  }
-  yellow(288,18,40,32,'Ⅱ')
+  const values=movieHeader(f,hud.limit)
+  if(!sprite?.(ctx,values.join('|'),left-3,9,ratio,Math.min(ratio,.94))){
+   panel(left-3,9,W*scale+6,52)
+   const xs=[96,157,229]
+   for(const [i,title] of [hud.score,hud.count,hud.time].entries()){
+    const x=xs[i],value=values[i]
+    text(title,x,23,11,navy,56)
+    ctx.font='900 '+(compactNumber(i,value)?16:20)+'px monospace'
+    ctx.fillStyle=i===2&&values[3]==='1'?'#c52640':navy
+    ctx.fillText(value,x,42,i===2?79:59)
+   }
+   yellow(288,18,40,32,'Ⅱ')
   }
   const selected=f.tiles.some(b=>b.state==='chosen')
   ctx.save()

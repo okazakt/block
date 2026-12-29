@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {highlights,edit,boardPoint,fullLength} from './highlights.mjs'
+import {movieHeader,highlights,edit,boardPoint,fullLength} from './highlights.mjs'
 
 const log=highlights()
 const tile={x:0,y:600,w:50,h:40,rest:true,v:{label:'apple'}}
@@ -105,3 +105,8 @@ assert.ok(cues[3].event.t-cues[3].lead<cues[2].event.t)
 const slowed=edit(taps.finish(0),30)
 assert.notEqual(slowed.speed,1)
 assert.equal(slowed.scenes[0].cues[3].lead,340)
+
+const hudFrame={points:12345,ok:1234,t:5100}
+assert.deepEqual(movieHeader(hudFrame,Infinity),['12,345','1,234','00:05','0'])
+assert.deepEqual(movieHeader(hudFrame,10100),['12,345','1,234','00:05','1'])
+assert.deepEqual(movieHeader(hudFrame,10101),['12,345','1,234','00:06','0'])
