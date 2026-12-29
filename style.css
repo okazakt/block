@@ -442,3 +442,9 @@ html:is([lang=en],[lang=ko]) #seating label{justify-content:start;gap:8px}
 #playInfo{display:flex;min-width:0;overflow:hidden}
 #playRange{min-width:0;flex:1 1 auto}
 #playDifficulty{flex:none;white-space:pre}
+#highlights{margin:12px 0 6px;font-size:15px}
+#movie :is(canvas,video){aspect-ratio:9/16;display:block;image-rendering:auto;margin:6px auto;width:auto;height:min(calc(48 * var(--vh)),425px);max-width:100%;border-radius:12px}
+#movie .length,#movie .movieActions{display:flex;gap:9px}
+#movie button{font-size:15px;padding:7px;margin-top:8px}
+#movie small,#movie [role=status]{display:block;font-size:12px;margin-top:6px}
+#movie .back{flex:none}

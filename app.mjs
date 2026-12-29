@@ -1,3 +1,8 @@
+import {highlights,movieButton,boardPoint} from './highlights.mjs'
+let replay,reopened
+function recordFrame(force=false){
+ replay?.capture(elapsed,blocks,preview,chosen,points,combo,force,ok,due,currentPace().interval,rail.classList.contains("critical"))
+}
 import {library,customManager,isCustom,customSense,customDeck} from './custom.mjs'
 import * as KO from './ko.mjs'
 import {installGuide} from './install.mjs'
@@ -795,7 +800,7 @@ function make(v){
  const {w,h}=tileLayout(el,v)
  el.style.width=w-2+'px';el.style.height=h-2+'px'
  const b={el,v,w,h,y:0,rest:false,mistakes:0}
- el.onpointerdown=e=>{if(e.isPrimary&&e.button===0){e.stopPropagation();select(b)}}
+ el.onpointerdown=e=>{if(e.isPrimary&&e.button===0){e.stopPropagation();select(b,e)}}
  el.onclick=e=>{e.stopPropagation();if(e.detail===0)select(b)}
  return b
 }
@@ -1392,7 +1397,7 @@ field.addEventListener('pointerdown',e=>{
  const hit=assistedTap(blocks,e.clientX,e.clientY,b=>b.el.getBoundingClientRect())
  if(hit){
   e.stopPropagation()
-  select(hit)
+  select(hit,e)
  }
 })
 // Clear on the empty board and the gutters, including the safe-area margins.
@@ -1400,15 +1405,21 @@ document.addEventListener('pointerdown',e=>{
  if(lesson||!chosen||(!active&&!reviewing)||modal.open||!e.isPrimary||e.button!==0)return
  if(!e.target.closest('.tile,#rail,button,dialog'))clear()
 })
-function select(b){
+function select(b,event){
  if(lesson&&!lesson.tiles.includes(b))return
  if(reviewing)return reveal(b)
  if(!active||elapsed<locked||(!blocks.includes(b)&&b!==preview))return
+ if(replay){
+  const pos=event?boardPoint(event,field.getBoundingClientRect(),angle):{x:b.x+b.w/2,y:b.y+b.h/2}
+  replay.touch(elapsed,pos)
+ }
+ recordFrame(true)
  const a=chosen
  clear()
  if(a===b)return
  if(!a||a.v.lang===b.v.lang||!!a.frozen!==!!b.frozen){
   chosen=b;b.el.classList.add('chosen')
+  recordFrame(true)
   if(b.frozen){
    answer=b.mate||blocks.find(t=>t.mate===b)
    answer?.el.classList.add('answer')
@@ -1431,6 +1442,7 @@ function select(b){
  maxCombo=Math.max(maxCombo,combo)
  const gained=good?10*combo+pairScore(early?0:pairAge(a,b,elapsed,true),stage,a.mistakes+b.mistakes):C.incorrectScore
  points+=gained
+ replay?.outcome(elapsed,a,b,good,gained)
  const msg=document.createElement('div')
  msg.className='pop';msg.textContent=good?'+'+numberText(gained):child?'× とうめい＋1':en?(ko?'× 유리 +1':'× Glass +1'):'× 透明＋1'
  msg.style.left=Math.min(b.x,235)+'px';msg.style.top=Math.max(50,b.y)+'px'
@@ -1502,6 +1514,7 @@ function select(b){
   penalize(b,1)
  }
  save();render()
+ recordFrame(true)
  if(good)bounceCombo()
 }
 // The safe rectangle is measured in physical screen coordinates before rotation.
@@ -1614,6 +1627,7 @@ function showText(id,value){
  if(node.textContent!==String(value))node.textContent=value
 }
 function render(){
+ if(active)recordFrame()
  boardInfo()
  updateGauge()
  for(const b of blocks){
@@ -1879,6 +1893,8 @@ async function loadGame(saved){
  $('seating').onchange=e=>{data.faceToFace=e.target.value==='face';save()}
 }
 function begin(saved=null){
+ replay=versus?null:highlights()
+ reopened=!!saved
  $('playRange').textContent=rangeName()
  $('playDifficulty').textContent=' / '+ui(difficulties[data.difficulty].label)
  scored=false
@@ -1895,7 +1911,7 @@ function begin(saved=null){
  battle=versus?{survival:data.duelMode==='survival',side:0,round:1,states:[],earned:[0,0],extra:[0,0],decks:splitDeck(all),ended:false}:null
  statusBar()
  if(battle)passTo(0)
- else{newBoard(all);resume()}
+ else{newBoard(all);recordFrame(true);resume()}
 }
 function newBoard(pool){
  guideAfter=0
@@ -2007,6 +2023,7 @@ function inspectSide(side){
 }
 let returnLevel
 function home(){
+ replay=null
  discardPause()
  if(returnLevel!=null){
   data.level=returnLevel
@@ -2042,7 +2059,13 @@ function finish(title='ゲームオーバー'){
  }
  save()
  active=false;syncScreen();finalTitle=title
+ recordFrame(true)
+ const clips=replay.finish(maxCombo)
  popup(title,card+adviceCard()+award(points)+award(maxCombo,'',true)+recap(groups),{'正解モード':review,'再挑戦':start,'タイトルへ':home})
+ modal.querySelector('.resultCard').after(movieButton(clips,{en,ko,kids:child||enKids,custom:isCustom(data.level),resumed:reopened,
+  hud:{limit:durationLimit,score:$('score').parentElement.firstChild.textContent,count:$('speed').textContent,
+   time:$('timeTitle').textContent,cancel:cancelSelection.textContent,difficulty:$('playDifficulty').textContent,
+   range:isCustom(data.level)?ui('カスタム教材'):rangeName()}}))
 }
 function pause(){
  if(lesson)return

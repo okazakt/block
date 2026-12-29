@@ -1,0 +1,67 @@
+import assert from 'node:assert/strict'
+import {highlights,edit,boardPoint,fullLength} from './highlights.mjs'
+
+const log=highlights()
+const tile={x:0,y:600,w:50,h:40,rest:true,v:{label:'apple'}}
+for(let t=0;t<=600000;t+=100){
+ tile.y=t>=250000&&t<260000?95:600
+ const combo=t<100000||t>=150000?0:1+Math.floor((t-100000)/1000)
+ log.capture(t,[tile],null,null,t,combo)
+}
+const clips=log.finish(50)
+assert.equal(clips.peak.t,149000)
+assert.equal(clips.break.t,150000)
+assert.equal(clips.danger.frames.find(f=>f.t===250000).tiles[0].y,95)
+assert.ok(clips.ending.frames.length<330)
+for(const seconds of [15,30]){
+ const {scenes,out,final}=edit(clips,seconds)
+ assert.equal(out,seconds*1000)
+ assert.equal(final.comboBest,50)
+ assert.equal(scenes[0].start,0)
+ assert.equal(scenes.at(-1).end,600000)
+ assert.ok(scenes.at(-1).until<=out-2399)
+ for(const t of [100000,149000,151800,...seconds===30?[250000,260000]:[]])
+  assert.ok(scenes.some(s=>s.start<=t&&s.end>=t))
+ scenes.slice(1).forEach((s,i)=>{
+  assert.ok(s.start>scenes[i].end)
+  assert.equal(Math.round(s.at-scenes[i].until),520)
+ })
+}
+const short=highlights()
+short.capture(0,[],null,null,0,0)
+short.capture(3000,[],null,null,0,0)
+assert.equal(edit(short.finish(0),15).scenes.length,1)
+
+for(const [angle,u,v] of [[0,.25,.5],[90,.5,.25],[180,.75,.5],[270,.5,.75]]){
+ const rect={left:20,top:40,width:200,height:400}
+ const point=boardPoint({clientX:20+u*200,clientY:40+v*400},rect,angle)
+ assert.deepEqual(point,{x:90,y:325})
+}
+const hit=highlights()
+const mate={...tile,x:120,v:{label:'りんご',lang:1}}
+hit.touch(0,{x:7,y:624})
+hit.capture(0,[tile,mate],null,tile,0,0,true)
+hit.touch(200,{x:127,y:610})
+hit.capture(200,[tile,mate],null,null,0,0,true)
+hit.outcome(200,tile,mate,true,100)
+hit.capture(200,[],null,null,100,1,true)
+hit.capture(900,[],null,null,100,1,true)
+const frames=hit.finish(1).ending.frames
+assert.equal(frames[0].effects.length,1)
+assert.equal(frames[2].effects[0].x,7)
+assert.equal(frames[2].effects[1].x,127)
+assert.deepEqual(frames[2].effects[2].pair.map(b=>b.lines[0]),['apple','りんご'])
+assert.equal(frames[3].effects.length,0)
+
+// A brief run can be exported without a long, static score card.
+const brief=short.finish(0)
+assert.equal(fullLength(brief),6)
+const compact=edit(brief,fullLength(brief))
+assert.equal(compact.out,6000)
+assert.ok(Math.abs(compact.scenes.at(-1).until-3600)<1)
+
+// A peak at the finish should leave enough preceding gameplay to fill the edit.
+const late=highlights()
+for(let t=0;t<=90000;t+=100)late.capture(t,[],null,null,0,t>=89000?1:0)
+const ending=edit(late.finish(1),30)
+assert.ok(ending.scenes.at(-1).until>=27599)
