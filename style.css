@@ -29,7 +29,7 @@ details{padding:9px;border-bottom:1px solid #aac1df}
 small{display:block;font-size:12px}
 section{gap:12px;padding:10px 0}
 #play{gap:10px;padding-block:6px}
-.playFooter{grid-column:1/-1;grid-row:2;display:flex;justify-content:space-between;gap:4px;margin-top:4px;pointer-events:none}
+.playFooter{min-width:0;grid-column:1/-1;grid-row:2;display:flex;justify-content:space-between;gap:4px;margin-top:4px;pointer-events:none}
 .playFooter small{padding:0 6px;border-radius:8px;background:#15295acc;color:white;font-size:11px;line-height:16px;white-space:nowrap;pointer-events:none}
 header{display:flex;align-items:center;justify-content:space-around;text-align:center;font-size:11px;padding:6px 0 9px}
 header b{display:block;font:900 20px monospace}
@@ -440,4 +440,5 @@ html:is([lang=en],[lang=ko]) #seating label{justify-content:start;gap:8px}
 
 .playFooter .siteName{flex:none;font:700 clamp(10px,4cqw,12px)/16px Arial,sans-serif}
 #playInfo{display:flex;min-width:0;overflow:hidden}
-#playDifficulty{white-space:pre}
+#playRange{min-width:0;flex:1 1 auto}
+#playDifficulty{flex:none;white-space:pre}
