@@ -80,3 +80,21 @@ assert.ok(kept.peak.frames.length<=384)
 assert.ok(kept.ending.frames.at(-1).effects.length<=12)
 assert.equal(kept.ending.frames.at(-1).effects.at(-1).x,3999)
 assert.equal(edit(kept,30).scenes.at(-1).end,stop)
+
+// Repeated frame references produce one cue per press. Fast taps overlap without delaying the second cue.
+const taps=highlights()
+for(let t=0;t<=12600;t+=50){
+ if(t===600)taps.touch(t,{control:'skip'})
+ if(t===1400)taps.touch(t,{control:'cancel'})
+ if(t===2200||t===2350)taps.touch(t,{x:50,y:t/10})
+ taps.capture(t,[],null,null,0,0,true)
+}
+const cues=edit(taps.finish(0),15).scenes[0].cues
+assert.deepEqual(cues.map(c=>c.event.control),['skip','cancel',undefined,undefined])
+assert.deepEqual(cues.map(c=>c.lead),[340,340,340,340])
+assert.equal(cues[1].from,cues[0].event)
+assert.equal(cues[3].from,null)
+assert.ok(cues[3].event.t-cues[3].lead<cues[2].event.t)
+const slowed=edit(taps.finish(0),30)
+assert.notEqual(slowed.speed,1)
+assert.equal(slowed.scenes[0].cues[3].lead,340)

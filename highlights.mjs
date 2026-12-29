@@ -136,6 +136,18 @@ export function edit(clips,seconds){
  const speed=Math.max(0.65,length/(budget-cuts))
  let cursor=0
  for(const s of scenes){
+  // Derive the lead-in from the recorded press, never across a cut.
+  const taps=new Set()
+  for(const frame of s.frames){
+   for(const e of frame.effects)if(!e.pair&&e.t>=s.start&&e.t<=s.end)taps.add(e)
+  }
+  // All timings are in the original game clock. Fast taps overlap freely.
+  const ordered=[...taps].sort((a,b)=>a.t-b.t)
+  s.cues=ordered.map((event,i)=>{
+   const previous=ordered[i-1]
+   const from=previous&&event.t-previous.t>=620?previous:null
+   return {event,lead:340,from}
+  })
   s.at=cursor
   s.until=cursor+=(s.end-s.start)/speed
   cursor+=520
@@ -198,12 +210,9 @@ function painter(canvas,kids,hud){
   ctx.save()
   if(!e.pair){
    ctx.globalAlpha=1-k
-   for(const [r,color] of [[7,'#fff'],[10+27*k,gold]]){
-    ctx.beginPath();ctx.arc(e.x,e.y,r,0,Math.PI*2)
-    ctx.lineWidth=2;ctx.strokeStyle=navy;ctx.stroke()
-    if(r===7){ctx.fillStyle=color;ctx.fill()}
-    else{ctx.lineWidth=4;ctx.strokeStyle=color;ctx.stroke()}
-   }
+   ctx.beginPath()
+   ctx.arc(e.x,e.y,13+24*k,0,Math.PI*2)
+   ctx.lineWidth=3;ctx.strokeStyle=gold;ctx.stroke()
   }else{
    const p=Math.min(1,k*2)
    for(const b of e.pair){
@@ -234,7 +243,47 @@ function painter(canvas,kids,hud){
   }
   ctx.restore()
  }
- function board(f,next,t){
+ // Draw cues in video coordinates so sparks can approach from outside the board.
+ function position(e){
+  if(e.control)return {x:e.control==='skip'?304.5:left+38.5,y:670}
+  return {x:Math.max(6,Math.min(399,left+e.x*scale)),y:Math.max(6,Math.min(714,top+e.y*scale))}
+ }
+ function gather(x,y,p,origin){
+  ctx.save()
+  ctx.translate(x,y)
+  ctx.globalAlpha=Math.min(1,(origin?(p+280/340):p)*6,(1-p)*7)
+  for(let j=0;j<9;j++){
+   const angle=j*2.4+(1-p)*.65
+   let r=(1-p)*(40+j%4*9)
+   ctx.save()
+   if(origin){
+    // Stagger the stars along an arc. Spread, then converge during the last 340 ms.
+    const u=Math.max(0,1-(1-p)*340/(620-j*12))
+    const arc=Math.sin(Math.PI*u)
+    ctx.translate((origin.x-x)*(1-u)**2,(origin.y-y)*(1-u)**2-arc*29)
+    r=arc*(12+j%4*5)
+   }
+   const size=3+2*Math.sin(p*Math.PI+j)**2
+   ctx.rotate(angle)
+   ctx.translate(r,0)
+   ctx.beginPath()
+   ctx.moveTo(0,0);ctx.lineTo(Math.min(1,1-p)*10,0)
+   ctx.strokeStyle='#fffadbba';ctx.lineWidth=1.6;ctx.stroke()
+   ctx.rotate(-angle)
+   ctx.beginPath()
+   for(let i=0;i<8;i++){
+    const d=i%2?size*.33:size
+    ctx.lineTo(d*Math.cos(i*Math.PI/4),d*Math.sin(i*Math.PI/4))
+   }
+   ctx.closePath()
+   ctx.strokeStyle='#8e550b';ctx.lineWidth=1.5;ctx.stroke()
+   ctx.fillStyle=j%3?gold:'#fff';ctx.fill()
+   ctx.restore()
+  }
+  ctx.restore()
+ }
+ function board(f,next,t,cues){
+
   panel(left-3,10,W*scale+6,52)
   const time=Number.isFinite(hud.limit)?Math.ceil((hud.limit-t)/1000)*1000:t
   for(const [x,title,value] of [[101,hud.score,f.points.toLocaleString('en-US')],[163,hud.count,f.ok],[231,hud.time,clock(time)]]){
@@ -265,14 +314,26 @@ function painter(canvas,kids,hud){
    const moving=n&&n.lines===b.lines&&n.x===b.x&&n.y>=b.y&&n.y-b.y<60&&next.t>f.t
    tile(b,moving?b.y+(n.y-b.y)*(t-f.t)/(next.t-f.t):b.y)
   }
-  for(const e of f.effects)effect(e,t)
+  for(const e of f.effects)if(e.pair)effect(e,t)
   ctx.restore()
-  if(selected)yellow(left-3,654,83,32,hud.cancel)
-  yellow(263,654,83,32,'SKIP ▼▼')
+  const live=cues.filter(({event:e,lead,from})=>t>=e.t-(from?620:lead)&&t<e.t+e.duration)
+  for(const control of ['cancel','skip']){
+   const cancel=control==='cancel'
+   const hit=live.some(({event:e})=>t>=e.t&&t<e.t+200&&(e.control===control||(cancel&&e.cancel)))
+   if(cancel&&!selected&&!hit)continue
+   const x=cancel?left-3:263
+   if(hit)box(x-3,652,89,42,white,14)
+   yellow(x,hit?657:654,83,32,cancel?hud.cancel:'SKIP ▼▼')
+  }
   if(f.combo){
    box(164,652,77,38,'#15295acc')
    text(f.combo,203,663,20,gold)
    text('COMBO',203,681,11)
+  }
+  for(const {event:e,lead,from} of live){
+   const {x,y}=position(e)
+   if(t<e.t)gather(x,y,1-(e.t-t)/lead,from&&position(from))
+   else effect({...e,x,y},t)
   }
   box(left-3,696,99,18,'#15295ae6')
   text('pairwords.xyz',left+46,705,12)
@@ -304,7 +365,7 @@ function painter(canvas,kids,hud){
    const t=s.start+(ms-s.at)*plan.speed
    let i=s.frames.length-1
    while(i>0&&s.frames[i].t>t)i--
-   board(s.frames[i],s.frames[i+1],t)
+   board(s.frames[i],s.frames[i+1],t,s.cues)
   }
   if(!s||ms<s.at){box(97,656,212,42,navy,16);text('pairwords.xyz',203,677,24)}
  }
@@ -359,7 +420,7 @@ export function movieButton(clips,options,restart=0){
  button.id='highlights'
  button.textContent='▶ '+tr(kids?'どうがを みる':'ダイジェスト動画','Highlights','하이라이트 영상')
  const note=document.createElement('small')
- note.textContent=tr(kids?'プレイどうがを ほぞんできるよ。タイトルに もどったり、もういちど あそんだりすると ほぞんできなくなるよ。':'プレイ動画が保存できます。結果画面を離れると、このプレイ動画は保存できなくなります。正解モードから戻った後も保存できます。','Save your gameplay video here or after reviewing answers. You can’t save it after retrying or returning to the title.','플레이 영상을 저장할 수 있어요. 정답 모드에서 돌아와도 저장할 수 있지만 다시 도전하거나 타이틀로 돌아가면 저장할 수 없어요.')
+ note.textContent=tr(kids?'プレイどうがを ほぞんできるよ。タイトルに もどったり、もういちど あそんだりすると ほぞんできなくなるよ。':'プレイ動画が保存できます。結果画面を離れると、このプレイ動画は保存できなくなります。','Save your gameplay video here. You can’t save it after retrying or returning to the title.','플레이 영상을 저장할 수 있어요. 다시 도전하거나 타이틀로 돌아가면 저장할 수 없어요.')
  button.append(note)
  button.onclick=()=>{
   const dialog=document.createElement('dialog')

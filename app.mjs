@@ -949,7 +949,11 @@ function updateGauge(){
  gauge.style.transform='scaleX('+px/W+')'
 }
 const cancelSelection=$('cancelSelection')
-cancelSelection.onclick=clear
+cancelSelection.onclick=()=>{
+ if(active&&chosen)replay?.touch(elapsed,{control:'cancel'})
+ clear()
+ if(active)recordFrame(true)
+}
 let preview
 field.style.setProperty('--danger-line',line+'px')
 const danger=()=>blocks.some(a=>a.rest&&a.y<=line+maxTileHeight)
@@ -1058,8 +1062,10 @@ function canSkip(){
 }
 skip.onclick=()=>{
  if(!canSkip())return
+ replay?.touch(elapsed,{control:'skip'})
  if(!spawn())return
  due=elapsed+currentPace().interval
+ recordFrame(true)
  if(lesson){
   endLesson()
   save()
@@ -1412,7 +1418,11 @@ field.addEventListener('pointerdown',e=>{
 // Clear on the empty board and the gutters, including the safe-area margins.
 document.addEventListener('pointerdown',e=>{
  if(lesson||!chosen||(!active&&!reviewing)||modal.open||!e.isPrimary||e.button!==0)return
- if(!e.target.closest('.tile,#rail,button,dialog'))clear()
+ if(!e.target.closest('.tile,#rail,button,dialog')){
+  if(replay)replay.touch(elapsed,{...boardPoint(e,field.getBoundingClientRect(),angle),cancel:true})
+  clear()
+  recordFrame(true)
+ }
 })
 function select(b,event){
  if(lesson&&!lesson.tiles.includes(b))return
@@ -1420,12 +1430,12 @@ function select(b,event){
  if(!active||elapsed<locked||(!blocks.includes(b)&&b!==preview))return
  if(replay){
   const pos=event?boardPoint(event,field.getBoundingClientRect(),angle):{x:b.x+b.w/2,y:b.y+b.h/2}
-  replay.touch(elapsed,pos)
+  replay.touch(elapsed,{...pos,cancel:b===chosen})
  }
  recordFrame(true)
  const a=chosen
  clear()
- if(a===b)return
+ if(a===b){recordFrame(true);return}
  if(!a||a.v.lang===b.v.lang||!!a.frozen!==!!b.frozen){
   chosen=b;b.el.classList.add('chosen')
   recordFrame(true)
@@ -2097,14 +2107,9 @@ function pause(){
 function pauseMenu(){
  const buttons={'つづける':()=>{if(!battle)usage.send('pw_resume');resume()}}
  if(!battle)buttons['終了して結果へ']=()=>{
-  popup('ここで終了しますか？',en?(ko?'점수와 콤보가 기록됩니다. 이 게임은 이어서 할 수 없어요.':'Record your score and combo. This game cannot be resumed.'):child?'てんすうを のこして おわるよ。':'得点・最高コンボ・プレイ回数を記録します。終了後はこのプレイを再開できません。',{
-   '戻る':pauseMenu,
-   '終了して結果へ':()=>{
-    field.classList.remove('paused')
-    clear()
-    finish('プレイ結果')
-   }
-  })
+  field.classList.remove('paused')
+  clear()
+  finish('プレイ結果')
  }
  buttons['タイトルへ']=()=>{if(!battle)reportPlay('quit');home()}
  const speedPanel=manualSpeed()?'<div id="pacePanel"><button aria-label="'+(en?(ko?'느리게':'Slower'):'遅く')+'">−</button><div aria-live="polite"><b></b><small></small></div><button aria-label="'+(en?(ko?'빠르게':'Faster'):'速く')+'">＋</button></div>':''
