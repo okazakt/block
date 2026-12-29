@@ -1,4 +1,4 @@
-import {highlights,movieButton,boardPoint,pendingMovie,forgetMovie} from './highlights.mjs'
+import {highlights,movieButton,canSuggestMovie,boardPoint,pendingMovie,forgetMovie} from './highlights.mjs'
 let replay,reopened,resultClips
 function recordFrame(force=false){
  replay?.capture(elapsed,blocks,preview,chosen,points,combo,force,ok,due,currentPace().interval,rail.classList.contains("critical"),!canSkip())
@@ -2088,7 +2088,7 @@ function finish(title='ゲームオーバー'){
   hud:{width:$('boardInfo').offsetWidth,aspect:Math.min(innerWidth,innerHeight)/Math.max(innerWidth,innerHeight),limit:durationLimit,score:$('score').parentElement.firstChild.textContent,count:$('speed').textContent,
    time:$('timeTitle').textContent,cancel:cancelSelection.textContent,difficulty:$('playDifficulty').textContent,
    range:isCustom(data.level)?ui('カスタム教材'):rangeName()}}))
- if(firstResult&&resultClips&&data.lessons.movieResults===2&&!data.lessons.movieTip){
+ if(firstResult&&resultClips&&data.lessons.movieResults===2&&!data.lessons.movieTip&&canSuggestMovie(resultClips)){
   data.lessons.movieTip=true
   save()
   const tip=document.createElement('div')

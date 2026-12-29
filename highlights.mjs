@@ -545,6 +545,17 @@ export function pendingMovie(language){
  }).catch(()=>null)
 }
 
+function movieFormats(){
+ if(!globalThis.MediaRecorder||!globalThis.HTMLCanvasElement?.prototype.captureStream)return []
+ return ['video/mp4;codecs=avc1.42E01F','video/mp4','video/webm;codecs=vp8','video/webm']
+  .filter(m=>!MediaRecorder.isTypeSupported||MediaRecorder.isTypeSupported(m))
+}
+
+export function canSuggestMovie(clips){
+ // Count only recorded gameplay, excluding the score card and pre-reload time.
+ return clips.ending.t-clips.open.t>=15000&&movieFormats().length>0
+}
+
 export function movieButton(clips,options,restart=0){
  const {en,ko,kids,custom,resumed,hud}=options
  const tr=(ja,eng,kr)=>ko?kr:en?eng:ja
@@ -606,9 +617,7 @@ export function movieButton(clips,options,restart=0){
   back.textContent=tr(kids?'もどる':'戻る','Back','뒤로')
   back.onclick=()=>dialog.close()
   const draw=painter(canvas,kids,hud)
-  const types=window.MediaRecorder&&canvas.captureStream?
-   ['video/mp4;codecs=avc1.42E01F','video/mp4','video/webm;codecs=vp8','video/webm']
-    .filter(m=>!MediaRecorder.isTypeSupported||MediaRecorder.isTypeSupported(m)):[]
+  const types=movieFormats()
   let raf,plan,rec,url,file,seconds,watchdog,completed
   let jobId,preparing=false,retryOnReturn=false
   function release(){
