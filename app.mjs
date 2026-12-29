@@ -1,3 +1,10 @@
+import {soundEngine,soundPanel} from './sound.mjs'
+const sound=soundEngine()
+document.addEventListener('click',e=>{
+ if(e.target.closest('.soundPanel'))return
+ sound.prime()
+ if(e.target.closest('#home button:not(#start)'))sound.cue('menu')
+},true)
 import {highlights,movieButton,canSuggestMovie,boardPoint,pendingMovie,forgetMovie} from './highlights.mjs'
 let replay,reopened,resultClips
 function recordFrame(force=false){
@@ -351,6 +358,19 @@ function settings(){
  manage.textContent=customUI.title
  manage.onclick=customUI.manage
  $('settingsLanguage').after(manage)
+ const audioSettings=document.createElement('button')
+ audioSettings.id='audioSettings'
+ audioSettings.textContent=ko?'효과음 · BGM':en?'Sound & Music':child?'こうかおん・BGM':'効果音・BGM'
+ manage.before(audioSettings)
+ audioSettings.onclick=()=>{
+  let stop
+  popup(audioSettings.textContent,'<div id="audioPanel"></div>',{'戻る':()=>{
+   modal.removeEventListener('close',stop)
+   stop();settings()
+  }})
+  stop=soundPanel($('audioPanel'),sound,ko?2:en?1:0,child||enKids)
+  modal.addEventListener('close',stop,{once:true})
+ }
  const sliders=[]
  function refresh(){
   const total=Object.values(data.mix).reduce((sum,w)=>sum+w,0)
@@ -904,6 +924,7 @@ async function presentResult(content){
 }
 function recordTimeout(a,b){
  if(a.timeoutRecorded)return
+ sound.cue('expired')
  a.timeoutRecorded=true
  trackAttempt(null)
  statsStore.event('timeout',a.v.sense)
@@ -922,7 +943,7 @@ function observe(b){
 }
 function place(b,pos,init=false){
  excluded=init?null:excludeRecent(b.v)
- if(!init)sequence++
+ if(!init){sequence++;sound.cue('drop')}
  practice?.placed(b.v)
  b.arrived=sequence
  b.x=pos.x
@@ -950,6 +971,7 @@ function updateGauge(){
 }
 const cancelSelection=$('cancelSelection')
 cancelSelection.onclick=()=>{
+ if(active&&chosen)sound.cue('cancel')
  if(active&&chosen)replay?.touch(elapsed,{control:'cancel'})
  clear()
  if(active)recordFrame(true)
@@ -968,6 +990,7 @@ function entryCount(height){
 let dangerDirty=true
 const skyline=new Uint16Array(W)
 function updateDanger(over){
+ if(over&&!rail.classList.contains('critical'))sound.cue('danger')
  rail.classList.toggle('critical',over)
  const body=document.body
  if(!over){
@@ -1049,6 +1072,7 @@ function reserve(){
  if(!preview){generation.held++;return}
  preview.fallback=result.fallback
  if((!beginnerState||sequence>1)&&Math.random()<silverRate){
+  if(active)sound.cue('rare')
   preview.rare=true
   preview.el.classList.add('rare')
  }
@@ -1062,6 +1086,7 @@ function canSkip(){
 }
 skip.onclick=()=>{
  if(!canSkip())return
+ sound.cue('skip')
  replay?.touch(elapsed,{control:'skip'})
  if(!spawn())return
  due=elapsed+currentPace().interval
@@ -1130,6 +1155,7 @@ function transformStones(tiles){
  else aim()
 }
 function removeGlass(t,slow){
+ sound.cue('glass')
  blocks=blocks.filter(b=>b!==t)
  t.el.classList.add('vanish')
  if(slow){
@@ -1254,6 +1280,7 @@ function tickPairs(dt,factor){
    }
   }
   if(phase===a.phase)continue
+  if(phase==='warning')sound.cue('hint')
   a.phase=phase
   a.el.classList.toggle('warning',phase==='warning')
   if(phase==='frozen'){
@@ -1419,6 +1446,7 @@ field.addEventListener('pointerdown',e=>{
 document.addEventListener('pointerdown',e=>{
  if(lesson||!chosen||(!active&&!reviewing)||modal.open||!e.isPrimary||e.button!==0)return
  if(!e.target.closest('.tile,#rail,button,dialog')){
+  if(active)sound.cue('cancel')
   if(replay)replay.touch(elapsed,{...boardPoint(e,field.getBoundingClientRect(),angle),cancel:true})
   clear()
   recordFrame(true)
@@ -1435,8 +1463,9 @@ function select(b,event){
  recordFrame(true)
  const a=chosen
  clear()
- if(a===b){recordFrame(true);return}
+ if(a===b){sound.cue('cancel');recordFrame(true);return}
  if(!a||a.v.lang===b.v.lang||!!a.frozen!==!!b.frozen){
+  sound.cue('tap')
   chosen=b;b.el.classList.add('chosen')
   recordFrame(true)
   if(b.frozen){
@@ -1449,6 +1478,7 @@ function select(b,event){
  const good=b.frozen?(a.mate===b||b.mate===a):match(a.v,b.v)
  locked=elapsed+240
  if(good&&b.frozen){
+  sound.cue('stone')
   endLesson()
   transformStones([a,b])
   save();render();return
@@ -1460,6 +1490,7 @@ function select(b,event){
  combo=good?combo+1:0
  maxCombo=Math.max(maxCombo,combo)
  const gained=good?10*combo+pairScore(early?0:pairAge(a,b,elapsed,true),stage,a.mistakes+b.mistakes):C.incorrectScore
+ sound.cue(!good?'miss':combo%5===0?'combo':a.phase==='warning'||b.phase==='warning'?'hinted':stage?'quick':'correct')
  points+=gained
  replay?.outcome(elapsed,a,b,good,gained)
  const msg=document.createElement('div')
@@ -1489,6 +1520,7 @@ function select(b,event){
   ok++
   const updated=currentPace()
   if(updated.level!==previous.level){
+   sound.cue('faster')
    due=elapsed+Math.max(0,due-elapsed)*updated.interval/previous.interval
    msg.textContent+=en?(ko?' 속도 증가!':' Faster!'):'　速度UP'
    msg.style.left=Math.min(b.x,158)+'px'
@@ -1709,6 +1741,12 @@ function simulate(dt){
   const moving=blocks.some(b=>!b.rest)
   // A stationary stack only changes on placement or removal (step(...,0)).
   const over=moving?step(blocks,dt/1000,currentPace().speed):blocks.some(b=>b.y<line)
+  if(moving&&sound.config.fx){
+   for(const tile of blocks)if(tile.rest&&!tile.soundLanded){
+    tile.soundLanded=true
+    if(tile.landed)sound.cue('land')
+   }
+  }
   if(moving&&preview&&(entryCount(preview.h)!==preview.entryCount||blocks.every(b=>b.rest)))aim()
   if(moving&&over&&blocks.every(t=>t.rest))dangerDirty=true
   updateDanger(over)
@@ -1962,6 +2000,8 @@ function newBoard(pool){
  reserve();save();render()
 }
 function passTo(side){
+ sound.background(false)
+ if(battle.states.some(Boolean))sound.cue('turn')
  active=false;waiting=true;remainingWait=WAIT;syncScreen()
  battle.side=side
  statusBar()
@@ -2022,6 +2062,8 @@ function resultCard({points,maxCombo,ok,ng,elapsed},endless,animate,player=''){
   (endless||player?'':'　'+clock(elapsed))+'</div></div>'
 }
 function results(){
+ sound.background(false)
+ if(!battle.presented)sound.cue('finish')
  syncScreen()
  const [a,b]=battle.states
  const winner=battle.survival?labels[1-battle.loser]+(en?(ko?' 승리!':' wins!'):'の勝ち！'):a.points===b.points?(en?(ko?'무승부':'Draw'):'引き分け'):labels[+(a.points<b.points)]+(en?(ko?' 승리!':' wins!'):'の勝ち！')
@@ -2042,6 +2084,7 @@ function inspectSide(side){
 }
 let returnLevel
 function home(){
+ sound.background(false)
  discardReplay()
  discardPause()
  if(returnLevel!=null){
@@ -2058,7 +2101,7 @@ function home(){
  statusBar();modal.close();$('play').hidden=true;$('home').hidden=false
  if(updateReady)location.reload()
 }
-function resume(){discardPause();field.classList.remove('paused');modal.close();last=performance.now();active=true;syncScreen();scheduleFrame()}
+function resume(){sound.background(true);sound.cue(elapsed?'resume':'start');discardPause();field.classList.remove('paused');modal.close();last=performance.now();active=true;syncScreen();scheduleFrame()}
 function reportPlay(outcome){
  if(!usage.enabled)return
  const {total,seen,independent,improved,first}=courseProgress()
@@ -2074,6 +2117,9 @@ function finish(title='ゲームオーバー'){
  const card=resultCard({points,maxCombo,ok,ng,elapsed},!Number.isFinite(durationLimit),!scored)
  if(!scored){
   scored=true
+  sound.background(false)
+  const best=data.bests[recordKey(data.duration)]
+  sound.cue(points&&best&&points>best.score?'record':title==='ゲームオーバー'?'end':'finish')
   data.lessons.movieResults=Math.min(2,(data.lessons.movieResults||0)+1)
   statsStore.score(points,maxCombo)
   reportPlay(title==='ゲームオーバー'?'game_over':title==='プレイ結果'?'manual':'cleared')
@@ -2114,6 +2160,7 @@ function pause(){
  if(!active){if(waiting)pause();return}
  statsStore.flush()
  active=false;syncScreen()
+ sound.background(false);sound.cue('pause')
  field.classList.add('paused')
  savePause()
  pauseMenu()
@@ -2139,6 +2186,7 @@ function pauseMenu(){
  }
  function adjust(delta){
   const fraction=Math.max(0,due-elapsed)/currentPace().interval
+  sound.cue(delta>0?'faster':'slower')
   data[speedKey()]+=delta
   due=elapsed+fraction*currentPace().interval
   display();updateGauge();save();savePause()
