@@ -586,3 +586,11 @@ import {beginnerStart,beginnerPool,beginnerAttempt} from './engine.mjs'
  assert.deepEqual(pace('beginner',10000),pace('beginner',20))
  setDifficulty('normal')
 }
+
+import {appWindow,platform} from './install.mjs'
+assert.equal(appWindow({standalone:true},()=>({matches:false})),true)
+assert.equal(appWindow({},q=>({matches:q==='(display-mode: standalone)'})),true)
+assert.equal(appWindow({},()=>({matches:false})),false)
+assert.equal(platform({userAgent:'Macintosh',maxTouchPoints:5}),'ios')
+assert.equal(platform({userAgent:'Android'}),'android')
+assert.equal(platform({userAgent:'Macintosh',maxTouchPoints:0}),'desktop')

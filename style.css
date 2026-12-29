@@ -363,7 +363,7 @@ dialog:has(.recap,.emptyGroup) .popupBody{flex:1}
 @keyframes adviceLetter{from{color:transparent}to{color:inherit}}
 
 /* Keep the dialog and controls fixed while the result grows from the top. */
-dialog:has(.resultCard,#options)>h2:focus{outline:none}
+dialog:has(.resultCard,#options,#installGuide)>h2:focus{outline:none}
 .popupBody:has(.resultCard){overflow-anchor:none}
 .popupBody[data-stage="score"]>:not(.resultCard),
 .popupBody[data-stage="comment"]>:not(.resultCard,.advice),
@@ -404,3 +404,16 @@ html[lang=en] #seating label{justify-content:start;gap:8px}
 .studyLanguages button{margin:0;flex:1;min-width:0;padding:6px 2px 9px;font-size:14px;background:#e4f0ff}
 .studyLanguages button[aria-pressed=true]{color:white;background:#224480;box-shadow:inset 0 -4px #163063,0 3px var(--ink)}
 .historyTop:has(+.studyLanguages){padding-bottom:9px;border:0}
+#installGuide{text-align:left;font-size:14px;line-height:1.55}
+.installIntro{display:flex;gap:12px;align-items:center;padding:10px;background:#e4f2ff;border-radius:12px}
+.installIntro img{width:54px;border-radius:12px}
+#installGuide ol{padding:0;counter-reset:step;margin:12px 0}
+#installGuide li{list-style:none;position:relative;padding:5px 0 7px 34px;min-height:32px}
+#installGuide li:before{counter-increment:step;content:counter(step);position:absolute;left:0;top:4px;width:25px;line-height:25px;border-radius:50%;background:#224480;color:white;text-align:center}
+#installGuide svg{vertical-align:middle;margin-right:5px}
+#installGuide summary{color:#145592;cursor:pointer}
+#installGuide .installNote{font-size:12px;color:#415370;margin:10px 0 4px}
+#installGuide .browserHelp{background:#fff2bd;padding:8px;border-radius:10px}
+#installGuide label{justify-content:center;gap:8px;padding:9px 0;font-size:13px}
+#hideGuide{width:18px;height:18px;accent-color:#224480}
+#installSettings{background:#e4f0ff;font-size:15px;padding:8px}

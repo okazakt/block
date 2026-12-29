@@ -1,3 +1,4 @@
+import {installGuide} from './install.mjs'
 import * as EN from './en.mjs'
 import {languageFor,adultCourses,childCourses,showReadings,reading,guides,labels as childLabels} from './kids.mjs'
 import {progressResult,courses,koreanCourses,studyAdvice,buildCourse,japaneseDisplay} from './courses.mjs'
@@ -229,7 +230,7 @@ function popup(title,body,buttons={'閉じる':()=>modal.close()}){
  actions.firstChild.className='yellow'
  const content=modal.querySelector('.popupBody')
  const result=content.querySelector('.resultCard')
- if(result||content.querySelector('#options')){
+ if(result||content.querySelector('#options,#installGuide')){
   // Otherwise showModal can focus the first summary and scroll past the score.
   const heading=modal.firstElementChild
   heading.tabIndex=-1
@@ -279,10 +280,12 @@ $('help').onclick=()=>en?popup('遊び方',enKids?EN.kidsHelp:EN.help):child?pop
 <li>時間制は指定時間まで生き残ればクリア。対戦は個人の学習履歴を使いません。${duelRule}</li></ol>`)
 data.mix??={...defaultMix}
 const mixNames={fresh:'新規単語',quick:'即答',answered:'通常正解',expired:'時間切れ',ng:'誤答',hinted:'ヒント後正解'}
+const installation=installGuide({modal,popup,settings,en,child})
 function settings(){
  popup('設定','<button id="settingsLanguage"></button><h3>'+(en?'Practice priorities · Solo':child?'でやすさ｜ひとり':'出題優先度｜ひとり用')+'</h3><div id="mix"></div><small id="mixNote"></small><div id="sourceRow"></div>')
  $('settingsLanguage').textContent='🌐 '+(en?'Language':child?'ことば':'言語')+'　'+data.language
  $('settingsLanguage').onclick=()=>openLanguage(settings)
+ installation.addSettings($('settingsLanguage'))
  const sliders=[]
  function refresh(){
   const total=Object.values(data.mix).reduce((sum,w)=>sum+w,0)
@@ -2061,5 +2064,7 @@ Promise.all(['conflicts.json','senses.json','packs/counts.json','packs/progress.
   mode(!!saved.duel)
   for(const key of Object.keys(choices))if(key!=='level'||returnLevel==null)bindChoice($(key),key)
   await loadGame(saved)
+ }else if(!modal.open){
+  installation.start()
  }
 }).catch(()=>popup('教材を読み込めません',(en?'Check your internet connection and reload.':'通信を確認し、再読み込みしてください。')))
