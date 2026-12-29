@@ -136,3 +136,8 @@ Adapted selections, shortened and supplemented translations, romanization,
 kana, emoji and matching restrictions. Text and adapted Korean course data
 are licensed under CC BY-SA 2.0 KR https://creativecommons.org/licenses/by-sa/2.0/kr/
 No endorsement is implied. No dictionary audio or images are included.
+
+한국어 화면의 일본어와 영어 어휘는 위의 한국어기초사전 기반 자료를 재구성했습니다.
+일본어 읽기(packs/ko-ja-readings.json)는 SudachiPy와 SudachiDict를 사용해 생성하고
+일부 표기를 수정했습니다. 한국어 가공 어휘 자료는 CC BY-SA 2.0 KR을 따릅니다.
+https://creativecommons.org/licenses/by-sa/2.0/kr/

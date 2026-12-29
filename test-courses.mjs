@@ -156,7 +156,7 @@ import {languageFor,adultCourses,childCourses,showReadings} from './kids.mjs'
 assert.deepEqual(adultCourses(courses).map(([id])=>id),[21,22,31,32,33,34,41,42,43,47,45,46,44,51,52,62,70])
 assert.equal(languageFor(null,['en-US','ja-JP']),'EN')
 assert.equal(languageFor('JPこども',['ja']),'JPこども')
-assert.equal(languageFor('invalid',['ko']),'JP')
+assert.equal(languageFor('invalid',['ko']),'KO')
 const kana='あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわをん'
 for(const key of ['K1','K2']){
  const script=text=>key==='K1'?text:text.replace(/[ぁ-ん]/gu,c=>String.fromCharCode(c.charCodeAt(0)+96))
@@ -227,3 +227,21 @@ for(const [, ,key] of [...kidsKorean,...englishKidsKorean]){
 assert.equal(new Map(progress.EKHC).get('개'),'🐶 gae')
 assert.equal(new Map(progress.KRC).get('개'),'いぬ')
 assert.equal(json('packs/EK1').find(([w])=>w==='학교')[3],'hakgyo')
+
+import * as KO from './ko.mjs'
+assert.equal(languageFor(null,['ko-KR','en']),'KO')
+assert.equal(languageFor('KO-kids',['ja']),'KO-kids')
+const koReads=json('packs/ko-ja-readings')
+for(const list of [[...KO.japanese,...KO.english],[...KO.kidsJapanese,...KO.kidsEnglish,...KO.hangul]]){
+ assert.equal(new Set(list.map(r=>r[0])).size,list.length)
+ for(const [id,name,packs] of list){
+  const parts=packs.split(' ').map(k=>KO.localizePack(json('packs/'+k),KO.needsReading(id)?koReads:null))
+  const deck=buildCourse(id,parts,conflicts,senses)
+  assert.equal(deck[0].length,parts.flat().length,name)
+  for(const v of deck[0])assert(!v.reading)
+  if(KO.needsReading(id))for(const v of deck[1])assert.match(v.reading||v.label,/^[ぁ-んー]+$/,name+' '+v.label)
+  if(id===433)assert.equal(deck[1].find(v=>v.label==='学校').reading,'がっこう')
+  if(id===442||id===512)assert.equal(deck[0].length,3800)
+  assert(initial(deck,true).length>0)
+ }
+}

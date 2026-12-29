@@ -40,7 +40,7 @@ export function buildCourse(id,parts,conflicts,senses){
    tile.verbBase=deck[0][i].verbBase=rows[i].base
   }
   tile.originalLabel=tile.label
-  if(rows[i].reading)deck[id>=200?0:1][i].reading=rows[i].reading
+  if(rows[i].reading)deck[id>=200&&id<400?0:1][i].reading=rows[i].reading
   if(id<100)tile.label=japaneseDisplay(tile.label)
  }
  return deck

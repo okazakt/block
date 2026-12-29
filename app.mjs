@@ -1,3 +1,4 @@
+import * as KO from './ko.mjs'
 import {installGuide} from './install.mjs'
 import * as EN from './en.mjs'
 import {languageFor,adultCourses,childCourses,showReadings,reading,guides,labels as childLabels} from './kids.mjs'
@@ -32,7 +33,7 @@ function storageWarning(failed){
  const warning=document.createElement('div')
  warning.id='saveWarning'
  warning.setAttribute('role','alert')
- warning.textContent=(en?'Unable to save. Check available space and browser storage.':'保存できませんでした。空き容量とブラウザの保存設定をご確認ください。')
+ warning.textContent=(ko?'저장 공간과 브라우저 설정을 확인해 주세요.':en?'Unable to save. Check available space and browser storage.':'保存できませんでした。空き容量とブラウザの保存設定をご確認ください。')
  document.body.append(warning)
 }
 function save(){
@@ -51,11 +52,13 @@ data.language=languageFor(data.language,navigator.languages?.length?navigator.la
 import {telemetry} from './telemetry.mjs'
 const usage=telemetry(data.language)
 const child=data.language==='JPこども'
-const enKids=data.language==='EN-kids'
-const en=enKids||data.language==='EN'
+const koKids=data.language==='KO-kids'
+const ko=koKids||data.language==='KO'
+const enKids=data.language==='EN-kids'||koKids
+const en=ko||enKids||data.language==='EN'
 const jp=data.language==='JP'
-const kidsLanguage=id=>id==='JPこども'||id==='EN-kids'
-if(jp||data.language==='EN'){
+const kidsLanguage=id=>id==='JPこども'||id==='EN-kids'||id==='KO-kids'
+if(jp||data.language==='EN'||data.language==='KO'){
  const publisher=document.querySelector('meta[name="google-adsense-account"]')?.content
  if(publisher){
   const ads=document.createElement('script')
@@ -70,21 +73,23 @@ if(!Object.hasOwn(data.difficultyByLanguage,data.language)&&kidsLanguage(data.la
 data.difficultyByLanguage[data.language]=data.difficulty
 setDifficulty(data.difficulty)
 const beginner=()=>data.difficulty==='beginner'
-const target=()=>data.level>=200?'ko':'en'
-const primary=enKids?EN.kidsCourses:en?EN.englishCourses:child?childCourses(courses):adultCourses(courses)
-const korean=enKids?englishKidsKorean:en?englishKorean:child?kidsKorean:koreanCourses
-const ranges=[...primary,...korean]
+const targetOf=id=>id>=400?KO.target(id):id>=200?'ko':'en'
+const target=()=>targetOf(data.level)
+const primary=ko?(koKids?KO.kidsJapanese:KO.japanese):enKids?EN.kidsCourses:en?EN.englishCourses:child?childCourses(courses):adultCourses(courses)
+const secondary=ko?(koKids?KO.kidsEnglish:KO.english):enKids?englishKidsKorean:en?englishKorean:child?kidsKorean:koreanCourses
+const groupsByLanguage=ko?{ja:primary,english:secondary,...(koKids?{hangul:KO.hangul}:{})}:{en:primary,ko:secondary}
+const ranges=Object.values(groupsByLanguage).flat()
 const rangeName=()=>(ranges.find(([id])=>id===data.level)??courses.find(([id])=>id===data.level))[1]
-const ui=text=>en?EN.labels[text]??text:child?childLabels[text]??text:text
-const kanaGame=()=>[15,16,103,104,105].includes(data.level)
-const courseById=id=>[...courses,...koreanCourses,...englishKorean,...kidsKorean,...englishKidsKorean,...EN.englishCourses,...EN.kidsOnly].find(([key])=>key===id)
-const columns=()=>target()==='ko'?(en?['Korean',isKoreanPicture(data.level)?'Picture':'English']:[child?'かんこくご':'韓国語',isKoreanPicture(data.level)?(child?'え':'絵・読み'):child?'ひらがな':'日本語']):en?(kanaGame()?['Picture','Name']:EN.guidedKana(data.level)?['Picture','Kana']:EN.isKanji(data.level)?['Kanji','Reading']:['English','Japanese']):kanaGame()?['え','なまえ']:child?['えいご','にほんご']:['英単語','和訳']
+const ui=text=>ko?KO.labels[text]??text:en?EN.labels[text]??text:child?childLabels[text]??text:text
+const kanaGame=()=>[15,16,103,104,105,403,404,501].includes(data.level)
+const courseById=id=>[...KO.courses,...courses,...koreanCourses,...englishKorean,...kidsKorean,...englishKidsKorean,...EN.englishCourses,...EN.kidsOnly].find(([key])=>key===id)
+const columns=()=>ko?KO.columns(data.level):target()==='ko'?(en?['Korean',isKoreanPicture(data.level)?'Picture':'English']:[child?'かんこくご':'韓国語',isKoreanPicture(data.level)?(child?'え':'絵・読み'):child?'ひらがな':'日本語']):en?(kanaGame()?['Picture','Name']:EN.guidedKana(data.level)?['Picture','Kana']:EN.isKanji(data.level)?['Kanji','Reading']:['English','Japanese']):kanaGame()?['え','なまえ']:child?['えいご','にほんご']:['英単語','和訳']
 let readings
 $('language').textContent='🌐 '+data.language
 $('language').onclick=()=>openLanguage()
 function openLanguage(back=()=>modal.close()){
  popup('ことば / Language','<div id="options"></div>',{'戻る':back})
- for(const [id,title] of [['JP','JP　日本語'],['JPこども','JPこども　にほんご'],['EN','EN　English'],['EN-kids','EN-kids　English']]){
+ for(const [id,title] of [['JP','JP　日本語'],['JPこども','JPこども　にほんご'],['EN','EN　English'],['EN-kids','EN-kids　English'],['KO','KO　한국어'],['KO-kids','KO-kids　어린이']]){
   const b=document.createElement('button')
   b.textContent=title
   b.setAttribute('aria-pressed',id===data.language)
@@ -96,7 +101,7 @@ function openLanguage(back=()=>modal.close()){
    const saved=data.difficultyByLanguage[id]
    data.difficulty=Object.hasOwn(difficulties,saved)?saved:kidsLanguage(id)?'beginner':'easy'
    data.language=id
-   data.level=data.levels[id]??(id==='EN-kids'?105:id==='EN'?101:id==='JP'?31:15)
+   data.level=data.levels[id]??(id==='KO'?401:id==='KO-kids'?601:id==='EN-kids'?105:id==='EN'?101:id==='JP'?31:15)
    save()
    if(kidsLanguage(id)&&usage.eligible){
     for(const button of $('options').children)button.disabled=true
@@ -117,27 +122,28 @@ if(child){
 }
 if(en){
  if(enKids)document.body.classList.add('kids')
- document.documentElement.lang='en'
- document.title='PairWords | Word Matching Game'
- document.querySelector('.tag').textContent='Word Matching Game'
- for(const [id,label] of Object.entries({solo:'Solo',duel:'Two players',help:'How to play',stats:enKids?'My progress':'History',settings:'Settings',start:enKids?'▶ Play':'▶ Start',cancelSelection:'Clear ×'}))$(id).lastChild.textContent=label
- $('score').parentElement.firstChild.textContent='Score'
- $('pause').setAttribute('aria-label','Pause')
+ document.documentElement.lang=ko?'ko':'en'
+ document.title=ko?'PairWords | 낱말 짝 맞추기':'PairWords | Word Matching Game'
+ document.querySelector('.tag').textContent=ko?'낱말 짝 맞추기':'Word Matching Game'
+ for(const [id,label] of Object.entries(ko?{solo:'혼자 하기',duel:'둘이 하기',help:'게임 방법',stats:'학습 기록',settings:'설정',start:'▶ 시작',cancelSelection:'선택 취소 ×'}:{solo:'Solo',duel:'Two players',help:'How to play',stats:enKids?'My progress':(ko?'학습 기록':'History'),settings:(ko?'설정':'Settings'),start:enKids?'▶ Play':(ko?'▶ 시작':'▶ Start'),cancelSelection:'Clear ×'}))$(id).lastChild.textContent=label
+ $('score').parentElement.firstChild.textContent=ko?'점수':(ko?'점수':'Score')
+ $('pause').setAttribute('aria-label',(ko?'일시 정지':'Pause'))
 }
+if(ko)$('skip').firstChild.textContent='건너뛰기 '
 const choices={
  duelMode:['対戦形式',[['fixed','5ラウンド'],['survival','エンドレス']]],
  level:['学習範囲',ranges],
  difficulty:['難易度',Object.entries(difficulties).map(([key,d])=>[key,d.label])],
  duration:['モード',[[5,'5分間'],[10,'10分間'],[0,'サバイバル'],['endless','エンドレス']]]
 }
-if(!ranges.some(([id])=>id===data.level))data.level=enKids?105:en?101:child?15:31
+if(!ranges.some(([id])=>id===data.level))data.level=koKids?601:ko?401:enKids?105:en?101:child?15:31
 let packCounts,progressKeys
 function languageTabs(anchor,current,select,all=false){
  const tabs=document.createElement('div')
  tabs.className='studyLanguages'
  tabs.setAttribute('role','group')
- tabs.setAttribute('aria-label',en?'Study language':'学習言語')
- for(const [key,label] of [['all',en?'All':child?'ぜんぶ':'すべて'],['en',en?(enKids?'English & Japanese':'Japanese'):child?'かな・えいご':'英語'],['ko',en?'Korean':child?'かんこくご':'韓国語']]){
+ tabs.setAttribute('aria-label',en?(ko?'학습 언어':'Study language'):'学習言語')
+ for(const [key,label] of ko?[['all','전체'],['ja','일본어'],['english','영어'],...(koKids?[['hangul','한글']]:[])]:[['all',en?'All':child?'ぜんぶ':'すべて'],['en',en?(enKids?'English & Japanese':'Japanese'):child?'かな・えいご':'英語'],['ko',en?'Korean':child?'かんこくご':'韓国語']]){
   if(key==='all'&&!all)continue
   const b=document.createElement('button')
   b.textContent=label
@@ -161,39 +167,39 @@ function bindChoice(button,key,back=()=>modal.close()){
     data.targets??={}
     data.targets[data.language+target()]=data.level
     const last=data.targets[data.language+to]??(jp?data.targets[to]:null)
-    data.level=ranges.some(([id])=>id===last&&(id>=200)===(to==='ko'))?last:to==='ko'?korean[0][0]:jp?31:primary[0][0]
+    data.level=ranges.some(([id])=>id===last&&targetOf(id)===to)?last:jp&&to==='en'?31:groupsByLanguage[to][0][0]
     save()
     bindChoice(button,key,back)
     button.click()
    })
   }
-  if(key==='level'&&((jp&&target()==='en')||data.language==='EN')){
+  if(key==='level'&&((jp&&target()==='en')||data.language==='EN'||data.language==='KO')){
    const invite=document.createElement('button')
    invite.id='kidsInvite'
-   invite.textContent=en?"🌐 For kids’ courses, choose EN-kids in Language ›":'🌐 こども向け教材は言語選択で「JPこども」を選んでください ›'
+   invite.textContent=ko?'🌐 어린이용 학습은 언어에서 KO-kids를 선택하세요 ›':en?"🌐 For kids’ courses, choose EN-kids in Language ›":'🌐 こども向け教材は言語選択で「JPこども」を選んでください ›'
    invite.onclick=()=>openLanguage(()=>button.click())
    $('options').before(invite)
   }
   const totals=key==='level'&&progressKeys?packProgress():null
   for(const [value,label] of options){
-   if(key==='level'&&(value>=200)!==(target()==='ko'))continue
+   if(key==='level'&&targetOf(value)!==target())continue
    const option=document.createElement('button')
    option.textContent=ui(label)
    if(key==='difficulty'&&value==='beginner'){
     const desc=document.createElement('small')
-    desc.textContent=en?'Start with 5 pairs. Learn more as you go.':child?'5くみから ゆっくり ふえるよ':'5組から開始。正解が安定すると1組ずつ追加'
+    desc.textContent=en?(ko?'5쌍부터 천천히 늘려요.':'Start with 5 pairs. Learn more as you go.'):child?'5くみから ゆっくり ふえるよ':'5組から開始。正解が安定すると1組ずつ追加'
     option.append(desc)
    }
    if(key==='duration'&&(value===0||value==='endless')){
     const desc=document.createElement('small')
-    desc.textContent=en?(value===0?'Speeds up as you play':'Pause to change speed'):child?(value===0?'だんだん はやくなる':'はやさを かえられる'):value===0?'時間無制限・自動で加速':'時間無制限・ポーズで速度調整'
+    desc.textContent=en?(value===0?(ko?'점점 빨라져요':'Speeds up as you play'):(ko?'쉬는 동안 속도 조절':'Pause to change speed')):child?(value===0?'だんだん はやくなる':'はやさを かえられる'):value===0?'時間無制限・自動で加速':'時間無制限・ポーズで速度調整'
     option.append(desc)
    }
    if(key==='level'&&value===44)option.className='fullHighSchool'
    if(key==='level'&&packCounts){
     const desc=document.createElement('small')
     const parts=courseById(value)[2].split(' ')
-    desc.textContent=parts.reduce((sum,k)=>sum+packCounts[k],0).toLocaleString('ja-JP')+(en?' pairs':child?' くみ':' 組')
+    desc.textContent=parts.reduce((sum,k)=>sum+packCounts[k],0).toLocaleString('ja-JP')+(en?(ko?'쌍':' pairs'):child?' くみ':' 組')
     option.append(desc)
     if(totals){
      const bar=document.createElement('span')
@@ -201,7 +207,7 @@ function bindChoice(button,key,back=()=>modal.close()){
      const counts=Object.fromEntries(entries.map(([k])=>[k,parts.reduce((n,id)=>n+totals[id][k],0)]))
      bar.innerHTML=segments(counts)
      bar.setAttribute('role','img')
-     bar.setAttribute('aria-label',entries.map(([k,name])=>ui(name)+' '+counts[k]+(en?' pairs':'組')).join('、'))
+     bar.setAttribute('aria-label',entries.map(([k,name])=>ui(name)+' '+counts[k]+(en?(ko?'쌍':' pairs'):'組')).join('、'))
      option.append(bar)
     }
    }
@@ -224,9 +230,9 @@ function bindChoice(button,key,back=()=>modal.close()){
     note.textContent=en?'Readings in Latin letters are a guide to pronunciation.':child?'カタカナは よみかたの めやすだよ。':'カタカナは発音の目安です。すべては入門・初級・中級の語彙をまとめた範囲です。'
     $('options').before(note)
    }
-   else if(en){
+   else if(en&&(!ko||target()==='ja')){
     const note=document.createElement('small')
-    note.textContent='Try 🐶 inu → いぬ first, then 🐶 → いぬ.'
+    note.textContent=ko?'🐶 inu → いぬ 순서로 익힌 뒤 그림만 보고 맞혀 보세요.':'Try 🐶 inu → いぬ first, then 🐶 → いぬ.'
     $('options').before(note)
    }
    selected.scrollIntoView({block:'nearest'})
@@ -235,7 +241,7 @@ function bindChoice(button,key,back=()=>modal.close()){
 }
 for(const key of Object.keys(choices))bindChoice($(key),key)
 
-const date=t=>t?new Date(t).toLocaleString(en?'en-US':'ja-JP'):'—'
+const date=t=>t?new Date(t).toLocaleString(en?(ko?'ko-KR':'en-US'):'ja-JP'):'—'
 const clock=t=>[Math.floor(t/60000),Math.floor(t/1000)%60].map(v=>String(v).padStart(2,'0')).join(':')
 function popup(title,body,buttons={'閉じる':()=>modal.close()}){
  modal.classList.remove('history')
@@ -275,11 +281,11 @@ function award(score,player='',isCombo=false){
  records[key]={score,player,time:Date.now()}
  save()
  if(!score)return ''
- const title=en?(isCombo?'New combo record!':'New high score!'):child?(isCombo?'さいこうコンボ！':'さいこうてん！'):isCombo?(old?'最高コンボ更新！':'初コンボ記録おめでとう！'):(old?'最高得点更新！':'初記録おめでとう！')
- const unit=isCombo?' COMBO':en?' pts':child?' てん':' 点'
+ const title=en?(isCombo?(ko?'최고 콤보 달성!':'New combo record!'):(ko?'최고 점수 달성!':'New high score!')):child?(isCombo?'さいこうコンボ！':'さいこうてん！'):isCombo?(old?'最高コンボ更新！':'初コンボ記録おめでとう！'):(old?'最高得点更新！':'初記録おめでとう！')
+ const unit=isCombo?' COMBO':en?(ko?'점':' pts'):child?' てん':' 点'
  return '<div class="award" role="status">★ '+(player?player+'　':'')+title+'<small>'+numberText(score)+unit+(old?(en?'  +':child?'　まえより ＋':'　前回より ＋')+numberText(score-old.score)+unit:'')+'</small></div>'
 }
-$('help').onclick=()=>en?popup('遊び方',enKids?EN.kidsHelp:EN.help):child?popup('あそびかた','<p>かんこくごは 개 と 🐶 ケ、🐶、いぬ を あわせよう！</p><p>🐶 ↔ いぬ　🐱 ↔ ネコ</p><p>えと おなじ なまえを さがそう。</p><p>🍎 apple ＋ りんご</p><p>えいごでは、みずいろと ピンクの ペアを さがそう。うえで まっている あいだも おせるよ。</p><p>いしに なったら、いしと みどりに ひかる あいてを おしてね。Ⅱで ひとやすみ。</p>'):popup('遊び方',`<span class="sample">${target()==='ko'?'사과':'apple'}</span> ＋ <span class="sample jp">りんご</span><ol>
+$('help').onclick=()=>ko?popup('遊び方',KO.help):en?popup('遊び方',enKids?EN.kidsHelp:EN.help):child?popup('あそびかた','<p>かんこくごは 개 と 🐶 ケ、🐶、いぬ を あわせよう！</p><p>🐶 ↔ いぬ　🐱 ↔ ネコ</p><p>えと おなじ なまえを さがそう。</p><p>🍎 apple ＋ りんご</p><p>えいごでは、みずいろと ピンクの ペアを さがそう。うえで まっている あいだも おせるよ。</p><p>いしに なったら、いしと みどりに ひかる あいてを おしてね。Ⅱで ひとやすみ。</p>'):popup('遊び方',`<span class="sample">${target()==='ko'?'사과':'apple'}</span> ＋ <span class="sample jp">りんご</span><ol>
 <li>「学習範囲」の上部で英語と韓国語を切り替えられます。履歴や分析のタブは次のプレイに影響しません。</li>
 <li>ハングル入門では「개」と「🐶 ケ」を、練習では「개」と「🐶」を合わせます。カタカナは発音の目安です。</li>
 <li>青と赤から同じ意味のペアを選ぼう。上の待機中なら100点、落下中は90点、着地後は残り時間に応じて89〜2点です。</li>
@@ -298,10 +304,10 @@ $('help').onclick=()=>en?popup('遊び方',enKids?EN.kidsHelp:EN.help):child?pop
 <li>時間制は指定時間まで生き残ればクリア。対戦は個人の学習履歴を使いません。${duelRule}</li></ol>`)
 data.mix??={...defaultMix}
 const mixNames={fresh:'新規単語',quick:'即答',answered:'通常正解',expired:'時間切れ',ng:'誤答',hinted:'ヒント後正解'}
-const installation=installGuide({modal,popup,settings,en,child})
+const installation=installGuide({modal,popup,settings,en,child,ko})
 function settings(){
- popup('設定','<button id="settingsLanguage"></button><h3>'+(en?'Practice priorities · Solo':child?'でやすさ｜ひとり':'出題優先度｜ひとり用')+'</h3><div id="mix"></div><small id="mixNote"></small><div id="sourceRow"></div>')
- $('settingsLanguage').textContent='🌐 '+(en?'Language':child?'ことば':'言語')+'　'+data.language
+ popup('設定','<button id="settingsLanguage"></button><h3>'+(en?(ko?'혼자 하기 · 출제 비중':'Practice priorities · Solo'):child?'でやすさ｜ひとり':'出題優先度｜ひとり用')+'</h3><div id="mix"></div><small id="mixNote"></small><div id="sourceRow"></div>')
+ $('settingsLanguage').textContent='🌐 '+(en?(ko?'언어':'Language'):child?'ことば':'言語')+'　'+data.language
  $('settingsLanguage').onclick=()=>openLanguage(settings)
  installation.addSettings($('settingsLanguage'))
  const sliders=[]
@@ -311,7 +317,7 @@ function settings(){
    input.value=data.mix[key]
    output.textContent=input.value+'　'+(total?(100*input.value/total).toFixed(1)+'%':'—')
   }
-  $('mixNote').textContent=en?'Higher values make these pairs appear more often. Set all to zero to use the defaults. Early means matched before landing.':child?'すうじが おおきいほど よく でるよ。':(total?'重み 0〜10 と配分の目安。':'全項目が0のため標準配分を使います。')+'直近の結果で分類します。即答は着地前、通常正解は着地後からヒント前です。出せる分類に配分し、候補がなければ他の単語で補います。ペアの補充と同じゲーム内の再出題は別枠です。'
+  $('mixNote').textContent=en?(ko?'숫자가 클수록 자주 나와요. 모두 0이면 기본값을 사용해요. 내려앉기 전에 맞히면 즉답이에요.':'Higher values make these pairs appear more often. Set all to zero to use the defaults. Early means matched before landing.'):child?'すうじが おおきいほど よく でるよ。':(total?'重み 0〜10 と配分の目安。':'全項目が0のため標準配分を使います。')+'直近の結果で分類します。即答は着地前、通常正解は着地後からヒント前です。出せる分類に配分し、候補がなければ他の単語で補います。ペアの補充と同じゲーム内の再出題は別枠です。'
  }
  for(const [key,name] of Object.entries(mixNames)){
   const label=document.createElement('label'),input=document.createElement('input'),output=document.createElement('output')
@@ -322,28 +328,28 @@ function settings(){
  }
  refresh()
  const defaults=document.createElement('button')
- defaults.textContent=child?'もとに もどす':(en?'Reset priorities':'出題優先度を初期値に戻す')
+ defaults.textContent=child?'もとに もどす':(en?(ko?'출제 비중 초기화':'Reset priorities'):'出題優先度を初期値に戻す')
  defaults.onclick=()=>{data.mix={...defaultMix};refresh();save()}
  $('sourceRow').append(defaults)
  const sourceButton=document.createElement('button')
- sourceButton.textContent=(child?'きょうざいについて':(en?'Sources & licenses':'教材の出典・ライセンス'))
+ sourceButton.textContent=(child?'きょうざいについて':(en?(ko?'학습 자료 출처 및 이용 조건':'Sources & licenses'):'教材の出典・ライセンス'))
  sourceButton.onclick=showSources
  const reset=document.createElement('button')
- reset.textContent=child?'あそびかたを もういちど':(en?'Reset tutorials':'チュートリアルをリセット')
+ reset.textContent=child?'あそびかたを もういちど':(en?(ko?'도움말 다시 보기':'Reset tutorials'):'チュートリアルをリセット')
  reset.onclick=()=>{
   data.lessons={}
   save()
-  reset.textContent=(child?'つぎから また おしえるよ':(en?'Tutorials reset':'次のプレイから再案内します'))
+  reset.textContent=(child?'つぎから また おしえるよ':(en?(ko?'다음 게임부터 도움말이 나와요':'Tutorials reset'):'次のプレイから再案内します'))
   reset.disabled=true
  }
  const backup=document.createElement('button')
- backup.textContent=(child?'きろくの バックアップ':(en?'Back up or restore':'学習履歴のバックアップ・復元'))
+ backup.textContent=(child?'きろくの バックアップ':(en?(ko?'학습 기록 백업 및 복원':'Back up or restore'):'学習履歴のバックアップ・復元'))
  backup.onclick=backupMenu
  $('sourceRow').append(backup,sourceButton,reset)
  if(usage.eligible){
   const consent=document.createElement('button')
   consent.id='analyticsSettings'
-  consent.textContent=(en?'Analytics cookies':'分析用Cookie')+' · '+(usage.enabled?'ON':'OFF')
+  consent.textContent=(en?(ko?'분석용 쿠키':'Analytics cookies'):'分析用Cookie')+' · '+(usage.enabled?'ON':'OFF')
   consent.onclick=()=>analyticsChoice(settings)
   $('settingsLanguage').after(consent)
   consent.after(kidsAnalyticsNotice())
@@ -352,18 +358,18 @@ function settings(){
 function kidsAnalyticsNotice(){
  const note=document.createElement('p')
  note.className='kidsAnalyticsNotice'
- note.textContent=en?'Even if you agree, Google Analytics is off in Kids mode.':
+ note.textContent=en?(ko?'동의하셔도 어린이 모드에서는 Google 애널리틱스를 사용하지 않습니다.':'Even if you agree, Google Analytics is off in Kids mode.'):
   '同意済みでも、こどもモードではGoogle アナリティクスによる分析は行いません。'
  return note
 }
 function analyticsChoice(back){
  const choose=allow=>()=>{usage.choose(allow);back()}
- popup(en?'Analytics cookies':'分析用Cookie',(en?
-  'Help us improve the lessons and difficulty levels. May we use Google Analytics cookies? We measure solo course progress, errors and repeat visits. Without cookies, we still notify Google of app opens and switches to Kids. Change your choice anytime in Settings.':
+ popup(en?(ko?'분석용 쿠키':'Analytics cookies'):'分析用Cookie',(en?
+  (ko?'학습 자료와 난이도 개선을 위해 Google 애널리틱스 쿠키로 학습 진도, 오답 수, 재방문을 분석해도 될까요? 거부해도 앱 실행과 어린이 모드 전환은 쿠키 없이 Google에 알립니다. 설정에서 언제든 변경할 수 있어요.':'Help us improve the lessons and difficulty levels. May we use Google Analytics cookies? We measure solo course progress, errors and repeat visits. Without cookies, we still notify Google of app opens and switches to Kids. Change your choice anytime in Settings.'):
   '教材と難易度の改善にご協力ください。<p>Google アナリティクスのCookieを使って、学習の進み具合や誤答数、継続状況を分析してもよいですか？</p>')+
   (en?'':'<p>同意しない場合も、起動とこどもモードへの切り替えをCookieなしでGoogleに通知します。同意は設定からいつでも変更できます。</p>')+
-  '<p><a href="https://policies.google.com/technologies/partner-sites" target="_blank" rel="noreferrer">'+(en?'How Google uses data':'Googleのデータ利用について')+'</a></p>',
-  {[en?'No cookies':'同意しない']:choose(false),[en?'Agree (18+)':'同意する（18歳以上）']:choose(true)})
+  '<p><a href="https://policies.google.com/technologies/partner-sites" target="_blank" rel="noreferrer">'+(en?(ko?'Google의 데이터 사용 방법':'How Google uses data'):'Googleのデータ利用について')+'</a></p>',
+  {[en?(ko?'동의하지 않음':'No cookies'):'同意しない']:choose(false),[en?(ko?'동의함 (만 18세 이상)':'Agree (18+)'):'同意する（18歳以上）']:choose(true)})
  modal.querySelector('.popupBody a').parentElement.before(kidsAnalyticsNotice())
  modal.lastElementChild.firstChild.classList.remove('yellow')
 }
@@ -379,42 +385,42 @@ async function prepareBackup(){
 }
 function backupMenu(){
  releaseBackup()
- popup('学習データ','<div id="transfer">'+(en?'<p>Export your learning history and stats. Settings and personal records are excluded. Keep your file private.</p><button id="makeBackup">Create backup</button><button id="readBackup">Restore from file</button>':'<p>単語ごとの学習履歴、出題に使う学習結果、日・週・月の分析をまとめて保存します。</p><small>設定と最高得点は対象外です。ファイルには学習内容が含まれます。ご自身で保管してください。</small><button id="makeBackup">バックアップを作成</button><button id="readBackup">ファイルから復元</button>')+'<input id="backupFile" type="file" accept=".json,application/json" hidden></div>',{'設定に戻る':settings})
+ popup('学習データ','<div id="transfer">'+(ko?'<p>학습 기록과 통계를 저장합니다. 설정과 최고 기록은 제외됩니다. 파일을 안전하게 보관하세요.</p><button id="makeBackup">백업 만들기</button><button id="readBackup">파일로 복원</button>':en?'<p>Export your learning history and stats. Settings and personal records are excluded. Keep your file private.</p><button id="makeBackup">Create backup</button><button id="readBackup">Restore from file</button>':'<p>単語ごとの学習履歴、出題に使う学習結果、日・週・月の分析をまとめて保存します。</p><small>設定と最高得点は対象外です。ファイルには学習内容が含まれます。ご自身で保管してください。</small><button id="makeBackup">バックアップを作成</button><button id="readBackup">ファイルから復元</button>')+'<input id="backupFile" type="file" accept=".json,application/json" hidden></div>',{'設定に戻る':settings})
  $('makeBackup').onclick=async()=>{
   if(backupBusy)return
-  busyTransfer((en?'Preparing backup…':'ファイルを作成しています…'))
+  busyTransfer((en?(ko?'백업 준비 중…':'Preparing backup…'):'ファイルを作成しています…'))
   try{
    const blob=await exportProgress(await prepareBackup())
    downloadUrl=URL.createObjectURL(blob)
-   popup('バックアップ',en?'<p>Keep this JSON file for restoring your history.</p><a id="downloadBackup">Save file</a>':'<p>下のボタンから端末に保存してください。</p><a id="downloadBackup">ファイルを保存</a><small>復元にはこのJSONファイルを使います。</small>',{'戻る':backupMenu})
+   popup('バックアップ',ko?'<p>학습 기록을 복원할 때 이 파일이 필요합니다.</p><a id="downloadBackup">파일 저장</a>':en?'<p>Keep this JSON file for restoring your history.</p><a id="downloadBackup">Save file</a>':'<p>下のボタンから端末に保存してください。</p><a id="downloadBackup">ファイルを保存</a><small>復元にはこのJSONファイルを使います。</small>',{'戻る':backupMenu})
    const link=$('downloadBackup')
    link.href=downloadUrl
    link.download='pairwords-'+new Date().toISOString().slice(0,19).replaceAll(':','-')+'.json'
-  }catch{transferError((en?'Could not create the backup. Check storage.':'作成できませんでした。保存容量をご確認ください。'))}
+  }catch{transferError((en?(ko?'백업할 수 없습니다. 저장 공간을 확인해 주세요.':'Could not create the backup. Check storage.'):'作成できませんでした。保存容量をご確認ください。'))}
   finally{backupBusy=false}
  }
  $('readBackup').onclick=()=>$('backupFile').click()
  $('backupFile').onchange=async e=>{
   const file=e.target.files[0]
   if(!file||backupBusy)return
-  busyTransfer((en?'Checking file…':'ファイルを確認しています…'))
+  busyTransfer((en?(ko?'파일 확인 중…':'Checking file…'):'ファイルを確認しています…'))
   try{
    const {created,records}=await parseBackup(file)
    const count=studyRows(Object.fromEntries(records.history)).length
    const days=records.totals.filter(([key])=>key[0]==='*/*/*'&&key[1]==='day').length
-   popup('復元の確認',en?'<p>'+date(Date.parse(created))+' · '+count+' pairs · '+days+' days</p><p>This replaces all study history and stats. Back up your current data first.</p>':'<p>作成日　'+date(Date.parse(created))+'</p><strong>学習履歴 '+numberText(count)+'組　分析 '+numberText(days)+'日分</strong><p class="duelNote">現在の学習履歴と分析はすべてファイルの内容に置き換わります。元に戻すには、事前にバックアップを保存してください。</p>',{
+   popup('復元の確認',ko?'<p>'+date(Date.parse(created))+' · '+count+'쌍 · '+days+'일</p>모든 학습 기록과 통계가 교체됩니다. 먼저 백업해 주세요.':en?'<p>'+date(Date.parse(created))+' · '+count+' pairs · '+days+' days</p><p>This replaces all study history and stats. Back up your current data first.</p>':'<p>作成日　'+date(Date.parse(created))+'</p><strong>学習履歴 '+numberText(count)+'組　分析 '+numberText(days)+'日分</strong><p class="duelNote">現在の学習履歴と分析はすべてファイルの内容に置き換わります。元に戻すには、事前にバックアップを保存してください。</p>',{
     'キャンセル':backupMenu,
     '置き換えて復元':async()=>{
      if(backupBusy)return
-     busyTransfer((en?'Restoring…':'復元しています…'))
+     busyTransfer((en?(ko?'복원 중…':'Restoring…'):'復元しています…'))
      try{
       await restoreProgress(await prepareBackup(),data,records)
-      popup('復元しました',en?count+' pairs and statistics restored.':'<p>学習履歴 '+numberText(count)+'組と分析データを復元しました。</p>',{'学習履歴へ':openHistory,'設定へ':settings})
-     }catch{transferError((en?'Restore failed. Check storage.':'復元できませんでした。保存容量をご確認ください。'))}
+      popup('復元しました',ko?count+'쌍과 통계를 복원했어요.':en?count+' pairs and statistics restored.':'<p>学習履歴 '+numberText(count)+'組と分析データを復元しました。</p>',{'学習履歴へ':openHistory,'設定へ':settings})
+     }catch{transferError((en?(ko?'복원하지 못했습니다. 저장 공간을 확인해 주세요.':'Restore failed. Check storage.'):'復元できませんでした。保存容量をご確認ください。'))}
      finally{backupBusy=false}
     }
    })
-  }catch{transferError((en?'Invalid file. Choose a PairWords backup.':'このファイルは読み込めません。PairWordsで作成したバックアップを選んでください。'))}
+  }catch{transferError((en?(ko?'PairWords 백업 파일을 선택해 주세요.':'Invalid file. Choose a PairWords backup.'):'このファイルは読み込めません。PairWordsで作成したバックアップを選んでください。'))}
   finally{backupBusy=false}
  }
 }
@@ -424,7 +430,7 @@ function busyTransfer(message){
  modal.querySelector('.actions').hidden=true
 }
 function transferError(text){
- popup('学習データ','<p>'+text+(en?'</p><small>No records were changed.</small>':'</p><small>現在の記録は変更されていません。</small>'),{'戻る':backupMenu})
+ popup('学習データ','<p>'+text+(ko?'</p><small>학습 기록은 변경되지 않았습니다.</small>':en?'</p><small>No records were changed.</small>':'</p><small>現在の記録は変更されていません。</small>'),{'戻る':backupMenu})
 }
 async function showSources(){
  modal.classList.add('history')
@@ -433,10 +439,13 @@ async function showSources(){
  $('backSettings').focus()
  const panel=$('credits')
  if(en){
-  modal.querySelector('h2').textContent='Sources'
-  $('backSettings').textContent='Settings'
+  modal.querySelector('h2').textContent=(ko?'자료 출처':'Sources')
+  $('backSettings').textContent=(ko?'설정':'Settings')
  }
- const cards=en?[
+ const cards=ko?[
+  ['한국어 대역 어휘','국립국어원 한국어기초사전','어휘와 번역을 선별하고 수정했습니다. CC BY-SA 2.0 KR'],
+  ['일본어 읽기','PairWords · SudachiDict','자동 생성한 읽기에는 오류가 있을 수 있습니다. 그림은 기기에 따라 달라요.']
+ ]:en?[
   ['Korean','National Institute of Korean Language · Korean Basic Dictionary','Adapted vocabulary, English translations and pronunciation guides. CC BY-SA 2.0 KR.'],
   ['Japanese vocabulary','PairWords · WordNet · SudachiDict','Adapted from our school courses. Readings are machine-assisted. Levels are estimates, not exam classifications.'],
   ['Kana practice','PairWords','Picture drills use Japanese readings in Latin letters. Emoji appearance varies by device.']
@@ -451,7 +460,7 @@ async function showSources(){
   panel.append(card)
  }
  const details=document.createElement('details')
- details.innerHTML=en?'<summary>Sources and licenses (Japanese / English)</summary><pre>Loading…</pre>':'<summary>出典URL・利用条件の全文</summary><pre>読み込み中…</pre>'
+ details.innerHTML=ko?'<summary>출처 및 이용 조건 (일본어 / 영어)</summary><pre>불러오는 중…</pre>':en?'<summary>Sources and licenses (Japanese / English)</summary><pre>Loading…</pre>':'<summary>出典URL・利用条件の全文</summary><pre>読み込み中…</pre>'
  panel.append(details)
  const text=details.querySelector('pre')
  try{
@@ -459,15 +468,15 @@ async function showSources(){
   if(!response.ok)throw Error()
   text.textContent=await response.text()
  }catch{
-  text.textContent=(en?'Unable to load sources. Check your internet connection.':'全文を取得できませんでした。通信環境をご確認ください。')
+  text.textContent=(ko?'인터넷 연결을 확인해 주세요.':en?'Unable to load sources. Check your internet connection.':'全文を取得できませんでした。通信環境をご確認ください。')
  }
 }
 $('settings').onclick=settings
 const historyViews=[
- ['all','すべて',(en?'Most recent first':'最近出た単語から表示')],
- ['expired','時間切れ',(en?'Recent timeouts · hardest first':'直近で時間切れになった単語・苦手順')],
- ['ng','誤答',(en?'Recent mistakes · hardest first':'直近で間違えた単語・苦手順')],
- ['hinted','ヒント後',(en?'Matched after a hint · hardest first':'直近で点滅後に正解した単語・苦手順')]
+ ['all','すべて',(en?(ko?'최근 학습 순':'Most recent first'):'最近出た単語から表示')],
+ ['expired','時間切れ',(en?(ko?'시간 초과 · 어려운 순':'Recent timeouts · hardest first'):'直近で時間切れになった単語・苦手順')],
+ ['ng','誤答',(en?(ko?'오답 · 어려운 순':'Recent mistakes · hardest first'):'直近で間違えた単語・苦手順')],
+ ['hinted','ヒント後',(en?(ko?'힌트 후 정답 · 어려운 순':'Matched after a hint · hardest first'):'直近で点滅後に正解した単語・苦手順')]
 ]
 function historyDetail({labels,stats,result}){
  const detail=document.createElement('details')
@@ -480,11 +489,11 @@ function historyDetail({labels,stats,result}){
  detail.append(summary)
  const status=document.createElement('small')
  const latest={answered:'通常正解',quick:'即答',hinted:'ヒント後',expired:'時間切れ',ng:'誤答'}[result]||'未回答'
- status.textContent=en?'Latest · '+ui(latest):(child?'さいごの けっか　':stats.some(s=>s.legacy)?'旧版の合算記録　':'直近の結果　')+ui(latest)
+ status.textContent=en?(ko?'최근 결과 · ':'Latest · ')+ui(latest):(child?'さいごの けっか　':stats.some(s=>s.legacy)?'旧版の合算記録　':'直近の結果　')+ui(latest)
  detail.append(status)
  for(const s of stats){
   const info=document.createElement('small')
-  info.textContent=en?[s.label+' · Seen '+s.n+' times','Correct '+s.ok+' · Hinted '+(s.hinted||0),'Wrong '+s.ng+' · Timeouts '+(s.expired||0),'Last seen '+date(s.last),'Last correct '+date(s.success)].join('\n'):child?[
+  info.textContent=ko?[s.label+' · 출제 '+s.n+'회','정답 '+s.ok+' · 힌트 '+(s.hinted||0),'오답 '+s.ng+' · 시간 초과 '+(s.expired||0),'최근 학습 '+date(s.last),'최근 정답 '+date(s.success)].join('\n'):en?[s.label+' · Seen '+s.n+' times','Correct '+s.ok+' · Hinted '+(s.hinted||0),'Wrong '+s.ng+' · Timeouts '+(s.expired||0),'Last seen '+date(s.last),'Last correct '+date(s.success)].join('\n'):child?[
    s.label===labels[1]?reading(...labels,readings):s.label,
    'せいかい '+numberText(s.ok)+'かい　ヒントあり '+numberText(s.hinted||0)+'かい',
    'まちがい '+numberText(s.ng)+'かい　じかんぎれ '+numberText(s.expired||0)+'かい'
@@ -516,13 +525,13 @@ function showStudy(){
 }
 function openAnalysis(){
  const scope=viewing
- const levels=choices.level[1].filter(([id])=>scope==='all'||(id>=200)===(scope==='ko'))
+ const levels=choices.level[1].filter(([id])=>scope==='all'||targetOf(id)===scope)
  data.lastStudyScreen='analysis'
  save()
  modal.classList.add('history')
  analysisView(modal,statsStore,[
   ['全モード',choices.duration[1]],['全難易度',choices.difficulty[1]],['全学習範囲',levels]
- ].map(([name,values])=>[ui(name),values.map(([k,v])=>[k,ui(v)])]),openHistory,{high:data.bests,maxCombo:data.comboBests},ui,en,scope)
+ ].map(([name,values])=>[ui(name),values.map(([k,v])=>[k,ui(v)])]),openHistory,{high:data.bests,maxCombo:data.comboBests},ui,en,scope,ko)
  languageTabs(modal.querySelector('.historyTop'),scope,to=>{viewing=to;openAnalysis()},true)
  showStudy()
 }
@@ -539,18 +548,19 @@ function openHistory(){
   $('analysisOpen').textContent='ぶんせきへ'
  }
  if(en){
-  modal.querySelector('h2').textContent='History'
-  $('analysisOpen').textContent='Stats'
-  $('backHome').textContent='Home'
-  $('filters').setAttribute('aria-label','Filter history')
+  modal.querySelector('h2').textContent=(ko?'학습 기록':'History')
+  $('analysisOpen').textContent=(ko?'학습 분석':'Stats')
+  $('backHome').textContent=(ko?'홈으로':'Home')
+  $('filters').setAttribute('aria-label',(ko?'기록 필터':'Filter history'))
   modal.querySelector('.columns').innerHTML='<span>Prompt</span><span>Match</span>'
  }
  {
   languageTabs(modal.querySelector('.historyTop'),viewing,to=>{viewing=to;openHistory()})
-  if(viewing==='ko')modal.querySelector('.columns').innerHTML=en?'<span>Korean</span><span>Match</span>':child?'<span>かんこくご</span><span>こたえ</span>':'<span>韓国語</span><span>絵・読み・和訳</span>'
+  if(ko)modal.querySelector('.columns').innerHTML='<span>문제</span><span>짝</span>'
+  else if(viewing==='ko')modal.querySelector('.columns').innerHTML=en?'<span>Korean</span><span>Match</span>':child?'<span>かんこくご</span><span>こたえ</span>':'<span>韓国語</span><span>絵・読み・和訳</span>'
  }
- const koreanPairs=viewing==='ko'?new Set(korean.flatMap(([, ,packs])=>packs.split(' ').flatMap(k=>progressKeys[k]))):null
- const history=studyRows(data.history).filter(row=>koreanPairs?koreanPairs.has('0'+JSON.stringify(row.labels)):!/[가-힣]/.test(row.labels[0]))
+ const visiblePairs=ko||viewing==='ko'?new Set(groupsByLanguage[viewing].flatMap(([, ,packs])=>packs.split(' ').flatMap(k=>progressKeys[k]))):null
+ const history=studyRows(data.history).filter(row=>visiblePairs?visiblePairs.has('0'+JSON.stringify(row.labels)):!/[가-힣]/.test(row.labels[0]))
  for(const [key,label,note] of historyViews){
   const items=reviewList(history,key)
   const button=document.createElement('button')
@@ -577,7 +587,7 @@ function openHistory(){
     if(list.scrollTop+list.clientHeight>=list.scrollHeight-300)appendPage()
    }
    if(items.length)appendPage()
-   else list.textContent=key==='all'?(en?'Play a game to see your history here.':'プレイするとここに記録されます。'):en?'No matching records.':label+'の記録はありません。'
+   else list.textContent=key==='all'?(en?(ko?'게임을 하면 학습 기록이 여기에 나와요.':'Play a game to see your history here.'):'プレイするとここに記録されます。'):en?(ko?'해당 기록이 없어요.':'No matching records.'):label+'の記録はありません。'
    if(data.historyView!==key){data.historyView=key;save()}
   }
  }
@@ -669,7 +679,7 @@ function standardLayout(el,v){
   return {w:Math.max(54,Array.from(v.label.replace(/[\uFE0F\u20E3]/gu,'')).length*34+16),h:46}
  }
  let lines=[v.label]
- if(en&&target()==='ko'&&v.lang&&ctx.measureText(v.label).width>91){
+ if(en&&['ko','english'].includes(target())&&v.lang&&ctx.measureText(v.label).width>91){
   const words=v.label.split(' ')
   if(words.length>1){
    const splits=words.slice(1).map((_,i)=>[words.slice(0,i+1).join(' '),words.slice(i+1).join(' ')])
@@ -693,7 +703,7 @@ function standardLayout(el,v){
  return {w,h}
 }
 function tileLayout(el,v){
- if(!v.lang&&EN.guidedKana(data.level)&&v.label.includes(' ')){
+ if(!v.lang&&EN.guidedKana(ko?data.level-300:data.level)&&v.label.includes(' ')){
   const [picture,sound]=v.label.split(' ')
   const note=document.createElement('small')
   note.textContent=sound
@@ -706,7 +716,7 @@ function tileLayout(el,v){
   const textWidth=Math.ceil(ctx.measureText(sound).width)
   return {w:(stacked?Math.max(iconWidth,textWidth):iconWidth+textWidth+4)+18,h:stacked?maxTileHeight:46}
  }
- if(isKoreanPicture(data.level)&&v.lang){
+ if((isKoreanPicture(data.level)||data.level===601)&&v.lang){
   const [picture,hint]=v.label.split(' ')
   el.textContent=picture
   el.style.fontSize='26px'
@@ -774,6 +784,7 @@ function rangeSummary(counts,total){
   const ratio=percent>0&&percent<1?(en?'&lt;1%':'1%未満'):percent>99&&percent<100?(en?'&gt;99%':'99%超'):Math.round(percent)+'%'
   rows+='<li style="--tone:'+answerColors[key]+'"><span>'+ui(name)+'</span><b>'+numberText(n)+(en?'':child?'くみ':'組')+'</b><span>'+ratio+'</span></li>'
  }
+ if(ko)return '<footer class="rangeSummary"><b>'+label+' · '+numberText(total)+'쌍</b><div aria-hidden="true">'+segments(counts)+'</div><ul>'+rows+'</ul><small>각 짝의 최근 결과입니다. 시간 초과는 오답보다 우선합니다. 다시 도전하면 기록이 바뀝니다.</small></footer>'
  if(en)return '<footer class="rangeSummary"><b>'+label+' · '+numberText(total)+' pairs</b><div aria-hidden="true">'+segments(counts)+'</div><ul>'+rows+'</ul><small>Latest attempt per pair. A timeout takes priority over a mistake. Try the pair again to update its status.</small></footer>'
  if(child)return '<footer class="rangeSummary"><b>'+label+'　'+numberText(total)+'くみ</b><div aria-hidden="true">'+segments(counts)+'</div><ul>'+rows+'</ul></footer>'
  return '<footer class="rangeSummary"><b>'+label+'　全'+numberText(total)+'組</b><div aria-hidden="true">'+segments(counts)+'</div><ul>'+rows+'</ul><small>同じブロックで解き直しても誤答のままです。時間切れが優先され、再出題時の結果で更新されます。正解済みは即答と通常正解の合計です。割合は四捨五入のため、合計が100%にならない場合があります。</small></footer>'
@@ -801,13 +812,13 @@ function adviceCard(){
  const {total,seen,independent,improved,first,counts}=courseProgress()
  const attempts=ok+ng+expired
  const tip=data.difficulty==='easy'&&attempts>=5&&ok/attempts<.6?
-  (en?'Try Beginner to practice just five pairs at first.':child?'「はじめて」で 5くみから やってみよう！':'ビギナーなら、少ない単語からゆっくり覚えられます。挑戦してみましょう！'):
+  (en?(ko?'첫걸음에서 5쌍부터 연습해 봐요.':'Try Beginner to practice just five pairs at first.'):child?'「はじめて」で 5くみから やってみよう！':'ビギナーなら、少ない単語からゆっくり覚えられます。挑戦してみましょう！'):
   beginner()&&ok>=15&&(ok-hinted)/attempts>=.85?
-  (en?'Great work! Try Easy to practice more words.':child?'いいね！「かんたん」にも ちょうせんしてみよう！':'いい調子です！イージーで、もっとたくさんの単語に挑戦してみましょう！'):''
- const message=tip||(en?EN.advice(ok,ng,hinted,expired,improved):child?(ok?'よくできたね！ こたえあわせも してみよう。':'こたえあわせで ペアを みてみよう！'):studyAdvice({level:data.level,difficulty:data.difficulty,ok,ng,expired,hinted,quick,seen,total,independent}))
+  (en?(ko?'잘했어요! 쉬움에서 더 많은 낱말을 만나 봐요.':'Great work! Try Easy to practice more words.'):child?'いいね！「かんたん」にも ちょうせんしてみよう！':'いい調子です！イージーで、もっとたくさんの単語に挑戦してみましょう！'):''
+ const message=tip||(ko?KO.advice(ok,ng,hinted,expired,improved):en?EN.advice(ok,ng,hinted,expired,improved):child?(ok?'よくできたね！ こたえあわせも してみよう。':'こたえあわせで ペアを みてみよう！'):studyAdvice({level:data.level,difficulty:data.difficulty,ok,ng,expired,hinted,quick,seen,total,independent}))
  const progress=improved?'前回苦戦した'+numberText(improved)+'組に、今回はヒントなしで正解！ ':
   first?'新しく'+numberText(first)+'組に挑戦しました！ ':''
- return '<aside class="advice"><b>★ '+(en?'Study tip':child?'ひとこと': '学習アドバイス')+'</b><div class="adviceLine">'+(child||en?'':progress)+message+'</div>'+rangeSummary(counts,total)+'</aside>'
+ return '<aside class="advice"><b>★ '+(en?(ko?'학습 도움말':'Study tip'):child?'ひとこと': '学習アドバイス')+'</b><div class="adviceLine">'+(child||en?'':progress)+message+'</div>'+rangeSummary(counts,total)+'</aside>'
 }
 async function presentResult(content){
  const animations=content.getAnimations({subtree:true})
@@ -1030,7 +1041,7 @@ function makeGlass({w,h,x,y,rest=false}){
  const el=document.createElement('div')
  el.className='tile glass'
  el.style.width=w-2+'px';el.style.height=h-2+'px'
- el.setAttribute('aria-label',(en?'Glass tile':'透明ブロック'))
+ el.setAttribute('aria-label',(en?(ko?'유리 블록':'Glass tile'):'透明ブロック'))
  return {glass:true,w,h,x,y,rest,el}
 }
 function glassBlock(shape){
@@ -1085,7 +1096,8 @@ function focusLesson(kind,tiles,text){
  document.body.classList.add('teaching')
  field.classList.add('teaching')
  for(const b of tiles)b.el.classList.add('focusTile')
- if(target()==='ko'&&kind==='basic')text=en?(isKoreanPicture(data.level)?'Match the Korean word to its picture!':'Match Korean and English words!'):child?(isKoreanPicture(data.level)?'えと かんこくごを あわせよう！':'かんこくごと ひらがなを あわせよう！'):isKoreanPicture(data.level)?'絵に合う韓国語をタップしよう！':'韓国語と日本語のペアをタップしよう！'
+ if(ko)text=kind==='basic'?KO.hint(data.level):KO.guides[kind]??text
+ else if(target()==='ko'&&kind==='basic')text=en?(isKoreanPicture(data.level)?'Match the Korean word to its picture!':'Match Korean and English words!'):child?(isKoreanPicture(data.level)?'えと かんこくごを あわせよう！':'かんこくごと ひらがなを あわせよう！'):isKoreanPicture(data.level)?'絵に合う韓国語をタップしよう！':'韓国語と日本語のペアをタップしよう！'
  else if(en)text=kind==='basic'?EN.courseHint(data.level):EN.guides[kind]??text
  else if(kind==='basic'&&kanaGame())text='えと おなじ なまえを えらぼう！'
  else if(child)text=guides[kind]??text
@@ -1111,6 +1123,7 @@ function endLesson(){
 }
 const introGuides=['basic','early']
 function lessonKey(){
+ if(ko)return 'koUI'+(kanaGame()||data.level===601?'Picture':data.level<405?'Kana':data.level<=418?'Kanji':target())
  if(target()==='ko')return isKoreanPicture(data.level)?'koPicture':'koWords'
  return data.level<120?'enPictureV2'+data.level:'enVocabulary'
 }
@@ -1203,7 +1216,7 @@ function tickPairs(dt,factor){
    penalize(a,C.freezePenalty)
    const msg=document.createElement('div')
    msg.className='pop freezeNotice'
-   msg.textContent=en?'Timeout +'+C.freezePenalty:'時間切れ　＋'+C.freezePenalty+'個'
+   msg.textContent=en?(ko?'시간 초과 +':'Timeout +')+C.freezePenalty:'時間切れ　＋'+C.freezePenalty+'個'
    field.append(msg);setTimeout(()=>msg.remove(),1300)
   }
  }
@@ -1218,7 +1231,7 @@ function clear(){
  answer?.el.classList.remove('answer')
  chosen=answer=null
  cancelSelection.disabled=true
- if(reviewing)hint.textContent=en?'Review · Tap any tile':child?'こたえあわせ\nしらべたい ブロックを おしてね':hasReviewPair()?'正解モード\n調べたいブロックをタップ':'全ペア消去！ 残った単語もタップで確認できます'
+ if(reviewing)hint.textContent=en?(ko?'정답 보기 · 블록을 누르세요':'Review · Tap any tile'):child?'こたえあわせ\nしらべたい ブロックを おしてね':hasReviewPair()?'正解モード\n調べたいブロックをタップ':'全ペア消去！ 残った単語もタップで確認できます'
 }
 function reviewExample(tiles){
  const ordinary=tiles.filter(t=>!t.rare)
@@ -1240,8 +1253,8 @@ function review(){
  field.append(...reviewTiles.map(t=>t.el))
  $('pause').before(hint)
  boardInfo()
- $('pause').textContent=en?'Results':'結果へ'
- $('pause').setAttribute('aria-label',en?'Results':'結果へ')
+ $('pause').textContent=en?(ko?'결과':'Results'):'結果へ'
+ $('pause').setAttribute('aria-label',en?(ko?'결과':'Results'):'結果へ')
  clear()
  if(!data.lessons.review){
   const example=reviewExample(reviewTiles)
@@ -1255,7 +1268,7 @@ function endReview(){
  reviewTiles=[]
  field.classList.remove('reviewing')
  $('pause').textContent='Ⅱ'
- $('pause').setAttribute('aria-label',en?'Pause':'一時停止')
+ $('pause').setAttribute('aria-label',en?(ko?'일시 정지':'Pause'):'一時停止')
 }
 const categories={frozen:'時間切れになった単語',wrong:'間違えた単語',slow:'時間がかかった単語',answered:'通常正解',quick:'即答'}
 function record(group,a,b){
@@ -1281,7 +1294,7 @@ function wordRow(words){
 }
 function showPair(words,note){
  const status=document.createElement('small')
- status.textContent=en?({'✓ 正解':'✓ Correct','✓ 全ペア消去！':'✓ All clear!','盤面に相手なし':'No match on board'}[note]??note):note
+ status.textContent=en?({'✓ 正解':(ko?'✓ 정답':'✓ Correct'),'✓ 全ペア消去！':(ko?'✓ 모두 성공!':'✓ All clear!'),'盤面に相手なし':(ko?'짝이 없어요':'No match on board')}[note]??note):note
  hint.replaceChildren(wordRow(words),status)
 }
 function recap(groups){
@@ -1314,7 +1327,7 @@ function reveal(b){
  answer=reviewTiles.find(t=>match(t.v,b.v))
  if(answer){
   answer.el.classList.add('answer')
-  hint.textContent=(en?'Tap the highlighted match':'光っている答えをタップして消そう')
+  hint.textContent=(en?(ko?'빛나는 짝을 누르세요':'Tap the highlighted match'):'光っている答えをタップして消そう')
  }else showPair(translation(b),'盤面に相手なし')
 }
 // Settle the clock before dispatching any tap or movement at the boundary.
@@ -1371,7 +1384,7 @@ function select(b){
  const gained=good?10*combo+pairScore(early?0:pairAge(a,b,elapsed,true),stage,a.mistakes+b.mistakes):C.incorrectScore
  points+=gained
  const msg=document.createElement('div')
- msg.className='pop';msg.textContent=good?'+'+numberText(gained):child?'× とうめい＋1':en?'× Glass +1':'× 透明＋1'
+ msg.className='pop';msg.textContent=good?'+'+numberText(gained):child?'× とうめい＋1':en?(ko?'× 유리 +1':'× Glass +1'):'× 透明＋1'
  msg.style.left=Math.min(b.x,235)+'px';msg.style.top=Math.max(50,b.y)+'px'
  field.append(msg);setTimeout(()=>msg.remove(),660)
  if(good){
@@ -1381,7 +1394,7 @@ function select(b){
   if(a.rare||b.rare){
    const glass=blocks.filter(t=>t.glass)
    for(const tile of glass)removeGlass(tile,false)
-   if(glass.length)msg.textContent+=child?'　ぜんぶ きえた！':en?' Glass cleared!':'　透明全消去！'
+   if(glass.length)msg.textContent+=child?'　ぜんぶ きえた！':en?(ko?' 유리 모두 제거!':' Glass cleared!'):'　透明全消去！'
   }else{
    const obstacle=nearestGlass(blocks,a,b)
    if(obstacle)removeGlass(obstacle,slow)
@@ -1398,7 +1411,7 @@ function select(b){
   const updated=currentPace()
   if(updated.level!==previous.level){
    due=elapsed+Math.max(0,due-elapsed)*updated.interval/previous.interval
-   msg.textContent+=en?' Faster!':'　速度UP'
+   msg.textContent+=en?(ko?' 속도 증가!':' Faster!'):'　速度UP'
    msg.style.left=Math.min(b.x,158)+'px'
   }
   const answeredAt=Date.now()
@@ -1458,7 +1471,7 @@ function resize(){
  const base=landscape?(orientation===270||orientation===-90?90:-90):orientation===180?180:0
  angle=(base+(flipped?180:0)+360)%360
  const css=getComputedStyle(safe)
- const [top,right,bottom,left]=['Top','Right','Bottom','Left'].map(k=>parseFloat(css['padding'+k])||0)
+ const [top,right,bottom,left]=['Top','Right','Bottom',(ko?'남은 시간':'Left')].map(k=>parseFloat(css['padding'+k])||0)
  const w=width-left-right,h=height-top-bottom
  const logicalWidth=landscape?h:w,logicalHeight=landscape?w:h
  const root=document.documentElement.style
@@ -1596,7 +1609,7 @@ function advance(now){
   statsStore.time(dt)
   elapsed=Math.min(until,elapsed+dt)
   if(!battle&&elapsed>=limit){
-   render();finish(en?data.duration+' minutes cleared!':data.duration+'分間クリア！');return
+   render();finish(en?data.duration+(ko?'분 성공!':' minutes cleared!'):data.duration+'分間クリア！');return
   }
   simulate(dt)
   if(active&&elapsed<limit)checkLesson()
@@ -1640,7 +1653,7 @@ function mode(value){
  $('duelMode').hidden=!value
  $('solo').setAttribute('aria-pressed',String(!value))
  $('duel').setAttribute('aria-pressed',String(value))
- $('start').textContent=en?(value?'▶ Start match':'▶ Start'):value?'▶　対戦スタート':'▶　スタート'
+ $('start').textContent=en?(value?(ko?'▶ 대전 시작':'▶ Start match'):(ko?'▶ 시작':'▶ Start')):value?'▶　対戦スタート':'▶　スタート'
 }
 $('solo').onclick=()=>mode(false)
 $('duel').onclick=()=>mode(true)
@@ -1658,7 +1671,7 @@ function restore(state){
 }
 function statusBar(){
  $('player').hidden=!battle
- $('timeTitle').textContent=en?(battle||Number.isFinite(durationLimit)?'Left':'Time'):battle?'残り秒':Number.isFinite(durationLimit)?(child?'のこり':'残り時間'):'タイム'
+ $('timeTitle').textContent=en?(battle||Number.isFinite(durationLimit)?(ko?'남은 시간':'Left'):(ko?'시간':'Time')):battle?'残り秒':Number.isFinite(durationLimit)?(child?'のこり':'残り時間'):'タイム'
  $('time').className=battle?'turn':''
  if(battle){
   document.body.dataset.side=battle.side
@@ -1757,12 +1770,12 @@ function recoverPause(saved,all){
  pauseMenu()
 }
 function handoffMenu(){
- popup('交代を一時停止',(en?'Next up · '+labels[battle.side]:'次は'+labels[battle.side]+'です')+pauseNotice(),{'交代を再開':()=>{
+ popup('交代を一時停止',(en?(ko?'다음 차례 · ':'Next up · ')+labels[battle.side]:'次は'+labels[battle.side]+'です')+pauseNotice(),{'交代を再開':()=>{
   discardPause();field.classList.remove('paused');passTo(battle.side)
  },'タイトルへ':home})
 }
 function pauseNotice(){
- if(en)return '<small class="pauseNote">'+(pauseSaved?'Saved. You can close and resume.':'Keep this window open to resume.')+'<br>'+(battle?'Home ends the match.':'Home ends play but keeps study history. Choose Finish to record your score.')+'</small>'
+ if(en)return '<small class="pauseNote">'+(pauseSaved?(ko?'저장했어요. 앱을 닫아도 이어서 할 수 있어요.':'Saved. You can close and resume.'):(ko?'계속하려면 창을 닫지 마세요.':'Keep this window open to resume.'))+'<br>'+(battle?(ko?'홈으로 가면 대전이 끝나요.':'Home ends the match.'):(ko?'홈으로 가면 학습 기록만 남아요. 점수는 종료하고 결과 보기를 눌러 저장하세요.':'Home ends play but keeps study history. Choose Finish to record your score.'))+'</small>'
  if(child)return '<small class="pauseNote">'+(pauseSaved?'このまま とじても つづきから あそべるよ。':'とじないでね。')+'<br>タイトルに もどると おしまいだよ。</small>'
  const status=pauseSaved?'保存済み。このまま閉じても再開できます。':'保存できませんでした。閉じずに続けてください。'
  const note=battle?'「タイトルへ」で対戦終了。学習記録は残りません。':
@@ -1772,25 +1785,28 @@ function pauseNotice(){
 let loaded
 function start(){return loadGame(null)}
 async function loadGame(saved){
- const cancel=saved?()=>popup('中断データを削除しますか？',(en?'Returning home discards this game.':'タイトルに戻ると、このプレイは再開できません。'),{'再試行':()=>loadGame(saved),'削除して戻る':home}):home
+ const cancel=saved?()=>popup('中断データを削除しますか？',(en?(ko?'홈으로 가면 이 게임은 삭제됩니다.':'Returning home discards this game.'):'タイトルに戻ると、このプレイは再開できません。'),{'再試行':()=>loadGame(saved),'削除して戻る':home}):home
 
  if(loaded?.level!==data.level){
   const level=data.level
   const parts=courseById(level)[2].split(' ')
-  popup('教材を準備中','<p id="loadingPack">'+(en?'One moment…':child?'ちょっと まってね':'しばらくお待ちください')+'</p>',{'タイトルへ':cancel})
+  popup('教材を準備中','<p id="loadingPack">'+(en?(ko?'잠시만 기다려 주세요…':'One moment…'):child?'ちょっと まってね':'しばらくお待ちください')+'</p>',{'タイトルへ':cancel})
   const token=$('loadingPack')
   try{
+   const needsReading=KO.needsReading(level)
+   const readings=needsReading?await fetch('packs/ko-ja-readings.json').then(r=>r.json()):null
    const packs=await Promise.all(parts.map(async key=>{
     const response=await fetch('packs/'+key+'.json')
     if(!response.ok)throw Error()
     const pack=await response.json()
     if(pack.length!==packCounts[key])throw Error()
+    if(level>=400)return KO.localizePack(pack,readings)
     return pack
    }))
    if(!modal.open||$('loadingPack')!==token)return
    loaded={level,packs}
   }catch{
-   if(modal.open&&$('loadingPack')===token)popup('教材を読み込めません',(en?'Connect to the internet to download a new course.':'初めて使う範囲は通信が必要です。接続を確認してください。'),{'再試行':()=>loadGame(saved),'タイトルへ':cancel})
+   if(modal.open&&$('loadingPack')===token)popup('教材を読み込めません',(en?(ko?'새 학습 자료를 받으려면 인터넷에 연결해 주세요.':'Connect to the internet to download a new course.'):'初めて使う範囲は通信が必要です。接続を確認してください。'),{'再試行':()=>loadGame(saved),'タイトルへ':cancel})
    return
   }
  }
@@ -1798,12 +1814,12 @@ async function loadGame(saved){
  if(saved){
   try{begin(saved)}catch{
    active=waiting=false
-   popup('中断データを開けません',(en?'The saved game is incompatible. Returning home discards it.':'教材や画面の変更により復元できません。タイトルへ戻ると中断データは削除されます。'),{'再読み込み':()=>location.reload(),'タイトルへ':home})
+   popup('中断データを開けません',(ko?'저장한 게임과 호환되지 않습니다. 홈으로 가면 저장한 게임이 삭제됩니다.':en?'The saved game is incompatible. Returning home discards it.':'教材や画面の変更により復元できません。タイトルへ戻ると中断データは削除されます。'),{'再読み込み':()=>location.reload(),'タイトルへ':home})
   }
   return
  }
  if(!versus){begin();return}
- popup('ふたり対戦',en?`<p>Blue and orange take 30-second turns. Pass the device in 4 seconds. Each board resumes where it stopped.</p><p>The lower scorer each round gets one extra tile per ${EXTRA_COST} points behind, rounded up. Ties add nothing.</p><small>Multiplayer does not affect study records.</small><fieldset id="seating"><legend>Switch players</legend><label><input type="radio" name="seat" value="pass">Pass the device</label><label><input type="radio" name="seat" value="face">Rotate 180°</label></fieldset><small>${data.duelMode==='survival'?'First player out loses.':'Highest score in five rounds wins. A full board ends the match after that round.'}</small>`:`<p>先攻は青、後攻はオレンジ。各30秒で落下中でも停止し、4秒で交代します。次の自分の番で同じ位置から再開します。</p>
+ popup('ふたり対戦',ko?`<p>30초씩 번갈아 플레이해요. 교대 시간은 4초예요. 한 라운드가 끝나면 점수가 낮은 쪽에 점수 차이 ${EXTRA_COST}점마다 블록 하나가 추가돼요. 나머지는 올림 처리해요.</p><small>대전은 학습 기록에 포함되지 않아요.</small><fieldset id="seating"><legend>교대 방법</legend><label><input type="radio" name="seat" value="pass">기기 건네기</label><label><input type="radio" name="seat" value="face">180° 회전</label></fieldset><small>${data.duelMode==='survival'?'먼저 탈락하면 져요.':'5라운드 총점으로 승부해요.'}</small>`:en?`<p>Blue and orange take 30-second turns. Pass the device in 4 seconds. Each board resumes where it stopped.</p><p>The lower scorer each round gets one extra tile per ${EXTRA_COST} points behind, rounded up. Ties add nothing.</p><small>Multiplayer does not affect study records.</small><fieldset id="seating"><legend>Switch players</legend><label><input type="radio" name="seat" value="pass">Pass the device</label><label><input type="radio" name="seat" value="face">Rotate 180°</label></fieldset><small>${data.duelMode==='survival'?'First player out loses.':'Highest score in five rounds wins. A full board ends the match after that round.'}</small>`:`<p>先攻は青、後攻はオレンジ。各30秒で落下中でも停止し、4秒で交代します。次の自分の番で同じ位置から再開します。</p>
  <p>${duelRule}</p>
  <small class="duelNote">ふたり対戦時は学習履歴・分析に反映されません。</small>
  <fieldset id="seating"><legend>交代方法</legend>
@@ -1864,10 +1880,10 @@ function passTo(side){
  battle.side=side
  statusBar()
  document.body.classList.add('passing')
- const scores=battle.states.map((s,i)=>labels[i]+' '+numberText(s.points)+(en?' pts':'点')).join('　')
+ const scores=battle.states.map((s,i)=>labels[i]+' '+numberText(s.points)+(en?(ko?'점':' pts'):'点')).join('　')
  const report=battle.report?'<p class="roundReport">'+battle.report+'</p>':''
- const extra=battle.extra[side]?'<b class="extraNotice">'+(en?'Extra tiles +':'この手番に単語 ＋')+numberText(battle.extra[side])+'</b>':''
- popup(labels[side]+(en?' to play':'の番です'),(en?'Round ':'第')+numberText(battle.round)+(en?' / ':'ラウンド ／ ')+(battle.survival?'∞':ROUNDS)+report+extra+'<b id="handoff">4</b>'+(en?'seconds to start<br><small>Total · ':'開始までの秒数<br><small>累計　')+scores+'</small>',{'一時停止':pause})
+ const extra=battle.extra[side]?'<b class="extraNotice">'+(en?(ko?'추가 블록 +':'Extra tiles +'):'この手番に単語 ＋')+numberText(battle.extra[side])+'</b>':''
+ popup(labels[side]+(en?(ko?' 차례':' to play'):'の番です'),(en?(ko?'라운드 ':'Round '):'第')+numberText(battle.round)+(en?' / ':'ラウンド ／ ')+(battle.survival?'∞':ROUNDS)+report+extra+'<b id="handoff">4</b>'+(en?(ko?'초 후 시작<br><small>누적 · ':'seconds to start<br><small>Total · '):'開始までの秒数<br><small>累計　')+scores+'</small>',{'一時停止':pause})
  last=performance.now();scheduleFrame()
 }
 function playTurn(){
@@ -1897,7 +1913,7 @@ function turnEnd(ended=false){
  const loser=first<second?0:1
  const count=Math.ceil(gap/EXTRA_COST)
  battle.extra[loser]+=count
- battle.report=en?'Round '+battle.round+' · P1 '+first+' / P2 '+second+'<br>'+(gap?labels[loser]+' gets '+count+' extra':'Tie · No extra tiles'):'第'+numberText(battle.round)+'ラウンドの獲得点<br>先攻 '+numberText(first)+'点　後攻 '+numberText(second)+'点<br>'+
+ battle.report=en?(ko?'라운드 ':'Round ')+battle.round+' · P1 '+first+' / P2 '+second+'<br>'+(gap?labels[loser]+(ko?' 추가 블록 ':' gets ')+count+(ko?'개':' extra'):(ko?'동점 · 추가 블록 없음':'Tie · No extra tiles')):'第'+numberText(battle.round)+'ラウンドの獲得点<br>先攻 '+numberText(first)+'点　後攻 '+numberText(second)+'点<br>'+
   (gap?numberText(gap)+'点差で'+labels[loser]+'に単語 ＋'+numberText(count)+'個':'同点・追加なし')
  battle.round++
  passTo(0)
@@ -1913,27 +1929,27 @@ function resultCard({points,maxCombo,ok,ng,elapsed},endless,animate,player=''){
  }
  const accuracy=ok+ng?Math.round(100*ok/(ok+ng))+'%':'—'
  return '<div class="resultCard'+(animate?' celebrate':'')+'">'+
-  stat((player?player+' ・ ':'')+(en?'Score':'スコア'),numberText(points),0)+
-  '<div class="resultStats">'+stat('MAX COMBO',numberText(maxCombo),85)+stat(en?'Accuracy':child?'せいかいりつ':'正答率',accuracy,165)+
-  (endless?stat(en?'Time':child?'じかん':'プレイ時間',clock(elapsed),240):'')+'</div>'+
+  stat((player?player+' ・ ':'')+(en?(ko?'점수':'Score'):'スコア'),numberText(points),0)+
+  '<div class="resultStats">'+stat('MAX COMBO',numberText(maxCombo),85)+stat(en?(ko?'정답률':'Accuracy'):child?'せいかいりつ':'正答率',accuracy,165)+
+  (endless?stat(en?(ko?'시간':'Time'):child?'じかん':'プレイ時間',clock(elapsed),240):'')+'</div>'+
   '<div class="resultCounts">'+ui("正解")+" "+numberText(ok)+(en?' ':child?" かい　":" 回　")+ui("誤答")+" "+numberText(ng)+(en?' ':child?" かい":" 回")+
   (endless||player?'':'　'+clock(elapsed))+'</div></div>'
 }
 function results(){
  syncScreen()
  const [a,b]=battle.states
- const winner=battle.survival?labels[1-battle.loser]+(en?' wins!':'の勝ち！'):a.points===b.points?(en?'Draw':'引き分け'):labels[+(a.points<b.points)]+(en?' wins!':'の勝ち！')
+ const winner=battle.survival?labels[1-battle.loser]+(en?(ko?' 승리!':' wins!'):'の勝ち！'):a.points===b.points?(en?(ko?'무승부':'Draw'):'引き分け'):labels[+(a.points<b.points)]+(en?(ko?' 승리!':' wins!'):'の勝ち！')
  const high=Math.max(a.points,b?.points??0)
- const player=b?.points===a.points?(en?'Both':'両者'):labels[+(high>a.points)]
+ const player=b?.points===a.points?(en?(ko?'두 사람':'Both'):'両者'):labels[+(high>a.points)]
  const peak=Math.max(a.maxCombo,b?.maxCombo??0)
- const leader=b?.maxCombo===a.maxCombo?(en?'Both':'両者'):labels[+(peak>a.maxCombo)]
+ const leader=b?.maxCombo===a.maxCombo?(en?(ko?'두 사람':'Both'):'両者'):labels[+(peak>a.maxCombo)]
  const cards=battle.states.map((s,i)=>resultCard(s,battle.survival,!battle.presented,labels[i])).join('')
- const summary=battle.states.map((s,i)=>'<h3>'+labels[i]+(en?' · Words</h3>':'の単語</h3>')+recap(s.groups)).join('')
+ const summary=battle.states.map((s,i)=>'<h3>'+labels[i]+(en?(ko?' · 낱말</h3>':' · Words</h3>'):'の単語</h3>')+recap(s.groups)).join('')
  battle.presented=true
  const buttons={'もう一度対戦':start,'先攻の正解モード':()=>inspectSide(0)}
  if(b)buttons['後攻の正解モード']=()=>inspectSide(1)
  buttons['タイトルへ']=home
- popup(winner,cards+award(high,player)+award(peak,leader,true)+(battle.survival?'<small>'+labels[battle.loser]+(en?' is out</small>':'がゲームオーバー</small>'):'')+summary,buttons)
+ popup(winner,cards+award(high,player)+award(peak,leader,true)+(battle.survival?'<small>'+labels[battle.loser]+(en?(ko?' 탈락</small>':' is out</small>'):'がゲームオーバー</small>'):'')+summary,buttons)
 }
 function inspectSide(side){
  battle.side=side;statusBar();restore(battle.states[side]);review()
@@ -1997,7 +2013,7 @@ function pause(){
 function pauseMenu(){
  const buttons={'つづける':()=>{if(!battle)usage.send('pw_resume');resume()}}
  if(!battle)buttons['終了して結果へ']=()=>{
-  popup('ここで終了しますか？',en?'Record your score and combo. This game cannot be resumed.':child?'てんすうを のこして おわるよ。':'得点・最高コンボ・プレイ回数を記録します。終了後はこのプレイを再開できません。',{
+  popup('ここで終了しますか？',en?(ko?'점수와 콤보가 기록됩니다. 이 게임은 이어서 할 수 없어요.':'Record your score and combo. This game cannot be resumed.'):child?'てんすうを のこして おわるよ。':'得点・最高コンボ・プレイ回数を記録します。終了後はこのプレイを再開できません。',{
    '戻る':pauseMenu,
    '終了して結果へ':()=>{
     field.classList.remove('paused')
@@ -2007,14 +2023,14 @@ function pauseMenu(){
   })
  }
  buttons['タイトルへ']=()=>{if(!battle)reportPlay('quit');home()}
- const speedPanel=manualSpeed()?'<div id="pacePanel"><button aria-label="'+(en?'Slower':'遅く')+'">−</button><div aria-live="polite"><b></b><small></small></div><button aria-label="'+(en?'Faster':'速く')+'">＋</button></div>':''
- popup('一時停止',clock(elapsed)+'　'+numberText(points)+(en?' pts':child?' てん':' 点')+speedPanel+'<div id="pauseNotice">'+pauseNotice()+'</div>',buttons)
+ const speedPanel=manualSpeed()?'<div id="pacePanel"><button aria-label="'+(en?(ko?'느리게':'Slower'):'遅く')+'">−</button><div aria-live="polite"><b></b><small></small></div><button aria-label="'+(en?(ko?'빠르게':'Faster'):'速く')+'">＋</button></div>':''
+ popup('一時停止',clock(elapsed)+'　'+numberText(points)+(en?(ko?'점':' pts'):child?' てん':' 点')+speedPanel+'<div id="pauseNotice">'+pauseNotice()+'</div>',buttons)
  if(!speedPanel)return
  const panel=$('pacePanel')
  const [minus,plus]=panel.querySelectorAll('button')
  function display(){
-  panel.querySelector('b').textContent=(en?'Speed ':child?'はやさ ':'速度 ')+data[speedKey()]+' / '+speedLimit()
-  panel.querySelector('small').textContent=(en?'Drop every ':child?'おちるまで ':'落下間隔 ')+currentPace().interval/1000+(en?' s':'秒')
+  panel.querySelector('b').textContent=(en?(ko?'속도 ':'Speed '):child?'はやさ ':'速度 ')+data[speedKey()]+' / '+speedLimit()
+  panel.querySelector('small').textContent=(en?(ko?'낙하 간격 ':'Drop every '):child?'おちるまで ':'落下間隔 ')+currentPace().interval/1000+(en?(ko?'초':' s'):'秒')
   minus.disabled=data[speedKey()]===1
   plus.disabled=data[speedKey()]===speedLimit()
  }
@@ -2108,7 +2124,7 @@ Promise.all(['conflicts.json','senses.json','packs/counts.json','packs/progress.
   await loadProgress(db,data)
   writer=progressWriter(db,data,storageWarning)
  }catch{
-  popup('学習記録を開けません',(en?'Close other game tabs, check browser storage and reload.':'ほかのタブのゲームを閉じ、保存設定と空き容量を確認してから再読み込みしてください。'),{'再読み込み':()=>location.reload()})
+  popup('学習記録を開けません',(ko?'다른 게임 탭을 닫고 저장 공간을 확인한 뒤 새로고침하세요.':en?'Close other game tabs, check browser storage and reload.':'ほかのタブのゲームを閉じ、保存設定と空き容量を確認してから再読み込みしてください。'),{'再読み込み':()=>location.reload()})
   return
  }
  save()
@@ -2122,7 +2138,7 @@ Promise.all(['conflicts.json','senses.json','packs/counts.json','packs/progress.
    saved=JSON.parse(raw)
    if(!courseById(saved.level)||!Object.hasOwn(difficulties,saved.difficulty)||!(saved.board||saved.duel))throw Error()
   }catch{
-   popup('中断データを開けません',(en?'Only the saved game will be deleted. Your study history is safe.':'中断したプレイだけを削除し、学習履歴は残します。'),{'削除して戻る':home})
+   popup('中断データを開けません',(ko?'저장한 게임만 삭제합니다. 학습 기록은 유지됩니다.':en?'Only the saved game will be deleted. Your study history is safe.':'中断したプレイだけを削除し、学習履歴は残します。'),{'削除して戻る':home})
    return
   }
   // A paused game may belong to a course moved to JPこども.
@@ -2141,4 +2157,4 @@ Promise.all(['conflicts.json','senses.json','packs/counts.json','packs/progress.
    else ask()
   }
  }
-}).catch(()=>popup('教材を読み込めません',(en?'Check your internet connection and reload.':'通信を確認し、再読み込みしてください。')))
+}).catch(()=>popup('教材を読み込めません',(en?(ko?'인터넷 연결을 확인하고 새로고침해 주세요.':'Check your internet connection and reload.'):'通信を確認し、再読み込みしてください。')))

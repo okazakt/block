@@ -29,9 +29,10 @@ export function series(rows,unit,now=new Date()){
 const units=['day','week','month']
 const counts=['ms','quick','answered','hinted','wrong','timeout','sum','games']
 const empty=()=>({ms:0,quick:0,answered:0,hinted:0,wrong:0,timeout:0,sum:0,games:0,high:null,maxCombo:null,added:0})
+const studyScope=level=>level>=600?'hangul':level>=500?'english':level>=400?'ja':level>=200?'ko':'en'
 function scopes(mode,difficulty,level){
  const result=[]
- for(const m of ['*',mode])for(const d of ['*',difficulty])for(const l of [level>=200?'ko':'*',level])result.push([m,d,l].join('/'))
+ for(const m of ['*',mode])for(const d of ['*',difficulty])for(const l of [level>=200?studyScope(level):'*',level])result.push([m,d,l].join('/'))
  return result
 }
 function transaction(db,stores,work){
@@ -218,11 +219,11 @@ export function analytics(history){
    return db
   },
   async read(unit,filters,target='all'){
-   if(filters[2]==='*'&&target==='all'){
-    const sets=await Promise.all(['en','ko'].map(t=>this.read(unit,filters,t)))
+   if(filters[2]==='*'&&(target==='all'||target==='koAll')){
+    const sets=await Promise.all((target==='koAll'?['ja','english','hangul']:['en','ko']).map(t=>this.read(unit,filters,t)))
     return combineTargets(...sets)
    }
-   if(filters[2]==='*'&&target==='ko')filters=[filters[0],filters[1],'ko']
+   if(filters[2]==='*'&&target!=='en')filters=[filters[0],filters[1],target]
    await flush()
    if(error)throw error
    const prefix=[filters.join('/'),unit]
@@ -253,7 +254,7 @@ function format(key,n,ui){
  }
  return numberText(n||0)+ui(['avg','high'].includes(key)?'点':key==='maxCombo'?' COMBO':key==='total'?'組':'回')
 }
-export function analysisView(modal,store,options,back,records={},ui=text=>text,en=false,target='all'){
+export function analysisView(modal,store,options,back,records={},ui=text=>text,en=false,target='all',ko=false){
  const get=id=>modal.querySelector('#'+id)
  const tabs=(id,items)=>'<div class="aTabs" id="'+id+'">'+Object.entries(items).map(([k,v],i)=>'<button data-id="'+k+'" aria-pressed="'+(!i)+'">'+v+'</button>').join('')+'</div>'
  modal.innerHTML='<div class="historyTop"><h2>学習分析</h2><button id="aBack">学習履歴へ</button><button id="aHome">タイトルへ</button></div>'+
@@ -265,7 +266,11 @@ export function analysisView(modal,store,options,back,records={},ui=text=>text,e
  '<div id="aPlot"><div id="aAxis"></div><div id="aScroll" tabindex="0" aria-label="時系列グラフ。左右にスクロール"><div id="aTrack"></div></div><div id="comboAxis" hidden></div></div>'+
  '<small id="aInfo" role="status"></small><div id="aKeys"></div>'+
  '<div id="aTotal" hidden><span>総プレイ時間（全期間）</span><strong></strong></div><div id="aNotes"><h3>集計の見方</h3>端末の現地時間で集計。週は月曜始まりです。ひとり用のみが対象です。得点と最高コンボはプレイ終了日に集計します。最高コンボは期間内の最長連続正解数です。記録がない期間は「—」で表示します。一時停止・案内中の時間は含みません。総プレイ時間は絞り込み条件に合う全期間の合計です。時間は集計後に秒を切り捨てて「時間：分」で表示します。<br>出題数 ＝ 即答 ＋ 通常正解 ＋ ヒント後 ＋ 誤答 ＋ 時間切れ。いずれも延べ回数です。誤答は選び間違い1回、時間切れはペアが石になるたびに1回と数えます。終了時に残っているだけのペアは数えません。累計回答ペアは正解・誤答・時間切れを経験した組数です。誤答時は選んだ両方の語を含みます。<br>対戦分の除外で初出日を特定できないペアは更新日の累計に含みます。以前の履歴で判別できるペアは、更新時に全条件合計の累計に引き継ぎます。日別の推移と絞り込みは分析機能の利用開始以降が対象です。</div></div>'
- if(en){
+ if(ko){
+  get('aTotal').firstChild.textContent='전체 플레이 시간'
+  get('aNotes').innerHTML='<h3>통계 읽는 법</h3>혼자 한 게임만 집계합니다. 한 주는 월요일부터 시작해요. 점수와 콤보는 게임을 마친 날에 기록합니다. 쉬는 시간과 안내 시간은 제외합니다. 문제 수는 즉답, 일반 정답, 힌트 후 정답, 오답, 시간 초과의 합계입니다.'
+  get('aScroll').setAttribute('aria-label','날짜별 그래프')
+ }else if(en){
   get('aTotal').firstChild.textContent='All-time play time'
   get('aNotes').innerHTML='<h3>Reading your stats</h3>Solo only. Filters apply to all-time records. Weeks start on Monday. Scores and streaks count on the day you finish. Time excludes breaks and tips. Attempts include early, normal and hinted matches, mistakes and timeouts. Unmatched tiles left at the end do not count.'
   get('aScroll').setAttribute('aria-label','Scroll through dates')
@@ -286,7 +291,7 @@ export function analysisView(modal,store,options,back,records={},ui=text=>text,e
    for(const [id,record] of Object.entries(records[key]||{})){
     const [mode,level,difficulty]=id.split('/')
     if(!['0','5','10','endless'].includes(mode))continue
-    if(target!=='all'&&(Number(level)>=200)!==(target==='ko'))continue
+    if(target==='all'?ko!==(Number(level)>=400):studyScope(Number(level))!==target)continue
     if([mode,difficulty,level].every((v,i)=>filters[i]==='*'||filters[i]===v)&&Number.isFinite(record?.score))best=Math.max(best??0,record.score)
    }
    return '<div>'+ui(key==='high'?'全期間の最高得点':'全期間の最高コンボ')+'<strong>'+format(key,best,ui)+'</strong></div>'
@@ -337,8 +342,8 @@ export function analysisView(modal,store,options,back,records={},ui=text=>text,e
  }
  function describe(){
   const p=points[selected]
-  get('aDate').textContent=p.date.slice(0,unit==='month'?7:10).replaceAll('-','/')+(unit==='week'?(en?' week':' の週'):'')+' ・ '+numberText(p.games||0)+(en?' games':'プレイ')
-  get('aInfo').textContent=en?(rows.length?'Swipe to browse · Tap a date to inspect':'No records for these filters'):!rows.length?'この条件の記録はまだありません':group==='time'?'左右にスクロール ・ 期間をタップして確認':'グラフをタップして確認 ・ 項目を選んで比較'
+  get('aDate').textContent=p.date.slice(0,unit==='month'?7:10).replaceAll('-','/')+(unit==='week'?(ko?' 주':en?' week':' の週'):'')+' ・ '+numberText(p.games||0)+(ko?'회':en?' games':'プレイ')
+  get('aInfo').textContent=ko?(rows.length?'좌우로 밀고 날짜를 눌러 보세요':'해당하는 기록이 없어요'):en?(rows.length?'Swipe to browse · Tap a date to inspect':'No records for these filters'):!rows.length?'この条件の記録はまだありません':group==='time'?'左右にスクロール ・ 期間をタップして確認':'グラフをタップして確認 ・ 項目を選んで比較'
   for(const key of sets[group]){
    const b=get('key_'+key)
    b.setAttribute('aria-pressed',enabled[group].includes(key))
@@ -430,7 +435,7 @@ export function analysisView(modal,store,options,back,records={},ui=text=>text,e
   const id=++version
   showBests([])
   try{
-   const result=await store.read(unit,[...filters],target)
+   const result=await store.read(unit,[...filters],ko&&target==='all'?'koAll':target)
    if(id!==version||!track.isConnected)return
    rows=result;showBests(rows);points=series(rows,unit);draw()
   }catch{

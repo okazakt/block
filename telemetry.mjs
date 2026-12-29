@@ -3,7 +3,7 @@ import {appWindow} from './install.mjs'
 const measurementId='G-QG61ZFBLDV'
 const consentKey='pairwords:analytics-v1'
 const progressKey='pairwords:course-journey-v1'
-const paths=[[31,32,33,41,42,43,45,46],[111,112,113,114],[121,122,123,124,125],[201,202,203,204,205],[301,302,303,304,305]]
+const paths=[[31,32,33,41,42,43,45,46],[111,112,113,114],[121,122,123,124,125],[201,202,203,204,205],[301,302,303,304,305],[401,403],[402,404],[411,412,413,414],[433,434,435],[503,504,505]]
 function journey(level){
  const path=paths.find(p=>p.includes(level))
  try{
@@ -19,7 +19,7 @@ function journey(level){
 }
 
 export function telemetry(language){
- const eligible=['JP','EN'].includes(language)
+ const eligible=['JP','EN','KO'].includes(language)
  let choice=null,loaded=false,context=null
  if(eligible)try{choice=localStorage.getItem(consentKey)}catch{}
  const enabled=()=>eligible&&choice==='granted'

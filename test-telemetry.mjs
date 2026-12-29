@@ -37,7 +37,7 @@ t.send('pw_end')
 assert.equal(events().filter(e=>e==='pw_end').length,1)
 assert(!JSON.stringify(window.dataLayer).includes('private'))
 delete window.dataLayer
-for(const language of ['JPこども','EN-kids']){
+for(const language of ['JPこども','EN-kids','KO-kids']){
  const kid=telemetry(language)
  kid.choose(true)
  kid.start(game)

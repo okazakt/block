@@ -1,7 +1,7 @@
 // Device locales select a supported language. Child mode always requires a choice.
 export function languageFor(saved,locales){
- if(['JP','JPこども','EN','EN-kids'].includes(saved))return saved
- const supported={ja:'JP',en:'EN'}
+ if(['JP','JPこども','EN','EN-kids','KO','KO-kids'].includes(saved))return saved
+ const supported={ja:'JP',en:'EN',ko:'KO'}
  return locales.map(tag=>supported[tag.split('-')[0].toLowerCase()]).find(Boolean)||'JP'
 }
 const names={11:'はじめて',12:'くらし',13:'うごき',14:'えいご ぜんぶ',15:'ひらがな',16:'カタカナ',21:'しょうがく きほん',22:'しょうがく はってん',31:'ちゅうがく きほん',32:'ちゅうがく ふつう',33:'ちゅうがく はってん',34:'ちゅうがく ぜんぶ'}
