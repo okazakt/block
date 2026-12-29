@@ -2085,7 +2085,9 @@ function finish(title='ゲームオーバー'){
  replay=null
  popup(title,card+adviceCard()+award(points)+award(maxCombo,'',true)+recap(groups),{'正解モード':review,'再挑戦':start,'タイトルへ':home})
  if(resultClips)modal.querySelector('.advice').append(movieButton(resultClips,{language:data.language,en,ko,kids:child||enKids,custom:isCustom(data.level),resumed:reopened,
-  hud:{width:$('boardInfo').offsetWidth,aspect:Math.min(innerWidth,innerHeight)/Math.max(innerWidth,innerHeight),limit:durationLimit,score:$('score').parentElement.firstChild.textContent,count:$('speed').textContent,
+  hud:{language:data.language,mode:ui(choices.duration[1].find(([id])=>id===data.duration)[1]),
+   labels:ko?['언어','학습 범위','난이도','모드']:en?['Language','Course','Difficulty','Mode']:child?['ことば','はんい','むずかしさ','モード']:['言語','学習範囲','難易度','モード'],
+   width:$('boardInfo').offsetWidth,aspect:Math.min(innerWidth,innerHeight)/Math.max(innerWidth,innerHeight),limit:durationLimit,score:$('score').parentElement.firstChild.textContent,count:$('speed').textContent,
    time:$('timeTitle').textContent,cancel:cancelSelection.textContent,difficulty:$('playDifficulty').textContent,
    range:isCustom(data.level)?ui('カスタム教材'):rangeName()}}))
  if(firstResult&&resultClips&&data.lessons.movieResults===2&&!data.lessons.movieTip&&canSuggestMovie(resultClips)){

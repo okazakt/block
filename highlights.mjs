@@ -273,6 +273,20 @@ function headerKey(f,hud){
  return movieHeader(f,hud.limit).join('|')
 }
 
+// Reuse the title artwork. SVG images loaded from data URLs cannot fetch
+// relative image references, so draw the character strip separately.
+async function movieLogo(){
+ const svg=document.getElementById('logo').cloneNode(true)
+ svg.querySelector('svg').remove()
+ svg.setAttribute('width','660')
+ svg.setAttribute('height','474')
+ const letters=new Image(),characters=new Image()
+ letters.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(new XMLSerializer().serializeToString(svg))
+ characters.src='logo.png'
+ await Promise.all([letters.decode(),characters.decode()])
+ return {letters,characters}
+}
+
 function painter(canvas,kids,hud){
  let sprite
  const ctx=canvas.getContext('2d')
@@ -512,15 +526,45 @@ function painter(canvas,kids,hud){
   if(sky.naturalWidth)ctx.drawImage(sky,-337.5,0,1080,720)
   const s=plan.scenes.find(s=>ms<s.until)
   if(!s){
-   box(51,156,303,373,navy,22)
-   text('PAIRWORDS',203,219,34)
-   for(const x of [74,331])text('✦',x,219,23,gold)
-   text('SCORE',203,286,18)
+   if(plan.logo){
+    ctx.drawImage(plan.logo.characters,0,0,104,27,99,51,208,54)
+    ctx.drawImage(plan.logo.letters,93,51,220,158)
+   }else text('PairWords',203,149,42,navy)
+   const blue=ctx.createLinearGradient(0,222,0,403)
+   blue.addColorStop(0,'#285298')
+   blue.addColorStop(1,navy)
+   panel(57,222,292,354)
+   box(60,225,286,174,blue,10)
+   text('SCORE',203,251,17)
+   for(const x of [100,306])text('✦',x,252,17,gold)
    const age=ms-(plan.scenes.at(-1)?.until??0)
    const score=Math.round(plan.final.points*Math.min(1,age/650))
-   text(score.toLocaleString('en-US'),203,340,56,gold,280)
-   text('MAX COMBO',203,418,18)
-   text(plan.final.comboBest,203,464,40,gold)
+   text(numberText(score),203,303,55,gold,263)
+   box(84,343,238,38,'#102651',11)
+   text('MAX COMBO',157,363,15)
+   text(numberText(plan.final.comboBest),264,363,24,gold,89)
+   const labels=hud.labels||['言語','学習範囲','難易度','モード']
+   const rows=[hud.language,hud.range,hud.difficulty?.replace(/^\s*\/\s*/,''),hud.mode]
+   ctx.save()
+   for(const [i,v] of rows.entries()){
+    const y=425+i*40
+    if(i)box(76,y-20,254,1,'#cdd9ec',0)
+    ctx.textBaseline='middle'
+    ctx.fillStyle='#46608b';ctx.textAlign='left';ctx.font='bold 13px sans-serif'
+    ctx.fillText(labels[i],77,y,74)
+    ctx.fillStyle=navy;ctx.textAlign='right';ctx.font='bold 16px sans-serif'
+    let value=v||'–'
+    if(ctx.measureText(value).width>171){
+     ctx.font='bold 14px sans-serif'
+     const chars=Array.from(value)
+     if(ctx.measureText(value).width>171){
+      while(chars.length&&ctx.measureText(chars.join('')+'…').width>171)chars.pop()
+      value=chars.join('')+'…'
+     }
+    }
+    ctx.fillText(value,328,y,171)
+   }
+   ctx.restore()
   }else if(ms<s.at){
    box(0,0,405,720,navy,0)
    text('▶▶  '+clock(s.start),203,350,42,gold)
@@ -648,6 +692,7 @@ export function movieButton(clips,options,restart=0){
   back.textContent=tr(kids?'もどる':'戻る','Back','뒤로')
   back.onclick=()=>dialog.close()
   const draw=painter(canvas,kids,hud)
+  const logo=movieLogo().catch(()=>null)
   const types=movieFormats()
   let raf,plan,rec,url,file,seconds,watchdog,completed
   let jobId,preparing=false,retryOnReturn=false
@@ -713,7 +758,7 @@ export function movieButton(clips,options,restart=0){
    options.selection=[first.value,second.value].filter(Boolean)
    plan=edit(clips,n,options.selection)
    const current=plan
-   current.ready=gameSprites(plan,kids,hud).then(draw=>{current.sprite=draw}).catch(()=>{ /* canvas fallback */ })
+   current.ready=Promise.all([logo,gameSprites(plan,kids,hud).catch(()=>null)]).then(([art,draw])=>{current.logo=art;current.sprite=draw})
    lockChoices(false)
    for(const [length,option] of choices){
     option.classList.toggle('yellow',length===n)
