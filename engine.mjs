@@ -526,6 +526,17 @@ export function beginnerPool(pool,state){
  const allowed=new Set(state.ids)
  return pool.map(face=>face.filter(v=>allowed.has(v.sense)))
 }
+// Mix in successful answers from earlier games without granting mastery.
+export function beginnerPick(options,result,random=Math.random){
+ const review=[],other=[]
+ for(const v of options){
+  const previous=result(v)
+  if(previous==='quick'||previous==='answered')review.push(v)
+  else other.push(v)
+ }
+ const list=review.length&&(!other.length||random()<.3)?review:other
+ return list[Math.floor(random()*list.length)]
+}
 export function beginnerStart(pool,choose){
  const ids=[]
  let available=pool[0]
@@ -601,7 +612,12 @@ export function beginnerDraw(deck,tiles,state,next,random=Math.random){
  if(!options.length)return partner?mate():null
  const focus=state.repeats&&options.find(v=>v.sense===state.focus)
  if(focus){state.repeats--;return focus}
- const practice=options.filter(v=>(state.quick?.[state.ids.indexOf(v.sense)]||0)<2)
- const list=practice.length&&random()<.8?practice:options
+ const counts=new Map(state.ids.map((id,i)=>[id,state.quick?.[i]||0]))
+ const practice=[],review=[]
+ for(const v of options){
+  if(counts.get(v.sense)>=2)review.push(v)
+  else practice.push(v)
+ }
+ const list=review.length&&(!practice.length||random()<.3)?review:practice
  return list[Math.floor(random()*list.length)]
 }

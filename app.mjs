@@ -33,7 +33,7 @@ import {englishKorean,kidsKorean,englishKidsKorean,isKoreanPicture,progressResul
 import {loadProgress,progressWriter,exportProgress,parseBackup,restoreProgress} from './progress.mjs'
 import {analytics,analysisView,numberText,answerColors} from './analytics.mjs'
 let statsStore,scored=false
-import {linkCopies,beginnerDraw,beginnerPool,beginnerStart,beginnerAttempt,manualPaces,duelPick,assistedTap,decodeProgress,defaultMix,nearestGlass,warningPeriod,previousPractice,notePractice,soloPicker,config as C,initial,draw,step,match,W,H,line,maxTileHeight,priorityPartner,rescueWord,landing,pairPhase,excludeRecent,retirePair,difficulties,setDifficulty,splitDeck,pairAge,advancePair,pace,pairScore,crowdFactor,studyRows,reviewList} from './engine.mjs'
+import {beginnerPick,linkCopies,beginnerDraw,beginnerPool,beginnerStart,beginnerAttempt,manualPaces,duelPick,assistedTap,decodeProgress,defaultMix,nearestGlass,warningPeriod,previousPractice,notePractice,soloPicker,config as C,initial,draw,step,match,W,H,line,maxTileHeight,priorityPartner,rescueWord,landing,pairPhase,excludeRecent,retirePair,difficulties,setDifficulty,splitDeck,pairAge,advancePair,pace,pairScore,crowdFactor,studyRows,reviewList} from './engine.mjs'
 const silverRate=0.01
 const $=id=>document.getElementById(id)
 const modal=$('modal'),field=$('field')
@@ -371,6 +371,7 @@ data.mix??={...defaultMix}
 const mixNames={fresh:'新規単語',quick:'即答',answered:'通常正解',expired:'時間切れ',ng:'誤答',hinted:'ヒント後正解'}
 const installation=installGuide({modal,popup,settings,en,child,ko})
 const wording=(ja,eng,kr)=>ko?kr:en?eng:ja
+const friendButton=()=>copyButton(wording(child?'ともだちに おしえる（URLをコピー）':'友達へ紹介する（URLをコピー）','Invite a friend (copy URL)','친구에게 소개하기 (URL 복사)'),'https://pairwords.xyz/')
 const tagButton=(label,tag)=>copyButton(label+' '+tag,tag)
 function copyButton(title,value){
  const button=document.createElement('button')
@@ -467,7 +468,7 @@ function settings(){
  contact.textContent=wording('Xでのご要望・不具合報告','Suggestions & bug reports on X','X로 건의 및 오류 신고')
  const instructions=document.createElement('small')
  instructions.textContent=wording('下のタグをコピーして、投稿に添えてください。','Copy a tag below and add it to your post.','아래 태그를 복사해 게시물에 넣어 주세요.')
- $('sourceRow').append(backup,sourceButton,reset,feedback)
+ $('sourceRow').append(backup,sourceButton,reset,friendButton(),feedback)
  feedback.append(contact,instructions,
   tagButton(wording('要望タグをコピー','Copy request tag','요청 태그 복사'),'#pairwords_req'),
   tagButton(wording('不具合タグをコピー','Copy bug tag','버그 태그 복사'),'#pairwords_bug'))
@@ -1091,10 +1092,11 @@ function aim(){
 }
 let currentLook,beginnerState=null
 const chooseStudy=options=>practice?practice.choose(options,sequence):duelPick(options)
+const chooseBeginner=options=>battle?duelPick(options):beginnerPick(options,v=>progressResult(data.practice,'0'+v.sense))
 function trackAttempt(success,quick=false,misses=[]){
  if(!beginnerState)return
  const size=beginnerState.ids.length
- beginnerAttempt(beginnerState,success,fullDeck,duelPick,quick,misses)
+ beginnerAttempt(beginnerState,success,fullDeck,chooseBeginner,quick,misses)
  if(size!==beginnerState.ids.length)deck=beginnerPool(fullDeck,beginnerState)
 }
 function refreshCopies(){
@@ -1125,6 +1127,8 @@ function reserve(){
    const partner=rescueWord(deck,board,next,ages())
    result=partner?{word:partner}:drawNext(1-next)
   }
+  // A custom exclusion may leave only the most recent tile's partner.
+  if(!result.word&&isCustom(data.level))result.word=rescueWord(deck,board,next,ages())
   // Remaining entries may all be paired or blocked by active synonyms.
   if(!result.word&&deck[0].length<fullDeck[0].length){
    beginCycle(fullDeck)
@@ -2051,7 +2055,7 @@ function newBoard(pool){
  beginnerState=null
  beginCycle(pool)
  if(beginner()){
-  beginnerState=beginnerStart(pool,duelPick)
+  beginnerState=beginnerStart(pool,chooseBeginner)
   deck=beginnerPool(pool,beginnerState)
   excluded=null
  }
@@ -2204,7 +2208,7 @@ function finish(title='ゲームオーバー'){
  if(replay)resultClips=replay.finish(maxCombo)
  replay=null
  popup(title,card+adviceCard()+award(points)+award(maxCombo,'',true)+recap(groups),{'正解モード':review,'再挑戦':start,'タイトルへ':home})
- const invite=copyButton(wording(child?'ともだちに おしえる（URLをコピー）':'友達へ紹介する（URLをコピー）','Invite a friend (copy URL)','친구에게 소개하기 (URL 복사)'),'https://pairwords.xyz/')
+ const invite=friendButton()
  invite.id='inviteFriend'
  if(resultClips)modal.querySelector('.advice').append(movieButton(resultClips,{language:data.language,en,ko,kids:child||enKids,custom:isCustom(data.level),resumed:reopened,
   hud:{colors:currentLook.colors,text:currentLook.text,background:currentLook.background,language:data.language,mode:ui(choices.duration[1].find(([id])=>id===data.duration)[1]),
