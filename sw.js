@@ -1,4 +1,4 @@
-const version='v1.50.2'
+const version='v1.50.3'
 const prefix='word-drop-'+self.registration.scope+'-'
 const key=prefix+version
 const assets=['./','index.html','app.mjs','appearance.mjs','guide.css','guide-ja.html','guide-en.html','guide-ko.html','sound.mjs','sounds/A.wav','sounds/B.wav','sounds/C.wav','music.mjs','highlights.mjs','telemetry.mjs','install.mjs','en.mjs','ko.mjs','custom.mjs','packs/KRPC.json','packs/NE.json','packs/NH.json','packs/NK.json','courses.mjs','kids.mjs','packs/readings.json','packs/K1.json','packs/K2.json','packs/counts.json','packs/progress.json','packs/KRH.json','packs/J1.json','engine.mjs','analytics.mjs','progress.mjs','conflicts.json','senses.json','SOURCES.txt','style.css','sky.png','logo.png','192.png','512.png','manifest.webmanifest']

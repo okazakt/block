@@ -2,7 +2,7 @@ import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import {englishCourses,kidsOnly} from './en.mjs'
 import {englishKorean,kidsKorean,englishKidsKorean,isKoreanPicture,courses,buildCourse,koreanCourses} from './courses.mjs'
-import {splitDeck,initial,match} from './engine.mjs'
+import {splitDeck,initial,match,candidates,beginnerDraw} from './engine.mjs'
 const json=name=>JSON.parse(readFileSync(new URL(name+'.json',import.meta.url)))
 const conflicts=json('conflicts'),senses=json('senses'),counts=json('packs/counts')
 const progress=json('packs/progress')
@@ -243,5 +243,20 @@ for(const list of [[...KO.japanese,...KO.english],[...KO.kidsJapanese,...KO.kids
   if(id===433)assert.equal(deck[1].find(v=>v.label==='学校').reading,'がっこう')
   if(id===442||id===512)assert.equal(deck[0].length,3800)
   assert(initial(deck,true).length>0)
+ }
+}
+
+for(const [key,id] of [['K1',15],['K2',16],['NH',101],['NK',102]]){
+ const deck=buildCourse(id,[json('packs/'+key)],conflicts,senses)
+ const tile=emoji=>deck[0].find(v=>v.label.split(' ')[0]===emoji)
+ assert.equal([...tile('🐛').links][0].label,['K1','NH'].includes(key)?'いもむし':'イモムシ')
+ if(key.startsWith('N'))assert.equal(tile('🐛').label,'🐛 imomushi')
+ for(const [left,right] of [['🐱','🐱💬'],['🏔️','🏔️🏔️🏔️'],['🐻','🧸']]){
+  for(const [a,b] of [[tile(left),tile(right)],[tile(right),tile(left)]]){
+   for(const v of [a,...a.links])for(const w of [b,...b.links]){
+    assert(!candidates([w],[v]).flat().includes(w))
+    assert.equal(beginnerDraw([[w],[w]],[{v,frozen:true}],{ids:[w.sense]},w.lang),null)
+   }
+  }
  }
 }
