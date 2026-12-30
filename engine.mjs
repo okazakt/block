@@ -197,16 +197,15 @@ export const manualPaces=[
 ].map(([interval,speed],level)=>({interval,speed,level}))
 
 export function pace(mode,correct){
- if(mode==='beginner'){
-  const level=Math.min(2,Math.floor(correct/10))
-  return {level,interval:9000-level*1000,speed:80+level*10}
- }
  const level=Math.floor(correct/10)
- const n=level+({easy:0,normal:3,hard:6})[mode]
+ // Two gentle opening steps, then the same progression as Easy.
+ if(mode==='beginner'&&level<2)return {level,interval:9000-level*1000,speed:80+level*10}
+ const steps=mode==='beginner'?level-2:level
+ const n=steps+({beginner:0,easy:0,normal:3,hard:6})[mode]
  if(n<=3)return {level,interval:7000-n*1000,speed:105+15*n}
  if(n<=6)return {level,interval:Math.round(4000-(n-3)*1000/3),speed:150+(n-3)*50/3}
  // Keep the opening pace, then add a steady gain every ten answers.
- const factor=Math.sqrt(1+0.12*(n-6))+0.02*Math.max(0,level-10)
+ const factor=Math.sqrt(1+0.12*(n-6))+0.02*Math.max(0,steps-10)
  return {level,interval:3000/factor,speed:200*factor}
 }
 
@@ -545,41 +544,80 @@ export function beginnerStart(pool,choose){
   ids.push(word.sense)
   available=available.filter(v=>v!==word&&!word.ban.has(v))
  }
- return {ids,recent:[],focus:null,repeats:0}
+ return {ids,recent:[],memory:{},turn:0,fast:0}
 }
-export function beginnerAttempt(state,success,pool,choose,quick=false,misses=[]){
+// Count only successful manual drops. A burst is a short-lived hint,
+// never a correct answer. Keep timestamps out of long-term practice data.
+export function beginnerSkip(state,now){
+ const taps=state.skipTaps??=[]
+ if(now-taps.at(-1)>1200)taps.length=0
+ while(taps.length&&now-taps[0]>6000)taps.shift()
+ taps.push(now)
+ if(taps.length===9){
+  state.skipUntil=now+12000
+  taps.length=0
+ }
+}
+export function clearBeginnerSkip(state){
+ if(!state)return
+ delete state.skipUntil
+ delete state.skipTaps
+}
+export function beginnerAttempt(state,success,pool,choose,quick=false,misses=[],now=Infinity){
  const {ids,recent}=state
- const counts=state.quick??=ids.map(()=>0)
- const i=ids.indexOf(success)
- if(i>=0&&quick)counts[i]=Math.min(2,counts[i]+1)
- for(const id of misses)if(ids.includes(id))counts[ids.indexOf(id)]=0
+ const memory=state.memory??={}
+ const turn=state.turn=(state.turn||0)+1
  recent.push(success||null)
- if(recent.length>6)recent.shift()
+ if(recent.length>5)recent.shift()
  if(!success){
-  const focus=misses.find(id=>ids.includes(id))
-  if(focus){state.focus=focus;state.repeats=2}
-  if(recent.slice(-4).filter(x=>!x).length>=2){
+  clearBeginnerSkip(state)
+  state.fast=0
+  state.recalled=false
+  for(const id of misses)memory[id]={due:turn+2,streak:0,last:turn}
+  // One slip shouldn't undo progress. Keep the missed words in rotation.
+  if(recent.filter(x=>!x).length>=3){
    state.expanded=false
-   if(ids.length>2){
-    const remove=ids.map((id,i)=>({id,i})).reverse().filter(x=>!misses.includes(x.id))
-     .sort((a,b)=>counts[b.i]-counts[a.i])[0]
-    if(remove){ids.splice(remove.i,1);counts.splice(remove.i,1)}
+   if(ids.length>4){
+    const remove=ids.filter(id=>!misses.includes(id))
+     .sort((a,b)=>(memory[b]?.due||0)-(memory[a]?.due||0))[0]
+    if(remove)ids.splice(ids.indexOf(remove),1)
    }
    recent.length=0
   }
   return
  }
- if(i<0||recent.length<6||!recent.every(Boolean)||counts.some(n=>n<2))return
+ // Only spaced quick recalls increase the interval. Clearing a second
+ // copy immediately is not independent evidence of retention.
+ const old=memory[success]
+ const spaced=!old||turn>=old.due
+ const streak=quick?Math.min(4,(old?.streak||0)+Number(spaced)):0
+ memory[success]={last:turn,streak,due:turn+[3,4,10,20,40][streak]}
+ if(old&&spaced&&quick)state.recalled=true
+ state.fast=(state.fast||0)+Number(quick)
+ const confident=state.fast>=2||now<state.skipUntil
+ const n=confident?3:5
+ const window=recent.slice(-n)
+ if(window.length<n||window.includes(null)||new Set(window).size<Math.min(ids.length,confident?3:4))return
+ // After the first few introductions, require a fast delayed recall
+ // to keep adding two at once. Slower learners still progress one by one.
+ const batch=confident&&(ids.length<9||state.recalled)?2:1
+ // Give each newly introduced word a chance before adding another batch.
+ if(ids.filter(id=>!memory[id]).length>2)return
  const used=new Set(ids)
- const available=pool[0].filter(v=>!used.has(v.sense))
- if(!available.length)return
- const word=choose(available)
- ids.push(word.sense);counts.push(0)
- recent.length=0
- state.focus=word.sense
- state.repeats=2
+ let available=pool[0].filter(v=>!used.has(v.sense))
+ let added
+ for(let i=0;i<batch&&available.length;i++){
+  const word=choose(available)
+  ids.push(word.sense)
+  added=word
+  available=available.filter(v=>v!==word&&!word.ban.has(v))
+ }
+ if(!added)return
+ clearBeginnerSkip(state)
+ state.fast=recent.length=0
+ state.recalled=false
  state.expanded=true
- return word
+ return added
 }
 
 // Pair each side in arrival order. A cross-match may leave two former partners.
@@ -599,25 +637,67 @@ export function linkCopies(tiles,now){
  return waiting
 }
 
-export function beginnerDraw(deck,tiles,state,next,random=Math.random){
+export function beginnerDraw(deck,tiles,state,next,random=Math.random,fullDeck=deck,unpairedDrops=0){
  const live=tiles.filter(t=>!t.frozen)
  const paired=new Set(live.flatMap(t=>t.mate?[t,t.mate]:[]))
  const singles=live.filter(t=>!paired.has(t)).sort((a,b)=>a.arrived-b.arrived)
- const partner=singles.find(t=>t.v.lang!==next)||singles[0]
+ // Increase the number of simultaneous choices only after the learner
+ // succeeds. Still provide a match at least every fourth drop.
+ const partner=singles[0]
  const mate=()=>[...partner.v.links][0]
- // Always finish retired words and keep unmatched stacks short.
- if(partner&&(!state.ids.includes(partner.v.sense)||singles.length>=3||
-   (live.length===1&&!state.recent.length)||random()<.55))return mate()
- const options=deck[next].filter(v=>tiles.every(t=>t.v.sense===v.sense||!v.ban.has(t.v)))
- if(!options.length)return partner?mate():null
- const focus=state.repeats&&options.find(v=>v.sense===state.focus)
- if(focus){state.repeats--;return focus}
- const counts=new Map(state.ids.map((id,i)=>[id,state.quick?.[i]||0]))
- const practice=[],review=[]
- for(const v of options){
-  if(counts.get(v.sense)>=2)review.push(v)
-  else practice.push(v)
+ const breadth=state.expanded?Math.min(6,2+Math.floor((state.ids.length-4)/3)):2
+ if(partner&&(!state.ids.includes(partner.v.sense)||singles.length>=breadth||
+   unpairedDrops>=3||(live.length===1&&!state.turn)||random()<1/breadth))return mate()
+
+ const count=new Map()
+ for(const {v} of tiles){
+  if(!count.has(v.sense))count.set(v.sense,[0,0])
+  count.get(v.sense)[v.lang]++
  }
- const list=review.length&&(!practice.length||random()<.3)?review:practice
- return list[Math.floor(random()*list.length)]
+ const safe=v=>tiles.every(t=>t.v.sense===v.sense||!v.ban.has(t.v))
+ const available=v=>!count.has(v.sense)&&safe(v)
+ let options=deck[next].filter(available)
+ if(!options.length&&partner)return mate()
+ if(!options.length){
+  // Fill evenly: allow a third or fourth copy only if every compatible
+  // pair is already represented at least as often. Stones count too.
+  const copies=deck[next].filter(v=>count.has(v.sense)&&safe(v))
+  const load=v=>Math.max(...count.get(v.sense))
+  const fewest=Math.min(4,...copies.map(load))
+  if(fewest===4){
+   const probe=fullDeck[next].filter(available)
+   if(probe.length)return probe[Math.floor(random()*probe.length)]
+  }
+  options=fewest<4?copies.filter(v=>load(v)===fewest):[]
+ }
+ if(!options.length)return null
+ const memory=state.memory||{},turn=state.turn||0
+ const recent=new Set(state.lastDraws||[])
+ const spaced=options.filter(v=>!recent.has(v.sense))
+ if(spaced.length)options=spaced
+ const fresh=[],due=[],rest=[]
+ for(const v of options){
+  const m=memory[v.sense]
+  if(!m)fresh.push(v)
+  else if(m.due<=turn)due.push(v)
+  else rest.push(v)
+ }
+ // Alternate introductions with the most overdue reviews. When all words
+ // are still fresh in memory, recycle the least recently answered first.
+ let list
+ if(due.length&&(!fresh.length||!state.lastReview)){
+  list=due
+  state.lastReview=true
+ }else{
+  list=fresh.length?fresh:rest
+  state.lastReview=false
+ }
+ if(list!==fresh){
+  const key=list===due?'due':'last'
+  const oldest=Math.min(...list.map(v=>memory[v.sense][key]))
+  list=list.filter(v=>memory[v.sense][key]===oldest)
+ }
+ const chosen=list[Math.floor(random()*list.length)]
+ state.lastDraws=[...(state.lastDraws||[]),chosen.sense].slice(-2)
+ return chosen
 }

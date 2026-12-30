@@ -562,30 +562,75 @@ import {manualPaces} from './engine.mjs'
 assert.deepEqual(manualPaces.map(p=>p.interval),[10000,8000,7000,6000,5000,4000,3000,2000,1500,1000])
 assert(manualPaces.every((p,i)=>p.speed>0&&(!i||p.speed>manualPaces[i-1].speed)))
 
-import {beginnerDraw,linkCopies,beginnerStart,beginnerPool,beginnerAttempt} from './engine.mjs'
+import {beginnerSkip,beginnerDraw,linkCopies,beginnerStart,beginnerPool,beginnerAttempt} from './engine.mjs'
 {
  const pool=senseDeck(Array.from({length:9},(_,i)=>({english:'w'+i,japanese:'字'+i,blocked:[],level:1})),1,{},{extra:{},avoid:{},specific:{}},true)
  const first=items=>items[0]
  let state=beginnerStart(pool,first)
  assert.deepEqual(beginnerPool(pool,state).map(a=>a.length),[5,5])
- const answer=(i,quick=true)=>beginnerAttempt(state,i===null?null:state.ids[i],pool,first,quick,i===null?state.ids.slice(0,2):[])
- for(let i=0;i<10;i++)answer(i%5,false)
- for(let i=0;i<5;i++)answer(i)
+ let now=0
+ const answer=(i,quick=true)=>beginnerAttempt(state,i===null?null:state.ids[i],pool,first,quick,i===null?state.ids.slice(0,2):[],now)
+ // Normal matches also unlock words, but farming a single pair cannot.
+ for(let i=0;i<10;i++)answer(0)
  assert.equal(state.ids.length,5)
- answer(null);answer(null)
+ state=beginnerStart(pool,first)
+ for(let i=0;i<5;i++)answer(i,false)
+ assert.equal(state.ids.length,6)
+ state=beginnerStart(pool,first)
+ for(const [count,gap,delay] of [[2,300,0],[8,300,0],[9,900,0],[9,300,13000],[10,2000,0]]){
+  state=beginnerStart(pool,first)
+  for(let n=0;n<count;n++)beginnerSkip(state,now+=gap)
+  now+=delay
+  for(let n=0;n<3;n++)answer(n,false)
+  assert.equal(state.ids.length,5)
+ }
+ state=beginnerStart(pool,first)
+ for(let n=0;n<9;n++)beginnerSkip(state,now+=400)
+ assert.equal(state.ids.length,5)
+ assert(state.skipUntil>now)
+
+ answer(0,false);answer(1,false)
+ assert.equal(state.ids.length,5)
+ answer(2,false)
+ assert.equal(state.ids.length,7)
+ assert.equal(state.skipUntil,undefined)
+ for(let i=0;i<12;i++)answer(null)
  assert.equal(state.ids.length,4)
- for(let i=0;i<8;i++)answer(null)
- assert.equal(state.ids.length,2)
  state=JSON.parse(JSON.stringify(state))
  for(let i=0;i<100;i++)answer(i%state.ids.length)
  assert.equal(new Set(state.ids).size,9)
  assert.equal(state.ids.length,9)
+ state=beginnerStart(pool,first)
+ answer(0);answer(1);answer(2)
+ assert.equal(state.ids.length,7)
+ const firstDue=state.memory[state.ids[0]].due
+ answer(0)
+ assert.equal(state.memory[state.ids[0]].streak,1)
+ answer(3);answer(4);answer(5);answer(6)
+ assert(state.turn>=firstDue)
+ assert.equal(beginnerDraw(pool,[],state,0,()=>0),pool[0][1])
+ answer(0)
+ assert.equal(state.memory[state.ids[0]].streak,2)
+ assert.equal(state.memory[state.ids[0]].due,state.turn+10)
  const a=pool[0][0],b=[...a.links][0]
  const tiles=[a,a,b,b].map((v,i)=>({v,arrived:i}))
  linkCopies(tiles,123)
  assert.equal(tiles[0].mate,tiles[2])
  assert.equal(tiles[1].mate,tiles[3])
  assert.equal(beginnerDraw([[a],[b]],tiles,state,0,()=>0),a)
+ const four=tiles.concat(tiles)
+ assert.equal(beginnerDraw([[a],[b]],four,state,0,()=>0),null)
+ const board=[]
+ for(let n=0;n<40;n++){
+  const v=beginnerDraw(pool.map(face=>face.slice(0,5)),board,state,n%2,()=>.8,pool)
+  assert(v)
+  board.push({v,arrived:n})
+  linkCopies(board,n)
+  if(n%10===9)for(const face of pool)for(const w of face.slice(0,5))
+   assert.equal(board.filter(t=>t.v===w).length,(n+1)/10)
+ }
+ assert.notEqual(beginnerDraw(pool,tiles,state,0,()=>0),a)
+ assert.notEqual(beginnerDraw([[a],[b]],four,state,0,()=>0,pool),a)
  for(const frozen of [false,true]){
   const rest=[tiles[1],tiles[2]]
   rest.forEach(t=>t.frozen=frozen)
@@ -597,7 +642,11 @@ import {beginnerDraw,linkCopies,beginnerStart,beginnerPool,beginnerAttempt} from
  assert.equal(pairPhase(20000),'warning')
  assert.equal(pairPhase(75000),'frozen')
  assert.deepEqual(pace('beginner',0),{level:0,interval:9000,speed:80})
- assert.deepEqual(pace('beginner',10000),pace('beginner',20))
+ for(const count of [20,30,80,130,580]){
+  const fast=pace('beginner',count),easy=pace('easy',count-20)
+  assert.equal(fast.speed,easy.speed)
+  assert.equal(fast.interval,easy.interval)
+ }
  setDifficulty('normal')
 }
 

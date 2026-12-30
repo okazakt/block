@@ -33,7 +33,7 @@ import {englishKorean,kidsKorean,englishKidsKorean,isKoreanPicture,progressResul
 import {loadProgress,progressWriter,exportProgress,parseBackup,restoreProgress} from './progress.mjs'
 import {analytics,analysisView,numberText,answerColors} from './analytics.mjs'
 let statsStore,scored=false
-import {beginnerPick,linkCopies,beginnerDraw,beginnerPool,beginnerStart,beginnerAttempt,manualPaces,duelPick,assistedTap,decodeProgress,defaultMix,nearestGlass,warningPeriod,previousPractice,notePractice,soloPicker,config as C,initial,draw,step,match,W,H,line,maxTileHeight,priorityPartner,rescueWord,landing,pairPhase,excludeRecent,retirePair,difficulties,setDifficulty,splitDeck,pairAge,advancePair,pace,pairScore,crowdFactor,studyRows,reviewList} from './engine.mjs'
+import {beginnerSkip,clearBeginnerSkip,beginnerPick,linkCopies,beginnerDraw,beginnerPool,beginnerStart,beginnerAttempt,manualPaces,duelPick,assistedTap,decodeProgress,defaultMix,nearestGlass,warningPeriod,previousPractice,notePractice,soloPicker,config as C,initial,draw,step,match,W,H,line,maxTileHeight,priorityPartner,rescueWord,landing,pairPhase,excludeRecent,retirePair,difficulties,setDifficulty,splitDeck,pairAge,advancePair,pace,pairScore,crowdFactor,studyRows,reviewList} from './engine.mjs'
 const silverRate=0.01
 const $=id=>document.getElementById(id)
 const modal=$('modal'),field=$('field')
@@ -243,7 +243,7 @@ function bindChoice(button,key,back=()=>modal.close()){
    option.textContent=key==='level'&&isCustom(value)?customPrefix()+label:ui(label)
    if(key==='difficulty'&&value==='beginner'){
     const desc=document.createElement('small')
-    desc.textContent=en?(ko?'5쌍으로 시작해 실력에 맞게 조절해요.':'Start with 5 pairs. The set adapts as you play.'):child?'5くみから はじめて ふえたり へったりするよ':'5組から開始。苦手なら減らし、即答が安定すると追加'
+    desc.textContent=en?(ko?'5쌍으로 시작해 실력에 맞게 조절해요.':'Start with 5 pairs. The set adapts as you play.'):child?'5くみから はじめて ふえたり へったりするよ':'5組から開始。正解に応じて種類を増やし、間を空けて復習'
     option.append(desc)
    }
    if(key==='duration'&&(value===0||value==='endless')){
@@ -774,8 +774,8 @@ document.addEventListener('pointerdown',()=>{if(!screenLock&&needsScreen())syncS
 let durationLimit=Infinity,finalTitle=''
 const manualSpeed=()=>!battle&&data.duration==='endless'
 const speedKey=()=>beginner()?'beginnerSpeed':'speedStep'
-const speedLimit=()=>beginner()?3:manualPaces.length
-if(![1,2,3].includes(data.beginnerSpeed))data.beginnerSpeed=1
+const speedLimit=()=>manualPaces.length
+if(!Number.isInteger(data.beginnerSpeed)||!manualPaces[data.beginnerSpeed-1])data.beginnerSpeed=1
 const currentPace=()=>manualSpeed()?manualPaces[data[speedKey()]-1]:pace(data.difficulty,ok)
 const generation={fallback:0,held:0}
 let fullDeck,deck,blocks,elapsed,due,next,chosen,ok,ng,points,combo,maxCombo,groups,active=false,last,locked,pending
@@ -1096,7 +1096,7 @@ const chooseBeginner=options=>battle?duelPick(options):beginnerPick(options,v=>p
 function trackAttempt(success,quick=false,misses=[]){
  if(!beginnerState)return
  const size=beginnerState.ids.length
- beginnerAttempt(beginnerState,success,fullDeck,chooseBeginner,quick,misses)
+ beginnerAttempt(beginnerState,success,fullDeck,chooseBeginner,quick,misses,elapsed)
  if(size!==beginnerState.ids.length)deck=beginnerPool(fullDeck,beginnerState)
 }
 function refreshCopies(){
@@ -1117,7 +1117,7 @@ function reserve(){
  preview?.el.remove()
  let result
  if(beginnerState){
-  result={word:beginnerDraw(deck,wordTiles(),beginnerState,next)}
+  result={word:beginnerDraw(deck,wordTiles(),beginnerState,next,Math.random,fullDeck,unpairedDrops)}
  }else{
   const board=boardWords()
   const rescue=priorityPartner(deck,board,next,ages(),excluded,unpairedDrops,danger())
@@ -1157,7 +1157,7 @@ skip.onclick=()=>{
  if(!canSkip())return
  sound.cue('skip')
  replay?.touch(elapsed,{control:'skip'})
- if(!spawn())return
+ if(!spawn(true))return
  due=elapsed+currentPace().interval
  recordFrame(true)
  if(lesson){
@@ -1166,7 +1166,7 @@ skip.onclick=()=>{
  }
  render()
 }
-function spawn(){
+function spawn(skipped=false){
  aim()
  if(!preview?.pos)return false
  if(preview.pos.y<0){
@@ -1186,6 +1186,7 @@ function spawn(){
  place(b,b.pos)
  step(blocks,0)
  if(b.fallback)generation.fallback++
+ if(skipped&&beginnerState&&!lesson)beginnerSkip(beginnerState,elapsed)
  next=1-b.v.lang;reserve();save();return true
 }
 function makeGlass({w,h,x,y,rest=false}){
@@ -2179,7 +2180,7 @@ function home(){
  document.body.style.backgroundImage=document.body.style.backgroundSize=''
  if(updateReady)location.reload()
 }
-function resume(){sound.background(true);sound.cue(elapsed?'resume':'start');discardPause();field.classList.remove('paused');modal.close();last=performance.now();active=true;syncScreen();scheduleFrame()}
+function resume(){clearBeginnerSkip(beginnerState);sound.background(true);sound.cue(elapsed?'resume':'start');discardPause();field.classList.remove('paused');modal.close();last=performance.now();active=true;syncScreen();scheduleFrame()}
 function reportPlay(outcome){
  if(!usage.enabled)return
  const {total,seen,independent,improved,first}=courseProgress()

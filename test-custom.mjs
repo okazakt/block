@@ -63,6 +63,6 @@ const previous=v=>['quick','answered','ng'][v]
 assert.equal(beginnerPick([0,1,2],previous,()=>.1),0)
 assert.equal(beginnerPick([0,1,2],previous,()=>.3),2)
 assert.equal(beginnerPick([1,2],previous,()=>.2),1)
-const state={ids:rows.map(pair=>customSense(id,pair)),quick:[2],recent:[]}
+const state={ids:rows.map(pair=>customSense(id,pair)),turn:10,memory:{[deck[0][0].sense]:{due:9,last:5}}}
 assert.equal(beginnerDraw(deck,[],state,0,()=>.2),deck[0][0])
 assert.notEqual(beginnerDraw(deck,[],state,0,()=>.5),deck[0][0])
