@@ -1,3 +1,4 @@
+import {fireTime,fireworks} from './fireworks.mjs'
 import {paintTheme,inks,palettes,scenery} from './appearance.mjs'
 import {numberText} from './analytics.mjs'
 import {W,H,line,maxTileHeight} from './engine.mjs'
@@ -90,8 +91,8 @@ export function highlights(){
    else if(!['pause','resume','menu'].includes(name))audio=[...audio.slice(-47),{t,name}]
   },
   touch(t,pos){effects=[...effects.slice(1-effectLimit),{t,...pos,duration:420}]},
-  outcome(t,a,b,good,gained){
-   effects=[...effects.slice(1-effectLimit),{t,pair:[cache.get(a),cache.get(b)],good,gained,duration:660}]
+  outcome(t,a,b,good,gained,combo=0){
+   effects=[...effects.slice(1-effectLimit),{t,pair:[cache.get(a),cache.get(b)],good,gained,combo,duration:Math.max(660,fireTime(combo))}]
   },
   finish(best){return {best,resultSound,...clips,ending:{t:last,frames:tail}}}}
 }
@@ -401,7 +402,8 @@ function painter(canvas,kids,hud,sky=new Image()){
    i&&h<60?12:b.size,ink,w-10))
  }
  function effect(e,t){
-  const k=(t-e.t)/e.duration
+  if(e.good&&e.combo)fireworks(ctx,e.pair,e.combo,t-e.t)
+  const k=(t-e.t)/(e.pair?660:e.duration)
   if(k<0||k>=1)return
   ctx.save()
   if(!e.pair){
@@ -418,10 +420,6 @@ function painter(canvas,kids,hud,sky=new Image()){
     ctx.translate(x,y)
     ctx.globalAlpha=1-p*p
     if(e.good){
-     for(let i=0;i<8;i++){
-      const a=i*Math.PI/4,r=12+p*38
-      text('✦',Math.cos(a)*r,Math.sin(a)*r,16,i%2?gold:'white')
-     }
      const z=1-p*p
      ctx.scale(z,z)
      ctx.translate(-x,-y)
