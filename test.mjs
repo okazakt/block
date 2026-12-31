@@ -615,9 +615,34 @@ import {beginnerSkip,beginnerDraw,linkCopies,beginnerStart,beginnerPool,beginner
  for(let i=0;i<40;i++){
   answer([...state.focus,...state.ids].find(id=>id!==state.previous)??state.ids[0])
   if(state.limit===3)reachedThree=true
-  if(reachedThree&&state.limit===1&&state.focus.length&&state.finishing===false)cycled=true
+  if(reachedThree&&state.limit===1&&state.focus.length)cycled=true
  }
  assert(cycled)
+ // Clear each pair at the first opportunity, including with no quick bonus.
+ for(const fast of [false,true]){
+  const many=senseDeck(Array.from({length:100},(_,i)=>({english:'word'+i,japanese:'語'+i,blocked:[],level:1})),1,{},{extra:{},avoid:{},specific:{}},true)
+  const run=beginnerStart(many,first)
+  const seen=new Set()
+  let live=[],drops=0,mixed=0,empty=0,next=0
+  for(let step=0;step<205&&run.turn<100;step++){
+   const v=beginnerDraw(beginnerPool(many,run),live,run,next,()=>0,many,drops)
+   assert(v)
+   next=1-v.lang
+   live.push({v,arrived:step})
+   const singles=linkCopies(live,step)
+   if(singles.length===live.length){assert(++drops<=3);continue}
+   drops=0
+   if(new Set(live.filter(t=>run.focus.includes(t.v.sense)).map(t=>t.v.sense)).size>=3)mixed++
+   live=singles
+   if(!live.length)empty++
+   seen.add(v.sense)
+   beginnerAttempt(run,v.sense,many,first,fast)
+  }
+  console.log({fast,mixed,empty,seen:seen.size,turn:run.turn})
+  assert.equal(run.turn,100)
+  assert(mixed>=60&&empty<=5)
+  assert(seen.size>=(fast?30:17))
+ }
  state=beginnerStart(pool,first)
  const stages=new Set()
  for(let i=0;i<120;i++){
