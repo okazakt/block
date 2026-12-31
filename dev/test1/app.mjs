@@ -1,3 +1,4 @@
+import {fireTime,fireworks} from './fireworks.mjs'
 import {preview as testEnvironment,storagePrefix} from './environment.mjs'
 import {appearance,appearancePanel,paintTheme} from './appearance.mjs'
 import {soundEngine,soundPanel} from './sound.mjs'
@@ -1584,7 +1585,14 @@ function select(b,event){
  const gained=good?10*combo+pairScore(early?0:pairAge(a,b,elapsed,true),stage,a.mistakes+b.mistakes):C.incorrectScore
  sound.cue(!good?'miss':combo%5===0?'combo':a.phase==='warning'||b.phase==='warning'?'hinted':stage?'quick':'correct')
  points+=gained
- replay?.outcome(elapsed,a,b,good,gained)
+ const celebrate=good&&!reducedMotion.matches
+ replay?.outcome(elapsed,a,b,good,gained,celebrate?combo:0)
+ if(celebrate){
+  if(!sparks.isConnected){bursts=[];field.append(sparks)}
+  const rect=({x,y,w,h})=>({x,y,w,h})
+  bursts.push({pair:[rect(a),rect(b)],combo,start:elapsed})
+  if(bursts.length>6)bursts.shift()
+ }
  const msg=document.createElement('div')
  msg.className='pop';msg.textContent=good?'+'+numberText(gained):child?'× とうめい＋1':en?(ko?'× 유리 +1':'× Glass +1'):'× 透明＋1'
  msg.style.left=Math.min(b.x,235)+'px';msg.style.top=Math.max(50,b.y)+'px'
@@ -1771,7 +1779,20 @@ function showText(id,value){
  }
  if(node.textContent!==String(value))node.textContent=value
 }
+const sparks=document.createElement('canvas')
+sparks.width=W*2;sparks.height=(H+78)*2
+sparks.style.cssText='position:absolute;pointer-events:none;left:0;top:-78px;width:360px;height:728px;z-index:3'
+sparks.setAttribute('aria-hidden','true')
+let bursts=[]
 function render(){
+ if(bursts.length){
+  bursts=bursts.filter(e=>sparks.isConnected&&elapsed>=e.start&&elapsed-e.start<fireTime(e.combo))
+  const ctx=sparks.getContext('2d')
+  ctx.setTransform(2,0,0,2,0,156)
+  ctx.clearRect(0,-78,W,H+78)
+  for(const e of bursts)fireworks(ctx,e.pair,e.combo,elapsed-e.start)
+  if(!bursts.length)sparks.remove()
+ }
  if(active)recordFrame()
  boardInfo()
  updateGauge()
