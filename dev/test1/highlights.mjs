@@ -811,16 +811,48 @@ export function movieButton(clips,options,restart=0,sound){
   account.type='text';account.maxLength=32;account.placeholder='@yourname'
   account.autocomplete='off';account.autocapitalize='off';account.spellcheck=false
   account.setAttribute('aria-label',tr('SNSアカウント名','Social handle','SNS 계정명'))
-  account.value=restart&&options.author?options.author:typeof saved.name==='string'?saved.name:''
+  account.name='handle'
+  const network=document.createElement('select')
+  network.setAttribute('aria-label',tr('SNSの種類','Social network','SNS 종류'))
+  network.add(new Option(tr('指定なし（アカウント名のみ）','Handle only','계정명만 표시'),'none'))
+  for(const name of ['X','TikTok','Instagram','Facebook','YouTube','Threads','Bluesky'])network.add(new Option(name,name))
+  network.add(new Option(tr('その他（自由入力）','Other (custom)','기타 (직접 입력)'),'other'))
+  const customName=account.cloneNode()
+  customName.name='network'
+  customName.maxLength=20
+  customName.placeholder=tr('メディア名','Network name','미디어 이름')
+  customName.setAttribute('aria-label',customName.placeholder)
+  const handles=new Map(Object.entries(saved.handles||{}).filter(([,v])=>typeof v==='string'))
+  if(!handles.has('none')&&typeof saved.name==='string')handles.set('none',saved.name)
+  const resumeCredit=restart&&options.author?(options.credit||{network:'none',handle:options.author}):null
+  network.value=(resumeCredit||saved).network||'none'
+  if(network.selectedIndex<0)network.selectedIndex=0
+  customName.value=(resumeCredit?.custom??saved.custom) || ''
+  const key=()=>network.value==='other'?'other:'+customName.value.trim().toLowerCase():network.value
+  function loadHandle(){
+   customName.hidden=network.value!=='other'
+   account.value=handles.get(key())||''
+  }
+  loadHandle()
+  if(resumeCredit)account.value=resumeCredit.handle
   const toggle=document.createElement('label')
-  toggle.append(enable,tr('SNS名を動画に表示','Show my handle in the video','영상에 SNS 계정 표시'))
+  toggle.append(enable,tr('SNS情報を動画に表示','Show social handle in video','영상에 SNS 정보 표시'))
   const help=document.createElement('small')
-  help.textContent=tr('名前と表示設定はこの端末に保存されます。','Saved on this device.','이 기기에 이름과 표시 설정이 저장됩니다.')
-  credit.append(toggle,account,help)
+  help.textContent=tr('SNSごとのアカウント名と表示設定をこの端末に保存します。','Handles and display preferences are saved on this device.','SNS별 계정명과 표시 설정은 이 기기에 저장됩니다.')
+  credit.append(toggle,network,customName,account,help)
   look.after(credit)
-  const visibleName=()=>enable.checked?account.value.trim().slice(0,32):''
-  enable.onchange=account.oninput=()=>{
-   try{localStorage.setItem(authorKey,JSON.stringify({name:account.value,show:enable.checked}))}
+  const visibleName=()=>{
+   const name=account.value.trim()
+   if(!enable.checked||!name)return ''
+   const prefix=network.value==='none'?'':network.value==='other'?customName.value.trim():network.value
+   return prefix?prefix+'  '+name:name
+  }
+  network.onchange=customName.oninput=()=>{loadHandle();updateCredit()}
+  enable.onchange=account.oninput=updateCredit
+  function updateCredit(){
+   if(account.value.trim())handles.set(key(),account.value)
+   else handles.delete(key())
+   try{localStorage.setItem(authorKey,JSON.stringify({network:network.value,custom:customName.value,handles:Object.fromEntries(handles),show:enable.checked}))}
    catch{help.textContent=tr('端末に保存できません','Device storage unavailable','기기에 저장할 수 없어요')}
    if(plan.author===visibleName())return
    if(file){choose(seconds);return}
@@ -972,7 +1004,8 @@ export function movieButton(clips,options,restart=0,sound){
    save.disabled=true
    const id=jobId=Date.now()+'-'+Math.random()
    const audioReady=sound?.movieAudio(plan,options.audio).catch(()=>false)
-   const job={id,time:Date.now(),clips,options:{...options,author:plan.author},seconds}
+   const selectedCredit=plan.author?{network:network.value,custom:network.value==='other'?customName.value:undefined,handle:account.value}:null
+   const job={id,time:Date.now(),clips,options:{...options,author:plan.author,credit:selectedCredit},seconds}
    await plan.ready
    const stored=await movieStore(store=>{store.put(job,jobKey);return true}).catch(()=>false)
    const audio=await audioReady
