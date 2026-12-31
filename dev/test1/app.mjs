@@ -928,7 +928,7 @@ function rangeSummary(counts,total){
  const title=ko?'이번 첫 정답':en?'First solves this game':child?'こんかい はじめてとけた':'今回初めて解けた組'
  const unit=ko?'쌍':en?'':child?'くみ':'組'
  // First solves overlap the status categories, so exclude them from percentages.
- rows='<li class="firstSolved" style="--tone:#397cca"><span>'+title+'</span><b>'+numberText(n)+unit+'</b></li>'+rows
+ rows='<li class="firstSolved" style="--tone:transparent"><span>'+title+'</span><b>'+numberText(n)+unit+'</b></li>'+rows
  const summary='<footer class="rangeSummary"><b>'+label
  if(ko)return summary+' · '+numberText(total)+'쌍</b><div aria-hidden="true">'+segments(counts)+'</div><ul>'+rows+'</ul><small>각 짝의 최근 결과입니다. 시간 초과는 오답보다 우선합니다. 다시 도전하면 기록이 바뀝니다.</small></footer>'
  if(en)return summary+' · '+numberText(total)+' pairs</b><div aria-hidden="true">'+segments(counts)+'</div><ul>'+rows+'</ul><small>Latest attempt per pair. A timeout takes priority over a mistake. Try the pair again to update its status.</small></footer>'
