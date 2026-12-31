@@ -260,3 +260,18 @@ for(const [key,id] of [['K1',15],['K2',16],['NH',101],['NK',102]]){
   }
  }
 }
+
+import {firstCorrect} from './courses.mjs'
+{
+ const key='0'+JSON.stringify(['music','音楽'])
+ const kana='0'+JSON.stringify(['music','おんがく'])
+ for(const result of ['quick','answered','hinted']){
+  assert(firstCorrect({}, {},key,result))
+  assert(firstCorrect({[key]:{ok:0}},{[key]:{result:'expired'}},key,result))
+  assert(!firstCorrect({[key]:{ok:1}},{[key]:{result:'ng'}},key,result))
+  assert(!firstCorrect({[kana]:{ok:1}}, {},key,result))
+  assert(!firstCorrect({'1custom':{ok:1}}, {},'0custom',result))
+  assert(!firstCorrect({}, {[key]:{result:'hinted'}},key,result))
+ }
+ for(const result of ['ng','expired'])assert(!firstCorrect({}, {},key,result))
+}
