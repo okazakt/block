@@ -1,3 +1,4 @@
+import {storagePrefix} from './environment.mjs'
 import {fireTime,fireworks} from './fireworks.mjs'
 import {paintTheme,inks,palettes,scenery} from './appearance.mjs'
 import {numberText} from './analytics.mjs'
@@ -548,6 +549,22 @@ function painter(canvas,kids,hud,sky=new Image()){
   const label=chars.join("")
   text(label+(label===hud.range?"":"…")+hud.difficulty,257,705,11,white,166)
  }
+ function overlay(plan){
+  const center=top+H*scale*(plan.bandPosition+.5)/5
+  const height=plan.author?57:38
+  const y=center-height/2+19
+  ctx.save()
+  ctx.globalAlpha=.94
+  box(80,y-19,245,height,'#102653bc',11)
+  box(202,y-13,1,26,'#ffffff70',0)
+  for(const [i,[title,value]] of [[hud.finalScore||'FINAL SCORE',plan.final.points],['MAX COMBO',plan.final.comboBest]].entries()){
+   const x=202.5+(i?60:-60)
+   text(title,x,y-9,10,white,88)
+   text(numberText(value),x,y+7,18,gold,108)
+  }
+  if(plan.author)text(plan.author,202.5,y+27,13,white,225)
+  ctx.restore()
+ }
  return (plan,ms)=>{
   sprite=plan.sprite
   box(0,0,405,720,'#73caff',0)
@@ -565,8 +582,7 @@ function painter(canvas,kids,hud,sky=new Image()){
    box(60,225,286,174,blue,10)
    text('SCORE',203,251,17)
    for(const x of [100,306])text('✦',x,252,17,gold)
-   const age=ms-(plan.scenes.at(-1)?.until??0)
-   const score=Math.round(plan.final.points*Math.min(1,age/650))
+   const score=plan.final.points
    text(numberText(score),203,303,55,gold,263)
    box(68,338,270,54,'#102651',11)
    const stats=[['MAX COMBO',numberText(plan.final.comboBest)],
@@ -607,6 +623,11 @@ function painter(canvas,kids,hud,sky=new Image()){
    let i=s.frames.length-1
    while(i>0&&s.frames[i].t>t)i--
    board(s.frames[i],s.frames[i+1],t,s.cues)
+  }
+  if(s)overlay(plan)
+  if(!s&&plan.author){
+   box(60,599,285,35,navy,10)
+   text(plan.author,202,617,17,white,265)
   }
   if(!s||ms<s.at){box(97,656,212,42,navy,16);text('pairwords.xyz',203,677,24)}
  }
@@ -677,7 +698,9 @@ export function movieButton(clips,options,restart=0,sound){
  button.onclick=()=>{
   const dialog=document.createElement('dialog')
   dialog.id='movie'
-  dialog.innerHTML='<div class="popupBody"><h2></h2><canvas width="864" height="1536"></canvas><video controls playsinline muted hidden></video><div class="length"><button>15s</button><button>30s</button></div><small></small><div class="movieActions"><button></button><button></button></div><div role="status"></div></div><button class="back"></button>'
+  dialog.addEventListener("pointerdown",()=>dialog.classList.add("pointerInput"),true)
+  dialog.addEventListener("keydown",()=>dialog.classList.remove("pointerInput"),true)
+  dialog.innerHTML='<div class="popupBody"><h2 tabindex="-1" autofocus></h2><canvas width="864" height="1536"></canvas><video controls playsinline muted hidden></video><div class="length"><button>15s</button><button>30s</button></div><small></small><div class="movieActions"><button></button><button></button></div><div role="status"></div></div><button class="back"></button>'
   document.body.append(dialog)
   const canvas=dialog.querySelector('canvas')
   const [short,long,save,share,back]=dialog.querySelectorAll('button')
@@ -756,7 +779,90 @@ export function movieButton(clips,options,restart=0,sound){
    tr('白','White','흰색'),tr('紺・えんじ','Navy / maroon','남색 · 자주'),tr('濃紺','Dark navy','진한 남색')])
   const sceneSelect=selector('scene',tr('背景','Background','배경'),[
    tr('青空','Blue sky','푸른 하늘'),tr('夕焼け','Sunset','노을'),tr('星空','Starry sky','별밤')])
+  const positions=document.createElement('fieldset')
+  positions.className='moviePositions'
+  const heading=document.createElement('legend')
+  heading.textContent=tr('成績の帯の位置（上から順に）','Score band · top to bottom','기록 표시 위치 (위에서 아래로)')
+  positions.append(heading)
+  video.after(positions)
+  if(!Number.isInteger(options.bandPosition)||options.bandPosition<0||options.bandPosition>4)options.bandPosition=0
+  function showPosition(){
+   positions.querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',String(i===options.bandPosition)))
+  }
+  for(let i=0;i<5;i++){
+   const b=document.createElement('button')
+   b.textContent=[tr('上','Top','상단'),tr('中上','↑','중상'),tr('中央','Mid','중앙'),tr('中下','↓','중하'),tr('下','Low','하단')][i]
+   b.onclick=()=>{
+    if(options.bandPosition===i)return
+    options.bandPosition=i;showPosition()
+    if(file){choose(seconds);return}
+    plan.bandPosition=i
+    if(!raf)play(false)
+   }
+   positions.append(b)
+  }
+  showPosition()
+  const authorKey=storagePrefix+'movieAuthor:'+ (kids?'kids':'adult')
+  let saved={}
+  try{saved=JSON.parse(localStorage.getItem(authorKey))||{}}catch{}
+  const credit=document.createElement('fieldset')
+  credit.className='movieCredit'
+  const enable=document.createElement('input'),account=document.createElement('input')
+  enable.type='checkbox'
+  enable.checked=restart?!!options.author:saved.show===true
+  account.type='text';account.maxLength=32;account.placeholder='@yourname'
+  account.autocomplete='off';account.autocapitalize='off';account.spellcheck=false
+  account.setAttribute('aria-label',tr('SNSアカウント名','Social handle','SNS 계정명'))
+  account.name='handle'
+  const network=document.createElement('select')
+  network.setAttribute('aria-label',tr('SNSの種類','Social network','SNS 종류'))
+  network.add(new Option(tr('指定なし（アカウント名のみ）','Handle only','계정명만 표시'),'none'))
+  for(const name of ['X','TikTok','Instagram','Facebook','YouTube','Threads','Bluesky'])network.add(new Option(name,name))
+  network.add(new Option(tr('その他（自由入力）','Other (custom)','기타 (직접 입력)'),'other'))
+  const customName=account.cloneNode()
+  customName.name='network'
+  customName.maxLength=20
+  customName.placeholder=tr('メディア名','Network name','미디어 이름')
+  customName.setAttribute('aria-label',customName.placeholder)
+  const handles=new Map(Object.entries(saved.handles||{}).filter(([,v])=>typeof v==='string'))
+  if(!handles.has('none')&&typeof saved.name==='string')handles.set('none',saved.name)
+  const resumeCredit=restart&&options.author?(options.credit||{network:'none',handle:options.author}):null
+  network.value=(resumeCredit||saved).network||'none'
+  if(network.selectedIndex<0)network.selectedIndex=0
+  customName.value=(resumeCredit?.custom??saved.custom) || ''
+  const key=()=>network.value==='other'?'other:'+customName.value.trim().toLowerCase():network.value
+  function loadHandle(){
+   customName.hidden=network.value!=='other'
+   account.value=handles.get(key())||''
+  }
+  loadHandle()
+  if(resumeCredit)account.value=resumeCredit.handle
+  const toggle=document.createElement('label')
+  toggle.append(enable,tr('SNS情報を動画に表示','Show social handle in video','영상에 SNS 정보 표시'))
+  const help=document.createElement('small')
+  help.textContent=tr('SNSごとのアカウント名と表示設定をこの端末に保存します。','Handles and display preferences are saved on this device.','SNS별 계정명과 표시 설정은 이 기기에 저장됩니다.')
+  credit.append(toggle,network,customName,account,help)
+  look.after(credit)
+  const visibleName=()=>{
+   const name=account.value.trim()
+   if(!enable.checked||!name)return ''
+   const prefix=network.value==='none'?'':network.value==='other'?customName.value.trim():network.value
+   return prefix?prefix+'  '+name:name
+  }
+  network.onchange=customName.oninput=()=>{loadHandle();updateCredit()}
+  enable.onchange=account.oninput=updateCredit
+  function updateCredit(){
+   if(account.value.trim())handles.set(key(),account.value)
+   else handles.delete(key())
+   try{localStorage.setItem(authorKey,JSON.stringify({network:network.value,custom:customName.value,handles:Object.fromEntries(handles),show:enable.checked}))}
+   catch{help.textContent=tr('端末に保存できません','Device storage unavailable','기기에 저장할 수 없어요')}
+   if(plan.author===visibleName())return
+   if(file){choose(seconds);return}
+   plan.author=visibleName()
+   if(!raf)play(false)
+  }
   function lockChoices(locked){
+   positions.disabled=credit.disabled=locked
    look.disabled=locked
    audioChoices.disabled=locked
    first.disabled=second.disabled=locked
@@ -779,7 +885,7 @@ export function movieButton(clips,options,restart=0,sound){
    const sky=new Image()
    sky.src=view.background||'sky.png'
    const loaded=sky.decode().catch(()=>{sky.src='sky.png';return sky.decode()})
-   draw=painter(canvas,kids,{...view,playTime:tr(kids?'じかん':'プレイ時間','Play time','플레이 시간')},sky)
+   draw=painter(canvas,kids,{...view,finalScore:tr(kids?'さいしゅうスコア':'最終スコア','FINAL SCORE','최종 점수'),playTime:tr(kids?'じかん':'プレイ時間','Play time','플레이 시간')},sky)
    return {view,loaded}
   }
   const logo=movieLogo().catch(()=>null)
@@ -796,8 +902,22 @@ export function movieButton(clips,options,restart=0,sound){
   const cancel=tr('作成を中止','Cancel export','제작 취소')
   const create=tr(kids?'どうがを つくる':'動画を作成','Create video','영상 만들기')
   share.textContent=tr(kids?'おくる':'共有','Share','공유')
+  const message='PairWords #pairwords\nhttps://pairwords.xyz/'
+  const copy=document.createElement('button')
+  copy.textContent=tr('投稿文をコピー（URL付き）','Copy caption with link','게시글 복사 (URL 포함)')
+  const sharing=document.createElement('div')
+  sharing.hidden=true
+  const hint=document.createElement('small')
+  hint.textContent=tr('投稿文が入らない場合は、コピーして貼り付けてください。','If the caption is missing, copy and paste it.','문구가 빠지면 복사해 붙여 넣어 주세요.')
+  sharing.append(copy,hint)
+  dialog.querySelector('.movieActions').after(sharing)
+  copy.onclick=async()=>{
+   try{await navigator.clipboard.writeText(message);status.textContent=tr('コピーしました','Copied','복사했어요')}
+   catch{window.prompt(tr('投稿文をコピー','Copy caption','게시글 복사'),message)}
+  }
   share.onclick=async()=>{
-   try{await navigator.share({files:[file]})}
+   const payload={files:[file],text:message}
+   try{await navigator.share(navigator.canShare(payload)?payload:{files:[file]})}
    catch(e){if(e.name!=='AbortError')status.textContent=tr('保存して共有してください','Save first to share','저장 후 공유하세요')}
   }
   function stopAudio(){
@@ -835,6 +955,7 @@ export function movieButton(clips,options,restart=0,sound){
      if(status.textContent!==progress)status.textContent=progress
     }
     if(ms<plan.out)raf=requestAnimationFrame(tick)
+    else if(!recording)raf=null
     else if(recording&&rec?.state==='recording'){
      completed=true
      rec.stop()
@@ -852,6 +973,8 @@ export function movieButton(clips,options,restart=0,sound){
    for(const o of second.options)o.disabled=o.value===first.value
    options.selection=[first.value,second.value].filter(Boolean)
    plan=edit(clips,n,options.selection)
+   plan.bandPosition=options.bandPosition
+   plan.author=visibleName()
    const current=plan
    const {view,loaded}=videoStyle()
    current.ready=Promise.all([logo,gameSprites(plan,kids,view).catch(()=>null),loaded]).then(([art,draw])=>{current.logo=art;current.sprite=draw})
@@ -862,7 +985,7 @@ export function movieButton(clips,options,restart=0,sound){
    }
    save.textContent=create
    save.disabled=!types.length
-   share.hidden=true
+   sharing.hidden=share.hidden=true
    status.textContent=types.length?(full<n-2?tr('短いプレイは結果を長めに表示します','Short runs show the score longer.','짧은 플레이는 결과를 더 오래 표시합니다.'):''):tr('この環境では再生のみ対応','Preview only on this device','이 기기에서는 미리보기만 가능')
    current.ready.then(()=>{if(dialog.open&&plan===current&&!rec)play(false)})
   }
@@ -883,7 +1006,8 @@ export function movieButton(clips,options,restart=0,sound){
    save.disabled=true
    const id=jobId=Date.now()+'-'+Math.random()
    const audioReady=sound?.movieAudio(plan,options.audio).catch(()=>false)
-   const job={id,time:Date.now(),clips,options,seconds}
+   const selectedCredit=plan.author?{network:network.value,custom:network.value==='other'?customName.value:undefined,handle:account.value}:null
+   const job={id,time:Date.now(),clips,options:{...options,author:plan.author,credit:selectedCredit},seconds}
    await plan.ready
    const stored=await movieStore(store=>{store.put(job,jobKey);return true}).catch(()=>false)
    const audio=await audioReady
@@ -936,6 +1060,7 @@ export function movieButton(clips,options,restart=0,sound){
       play(false)
      }
      save.textContent=tr(kids?'ほぞん':'動画を保存','Save video','영상 저장')
+     sharing.hidden=false
      share.hidden=!navigator.canShare?.({files:[file]})
      status.textContent=format.split('/')[1].toUpperCase()
     }
@@ -971,6 +1096,7 @@ export function movieButton(clips,options,restart=0,sound){
    dialog.remove()
   }
   dialog.showModal()
+  dialog.querySelector("h2").focus({preventScroll:true})
   choose(restart||Math.min(full,15),!restart&&full<15)
   if(restart)save.click()
  }
