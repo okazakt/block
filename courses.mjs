@@ -226,3 +226,13 @@ export function progressResult(practice,key){
  if(!a)return b.result
  return (a.time>b.time||a.time===b.time&&key<other?a:b).result
 }
+
+// Check both faces and linked kana spellings before the current answer is recorded.
+// A more recent mistake can replace the practice result, but never the lifetime count.
+export function firstCorrect(history,practice,key,result){
+ const correct=r=>r==='quick'||r==='answered'||r==='hinted'
+ if(!correct(result))return false
+ const solved=k=>history[k]?.ok>0||history['1'+k.slice(1)]?.ok>0||correct(practice[k]?.result)
+ const other=alternate.get(key)
+ return !solved(key)&&(!other||!solved(other))
+}

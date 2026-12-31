@@ -31,7 +31,7 @@ import * as KO from './ko.mjs'
 import {installGuide} from './install.mjs'
 import * as EN from './en.mjs'
 import {languageFor,adultCourses,childCourses,showReadings,reading,guides,labels as childLabels} from './kids.mjs'
-import {englishKorean,kidsKorean,englishKidsKorean,isKoreanPicture,progressResult,courses,koreanCourses,studyAdvice,buildCourse,japaneseDisplay} from './courses.mjs'
+import {englishKorean,kidsKorean,englishKidsKorean,isKoreanPicture,firstCorrect,progressResult,courses,koreanCourses,studyAdvice,buildCourse,japaneseDisplay} from './courses.mjs'
 import {loadProgress,progressWriter,exportProgress,parseBackup,restoreProgress} from './progress.mjs'
 import {analytics,analysisView,numberText,answerColors} from './analytics.mjs'
 let statsStore,scored=false
@@ -898,6 +898,7 @@ function learn(v,result){
  if(battle)return
  const key='0'+v.sense
  if(!sessionStudy.before.has(key))sessionStudy.before.set(key,progressResult(data.practice,key))
+ if(firstCorrect(data.history,data.practice,key,result))sessionStudy.firstSolved=(sessionStudy.firstSolved??0)+1
  if(result!=='ng')sessionStudy[result]++
  notePractice(data.practice,v,result)
  if(beginnerState&&beginnerState.memory[v.sense])data.practice[key].mastered=beginnerState.memory[v.sense].mastered
@@ -923,10 +924,14 @@ function rangeSummary(counts,total){
   const ratio=percent>0&&percent<1?(en?'&lt;1%':'1%未満'):percent>99&&percent<100?(en?'&gt;99%':'99%超'):Math.round(percent)+'%'
   rows+='<li style="--tone:'+answerColors[key]+'"><span>'+ui(name)+'</span><b>'+numberText(n)+(en?'':child?'くみ':'組')+'</b><span>'+ratio+'</span></li>'
  }
- if(ko)return '<footer class="rangeSummary"><b>'+label+' · '+numberText(total)+'쌍</b><div aria-hidden="true">'+segments(counts)+'</div><ul>'+rows+'</ul><small>각 짝의 최근 결과입니다. 시간 초과는 오답보다 우선합니다. 다시 도전하면 기록이 바뀝니다.</small></footer>'
- if(en)return '<footer class="rangeSummary"><b>'+label+' · '+numberText(total)+' pairs</b><div aria-hidden="true">'+segments(counts)+'</div><ul>'+rows+'</ul><small>Latest attempt per pair. A timeout takes priority over a mistake. Try the pair again to update its status.</small></footer>'
- if(child)return '<footer class="rangeSummary"><b>'+label+'　'+numberText(total)+'くみ</b><div aria-hidden="true">'+segments(counts)+'</div><ul>'+rows+'</ul></footer>'
- return '<footer class="rangeSummary"><b>'+label+'　全'+numberText(total)+'組</b><div aria-hidden="true">'+segments(counts)+'</div><ul>'+rows+'</ul><small>同じブロックで解き直しても誤答のままです。時間切れが優先され、再出題時の結果で更新されます。正解済みは即答と通常正解の合計です。割合は四捨五入のため、合計が100%にならない場合があります。</small></footer>'
+ const n=sessionStudy.firstSolved??0
+ const title=ko?'이번에 처음 맞힌 짝':en?'First-ever matches this game':child?'こんかい はじめて とけた':'今回初めて解けた組'
+ const unit=ko?'쌍':en?'':child?'くみ':'組'
+ const summary='<footer class="rangeSummary"><strong class="firstSolved"><span>'+title+'</span><span>'+numberText(n)+unit+'</span></strong><b>'+label
+ if(ko)return summary+' · '+numberText(total)+'쌍</b><div aria-hidden="true">'+segments(counts)+'</div><ul>'+rows+'</ul><small>각 짝의 최근 결과입니다. 시간 초과는 오답보다 우선합니다. 다시 도전하면 기록이 바뀝니다.</small></footer>'
+ if(en)return summary+' · '+numberText(total)+' pairs</b><div aria-hidden="true">'+segments(counts)+'</div><ul>'+rows+'</ul><small>Latest attempt per pair. A timeout takes priority over a mistake. Try the pair again to update its status.</small></footer>'
+ if(child)return summary+'　'+numberText(total)+'くみ</b><div aria-hidden="true">'+segments(counts)+'</div><ul>'+rows+'</ul></footer>'
+ return summary+'　全'+numberText(total)+'組</b><div aria-hidden="true">'+segments(counts)+'</div><ul>'+rows+'</ul><small>同じブロックで解き直しても誤答のままです。時間切れが優先され、再出題時の結果で更新されます。正解済みは即答と通常正解の合計です。割合は四捨五入のため、合計が100%にならない場合があります。</small></footer>'
 }
 function courseProgress(){
  const {before}=sessionStudy
@@ -2070,7 +2075,7 @@ function begin(saved=null){
  $('playRange').textContent=rangeName()
  $('playDifficulty').textContent=' / '+ui(difficulties[data.difficulty].label)
  scored=false
- sessionStudy=versus?null:{before:new Map(),quick:0,answered:0,hinted:0,expired:0}
+ sessionStudy=versus?null:{before:new Map(),firstSolved:0,quick:0,answered:0,hinted:0,expired:0}
  statsStore.start(versus?null:data.duration,data.difficulty,data.level)
  durationLimit=!versus&&[5,10].includes(data.duration)?data.duration*60000:Infinity
  lockPortrait()
