@@ -698,7 +698,7 @@ export function movieButton(clips,options,restart=0,sound){
  button.onclick=()=>{
   const dialog=document.createElement('dialog')
   dialog.id='movie'
-  dialog.innerHTML='<div class="popupBody"><h2></h2><canvas width="864" height="1536"></canvas><video controls playsinline muted hidden></video><div class="length"><button>15s</button><button>30s</button></div><small></small><div class="movieActions"><button></button><button></button></div><div role="status"></div></div><button class="back"></button>'
+  dialog.innerHTML='<div class="popupBody"><h2 tabindex="-1" autofocus></h2><canvas width="864" height="1536"></canvas><video controls playsinline muted hidden></video><div class="length"><button>15s</button><button>30s</button></div><small></small><div class="movieActions"><button></button><button></button></div><div role="status"></div></div><button class="back"></button>'
   document.body.append(dialog)
   const canvas=dialog.querySelector('canvas')
   const [short,long,save,share,back]=dialog.querySelectorAll('button')
@@ -1094,6 +1094,7 @@ export function movieButton(clips,options,restart=0,sound){
    dialog.remove()
   }
   dialog.showModal()
+  dialog.querySelector("h2").focus({preventScroll:true})
   choose(restart||Math.min(full,15),!restart&&full<15)
   if(restart)save.click()
  }
