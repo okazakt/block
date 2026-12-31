@@ -512,3 +512,5 @@ html:is([lang=en],[lang=ko]) #seating label{justify-content:start;gap:8px}
 #movie .moviePositions{display:flex;gap:6px;margin:10px 0 15px}
 #movie .moviePositions button{flex:1;min-width:0;padding:7px 1px;font-size:13px}
 #movie .moviePositions button[aria-pressed=true]{background:#224480;color:white}
+#movie h2:focus{outline:none}
+#movie.pointerInput button:focus{outline:none}
