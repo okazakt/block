@@ -1,0 +1,143 @@
+PairWords — 教材の出典と利用条件
+
+英語の学習範囲別教材（試作）
+NGSL 1.2、NAWL 1.2、Princeton WordNet 3.0 などから見出し語を選び、
+生成AIの和訳案を編集し、難易度・別訳・出題制限を独自に設定しました。
+難関大学向けの語彙は論説・文学・歴史・社会・科学などの読解を想定し、独自に選定・和訳して標準と発展に分類しました。大学公式の指定語彙ではありません。
+頻度の参考資料は Robyn Speer の wordfreq（SUBTLEX は Marc Brysbaert ほか）。
+https://github.com/rspeer/wordfreq
+SUBTLEX は Marc Brysbaert ほかによる無償公開データです。
+http://crr.ugent.be/programs-data/subtitle-frequencies
+OpenSubtitles — https://www.opensubtitles.org/
+頻度値自体は配布せず、語彙選定の参考に用いました。
+wordfreq データと範囲別教材の独自加工部分は CC BY-SA 4.0。
+https://creativecommons.org/licenses/by-sa/4.0/
+原資料の著者による監修や公式の学年区分を示すものではありません。
+
+見出し語の選定に使用した語彙リスト
+New General Service List Project (2013), Charles Browne, Brent Culligan, Joseph Phillips
+NGSL 1.2 — https://www.newgeneralservicelist.com/new-general-service-list
+NAWL 1.2 — https://www.newgeneralservicelist.com/new-academic-word-list
+取得した順位表の配布元
+https://github.com/henulibo/NGSL_NAWL/tree/31f0ec7b0ec692b64f9a00abcf55a15af5ebc2cf/vocab-data
+見出し語を選び、表記と難易度を独自に調整しました。
+https://creativecommons.org/licenses/by-sa/4.0/
+
+新規の和訳と同時出現禁止グループ conflicts.json
+EJDict（CC0 1.0）の訳語を抽出、短縮、修正し、独自訳を追加。
+https://github.com/kujirahand/EJDict/tree/40e7c642b89b9331e5fda2d3727b93f8e68df85c
+https://creativecommons.org/publicdomain/zero/1.0/
+WordNet 3.0 の同義語集合と英和辞書の共通訳を照合し、手動指定を追加。
+https://wordnet.princeton.edu/
+同時出現禁止データの独自加工部分も CC BY-SA 4.0。WordNet の条件は下記参照。
+
+
+追加語義と同時出現制御 senses.json
+英語 WordNet 3.0 と Open Multilingual Wordnet 1.4 所収の日本語 WordNet の語義番号を照合し、教材の英語と日本語に合致した候補を抽出。出題用の追加訳は個別に選定しています。
+https://omwn.org/
+https://github.com/nltk/nltk_data/blob/gh-pages/packages/corpora/omw-1.4.zip
+
+WordNet Release 3.0
+
+This software and database is being provided to you, the LICENSEE, by
+Princeton University under the following license.  By obtaining, using
+and/or copying this software and database, you agree that you have
+read, understood, and will comply with these terms and conditions.:
+
+Permission to use, copy, modify and distribute this software and
+database and its documentation for any purpose and without fee or
+royalty is hereby granted, provided that you agree to comply with
+the following copyright notice and statements, including the disclaimer,
+and that the same appear on ALL copies of the software, database and
+documentation, including modifications that you make for internal
+use or for distribution.
+
+WordNet 3.0 Copyright 2006 by Princeton University.  All rights reserved.
+
+THIS SOFTWARE AND DATABASE IS PROVIDED "AS IS" AND PRINCETON
+UNIVERSITY MAKES NO REPRESENTATIONS OR WARRANTIES, EXPRESS OR
+IMPLIED.  BY WAY OF EXAMPLE, BUT NOT LIMITATION, PRINCETON
+UNIVERSITY MAKES NO REPRESENTATIONS OR WARRANTIES OF MERCHANT-
+ABILITY OR FITNESS FOR ANY PARTICULAR PURPOSE OR THAT THE USE
+OF THE LICENSED SOFTWARE, DATABASE OR DOCUMENTATION WILL NOT
+INFRINGE ANY THIRD PARTY PATENTS, COPYRIGHTS, TRADEMARKS OR
+OTHER RIGHTS.
+
+The name of Princeton University or Princeton may not be used in
+advertising or publicity pertaining to distribution of the software
+and/or database.  Title to copyright in this software, database and
+any associated documentation shall at all times remain with
+Princeton University and LICENSEE agrees to preserve same.
+
+Copyright: 2009, 2010 NICT
+
+Japanese WordNet
+
+This software and database is being provided to you, the LICENSEE, by
+the National Institute of Information and Communications Technology
+under the following license.  By obtaining, using and/or copying this
+software and database, you agree that you have read, understood, and
+will comply with these terms and conditions:
+
+  Permission to use, copy, modify and distribute this software and
+  database and its documentation for any purpose and without fee or
+  royalty is hereby granted, provided that you agree to comply with
+  the following copyright notice and statements, including the
+  disclaimer, and that the same appear on ALL copies of the software,
+  database and documentation, including modifications that you make
+  for internal use or for distribution.
+
+Japanese WordNet Copyright 2009 by the National Institute of
+Information and Communications Technology (NICT).  All rights
+reserved.
+
+THIS SOFTWARE AND DATABASE IS PROVIDED "AS IS" AND NICT MAKES NO
+REPRESENTATIONS OR WARRANTIES, EXPRESS OR IMPLIED.  BY WAY OF EXAMPLE,
+BUT NOT LIMITATION, NICT MAKES NO REPRESENTATIONS OR WARRANTIES OF
+MERCHANTABILITY OR FITNESS FOR ANY PARTICULAR PURPOSE OR THAT THE USE
+OF THE LICENSED SOFTWARE, DATABASE OR DOCUMENTATION WILL NOT INFRINGE
+ANY THIRD PARTY PATENTS, COPYRIGHTS, TRADEMARKS OR OTHER RIGHTS.
+
+The name of the National Institute of Information and Communications
+Technology may not be used in advertising or publicity pertaining to
+distribution of the software and/or database.  Title to copyright in
+this software, database and any associated documentation shall at all
+times remain with National Institute of Information and Communications
+Technology and LICENSEE agrees to preserve same.
+
+こども向けの読みは SudachiPy と SudachiDict Core（Works Applications、Apache License 2.0）で読み候補を作成し、一部を修正しました。
+https://github.com/WorksApplications/SudachiDict
+https://www.apache.org/licenses/LICENSE-2.0
+
+EN courses • PairWords
+Kana drills pair pictures and romanized readings with both kana scripts.
+Vocabulary and kanji exercises adapt the existing PairWords packs listed above,
+with original additions and reading corrections. For additional vocabulary,
+English and Japanese labels were checked for a shared WordNet synset using
+https://github.com/omwn/omw-data/tree/406bf83b3c507a3d1f26e88252d5d66893fd36bf/wns
+(eng and jpn, see the WordNet notices above). Reading candidates were generated
+using SudachiPy and SudachiDict Core. PairWords adaptations are licensed under
+CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/
+Levels are estimates by PairWords. No official exam affiliation or endorsement.
+
+韓国語教材（packs/KR*.json および進捗索引の対応部分）
+出典　国立国語院（국립국어원）『韓国語基礎辞典（한국어기초사전）』2026年12月19日版
+https://krdict.korean.go.kr/
+https://krdict.korean.go.kr/kor/kboardPolicy/copyRightTermsInfo
+語彙を選定・分類し、訳の短縮と修正、独自語彙、絵文字、発音のカタカナ近似表記、出題制御を追加。
+原資料のテキストと韓国語加工教材は CC BY-SA 2.0 KR（表示・継承）。
+https://creativecommons.org/licenses/by-sa/2.0/kr/
+画像・音声等のメディアは収録していません。国立国語院の監修・推奨を示すものではありません。
+
+Korean courses (EK*, KR* and corresponding progress index entries)
+National Institute of Korean Language, Korean Basic Dictionary, 2026-12-19
+https://krdict.korean.go.kr/
+Adapted selections, shortened and supplemented translations, romanization,
+kana, emoji and matching restrictions. Text and adapted Korean course data
+are licensed under CC BY-SA 2.0 KR https://creativecommons.org/licenses/by-sa/2.0/kr/
+No endorsement is implied. No dictionary audio or images are included.
+
+한국어 화면의 일본어와 영어 어휘는 위의 한국어기초사전 기반 자료를 재구성했습니다.
+일본어 읽기(packs/ko-ja-readings.json)는 SudachiPy와 SudachiDict를 사용해 생성하고
+일부 표기를 수정했습니다. 한국어 가공 어휘 자료는 CC BY-SA 2.0 KR을 따릅니다.
+https://creativecommons.org/licenses/by-sa/2.0/kr/
