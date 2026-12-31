@@ -536,15 +536,39 @@ export function beginnerPick(options,result,random=Math.random){
  const list=review.length&&(!other.length||random()<.3)?review:other
  return list[Math.floor(random()*list.length)]
 }
-export function beginnerStart(pool,choose){
- const ids=[]
- let available=pool[0]
- while(ids.length<5&&available.length){
-  const word=choose(available)
-  ids.push(word.sense)
-  available=available.filter(v=>v!==word&&!word.ban.has(v))
+// Keep a small review set alongside the current learning group. Store only
+// IDs so pausing never serializes the dictionary or its circular links.
+function refillBeginner(state,pool,choose,known){
+ const {memory,focus,limit}=state
+ const active=new Set(focus)
+ const reviews=[],learning=[]
+ for(const v of pool[0]){
+  if(active.has(v.sense))continue
+  if(memory[v.sense]?.mastered??known(v))reviews.push(v)
+  else learning.push(v)
  }
- return {ids,recent:[],memory:{},turn:0,fast:0}
+ const selected=pool[0].filter(v=>active.has(v.sense))
+ function fill(list,n,training){
+  let available=list.filter(v=>selected.every(w=>!w.ban.has(v)))
+  while(n-->0&&available.length){
+   const pending=training?available.filter(v=>memory[v.sense]&&!memory[v.sense].mastered):[]
+   const v=choose(pending.length?pending:available)
+   selected.push(v)
+   if(training)focus.push(v.sense)
+   available=available.filter(w=>w.sense!==v.sense&&!v.ban.has(w))
+  }
+ }
+ fill(learning,limit-focus.length,true)
+ // Include older learned words periodically, even in a course with many known pairs.
+ const overdue=reviews.filter(v=>memory[v.sense]?.due<=state.turn)
+ if(overdue.length)fill(overdue,1,false)
+ fill(reviews.filter(v=>!selected.includes(v)),Math.max(4,limit+2)-selected.length,false)
+ state.ids=selected.map(v=>v.sense)
+}
+export function beginnerStart(pool,choose,known=()=>false){
+ const state={ids:[],focus:[],limit:1,recent:[],memory:{},turn:0,fast:0,hits:[]}
+ refillBeginner(state,pool,choose,known)
+ return state
 }
 // Count only successful manual drops. A burst is a short-lived hint,
 // never a correct answer. Keep timestamps out of long-term practice data.
@@ -563,61 +587,78 @@ export function clearBeginnerSkip(state){
  delete state.skipUntil
  delete state.skipTaps
 }
-export function beginnerAttempt(state,success,pool,choose,quick=false,misses=[],now=Infinity){
- const {ids,recent}=state
- const memory=state.memory??={}
- const turn=state.turn=(state.turn||0)+1
+export function beginnerAttempt(state,success,pool,choose,quick=false,misses=[],now=Infinity,timeout=false,known=()=>false){
+ // Upgrade boards paused before staged learning was introduced.
+ if(!state.focus)Object.assign(state,{limit:1,focus:state.ids.slice(0,1),hits:[],fast:0,recent:[]})
+ const {memory,focus,recent,hits}=state
+ const turn=++state.turn
  recent.push(success||null)
  if(recent.length>5)recent.shift()
  if(!success){
   clearBeginnerSkip(state)
   state.fast=0
-  state.recalled=false
-  for(const id of misses)memory[id]={due:turn+2,streak:0,last:turn}
-  // One slip shouldn't undo progress. Keep the missed words in rotation.
-  if(recent.filter(x=>!x).length>=3){
-   state.expanded=false
-   if(ids.length>4){
-    const remove=ids.filter(id=>!misses.includes(id))
-     .sort((a,b)=>(memory[b]?.due||0)-(memory[a]?.due||0))[0]
-    if(remove)ids.splice(ids.indexOf(remove),1)
-   }
+  state.finishing=false
+  state.hits=[]
+  if(recent.filter(x=>!x).length>=2){
+   state.limit=Math.max(1,state.limit-1)
    recent.length=0
   }
+  const failed=[...new Set(misses)]
+  for(const id of failed){
+   const score=memory[id]?.score??(focus.includes(id)?0:4)
+   memory[id]={score:Math.max(0,score-(timeout?1:2)),mastered:false,due:turn+2,last:turn,streak:0}
+  }
+  state.focus=[...new Set([...failed,...focus])].slice(0,state.limit)
+  refillBeginner(state,pool,choose,known)
   return
  }
- // Only spaced quick recalls increase the interval. Clearing a second
- // copy immediately is not independent evidence of retention.
  const old=memory[success]
+ const training=focus.includes(success)
  const spaced=!old||turn>=old.due
  const streak=quick?Math.min(4,(old?.streak||0)+Number(spaced)):0
- memory[success]={last:turn,streak,due:turn+[3,4,10,20,40][streak]}
- if(old&&spaced&&quick)state.recalled=true
- state.fast=(state.fast||0)+Number(quick)
- const confident=state.fast>=2||now<state.skipUntil
- const n=confident?3:5
- const window=recent.slice(-n)
- if(window.length<n||window.includes(null)||new Set(window).size<Math.min(ids.length,confident?3:4))return
- // After the first few introductions, require a fast delayed recall
- // to keep adding two at once. Slower learners still progress one by one.
- const batch=confident&&(ids.length<9||state.recalled)?2:1
- // Give each newly introduced word a chance before adding another batch.
- if(ids.filter(id=>!memory[id]).length>2)return
- const used=new Set(ids)
- let available=pool[0].filter(v=>!used.has(v.sense))
- let added
- for(let i=0;i<batch&&available.length;i++){
-  const word=choose(available)
-  ids.push(word.sense)
-  added=word
-  available=available.filter(v=>v!==word&&!word.ban.has(v))
+ // A different successful answer must separate two recalls. A run of
+ // identical answers can open stage two but cannot establish mastery.
+ const recalled=!!old?.correct&&state.previous!==success
+ const review=!training&&!old&&state.ids.includes(success)
+ const score=Math.min(4,(old?.score??(review?4:0))+(quick?2:1))
+ const mastered=!!old?.mastered||review||(score>=4&&recalled)
+ memory[success]={score,mastered,correct:true,last:turn,streak,due:turn+[3,4,10,20,40][streak]}
+ state.previous=success
+ if(!training){
+  if(!focus.length)refillBeginner(state,pool,choose,known)
+  return
  }
- if(!added)return
- clearBeginnerSkip(state)
- state.fast=recent.length=0
- state.recalled=false
- state.expanded=true
- return added
+ hits.push(success)
+ if(quick)state.fast++
+ const confident=state.fast>=2||now<state.skipUntil
+ const ready=hits.length>=Math.max(2,focus.length+(confident?0:1))&&focus.every(id=>hits.includes(id))
+ if(hits.length>12)hits.shift()
+ if(mastered)focus.splice(focus.indexOf(success),1)
+ if(ready||!focus.length){
+  // Finish the current group before restarting at one. Fast learners can
+  // practise up to six at once, without a permanent increase in load.
+  if(state.limit>=3&&(!confident||state.limit===6)){
+   state.finishing=true
+  }else if(!state.finishing)state.limit++
+  state.expanded=true
+  state.fast=hits.length=0
+  clearBeginnerSkip(state)
+ }
+ if(state.finishing){
+  if(focus.length)state.limit=focus.length
+  else{state.limit=1;state.finishing=false}
+ }
+ if(ready&&focus.length===1&&state.ids.length===1&&state.limit>1){
+  // A custom pair may exclude every other entry. Rotate it out so
+  // someone can answer a different pair before trying it again.
+  const alternatives=pool[0].filter(v=>v.sense!==success)
+  const current=pool[0].find(w=>w.sense===success)
+  if(alternatives.length&&alternatives.every(v=>v.ban.has(current))){
+   const other=alternatives.filter(v=>!(memory[v.sense]?.mastered??known(v)))
+   if(other.length)focus[0]=choose(other).sense
+  }
+ }
+ if(ready||!focus.length)refillBeginner(state,pool,choose,known)
 }
 
 // Pair each side in arrival order. A cross-match may leave two former partners.
@@ -655,7 +696,11 @@ export function beginnerDraw(deck,tiles,state,next,random=Math.random,fullDeck=d
   count.get(v.sense)[v.lang]++
  }
  const safe=v=>tiles.every(t=>t.v.sense===v.sense||!v.ban.has(t.v))
- const available=v=>!count.has(v.sense)&&safe(v)
+ // After a demotion, let existing pairs clear before introducing more.
+ const occupied=new Set(live.filter(t=>state.focus?.includes(t.v.sense)||
+  state.memory?.[t.v.sense]?.mastered===false).map(t=>t.v.sense))
+ const available=v=>!count.has(v.sense)&&safe(v)&&
+  (!state.focus?.includes(v.sense)||occupied.size<state.limit)
  let options=deck[next].filter(available)
  if(!options.length&&partner)return mate()
  if(!options.length){
@@ -664,7 +709,7 @@ export function beginnerDraw(deck,tiles,state,next,random=Math.random,fullDeck=d
   const copies=deck[next].filter(v=>count.has(v.sense)&&safe(v))
   const load=v=>Math.max(...count.get(v.sense))
   const fewest=Math.min(4,...copies.map(load))
-  if(fewest===4){
+  if(fewest===4&&!state.focus){
    const probe=fullDeck[next].filter(available)
    if(probe.length)return probe[Math.floor(random()*probe.length)]
   }
@@ -672,6 +717,17 @@ export function beginnerDraw(deck,tiles,state,next,random=Math.random,fullDeck=d
  }
  if(!options.length)return null
  const memory=state.memory||{},turn=state.turn||0
+ if(state.focus?.length){
+  const learning=options.filter(v=>state.focus.includes(v.sense))
+  const review=options.filter(v=>!state.focus.includes(v.sense))
+  if(learning.length&&(!review.length||state.learningDraws!==2)){
+   options=learning
+   state.learningDraws=Math.min(2,(state.learningDraws||0)+1)
+  }else if(review.length){
+   options=review
+   state.learningDraws=0
+  }
+ }
  const recent=new Set(state.lastDraws||[])
  const spaced=options.filter(v=>!recent.has(v.sense))
  if(spaced.length)options=spaced

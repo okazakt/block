@@ -32,7 +32,7 @@ assert.notEqual(deck[0][0].sense,customSense(id+1,rows[0]))
 assert(match(deck[0][0],deck[1][0]))
 for(const pool of [deck,...splitDeck(deck)]){
  assert(initial(pool,true).length>=5)
- assert.equal(beginnerStart(pool,a=>a[0]).ids.length,5)
+ assert.equal(beginnerStart(pool,a=>a[0]).ids.length,1)
 }
 
 assert.throws(()=>parsePairs(text+'\nword0,単語0'),/duplicate/)

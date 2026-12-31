@@ -567,51 +567,68 @@ import {beginnerSkip,beginnerDraw,linkCopies,beginnerStart,beginnerPool,beginner
  const pool=senseDeck(Array.from({length:9},(_,i)=>({english:'w'+i,japanese:'字'+i,blocked:[],level:1})),1,{},{extra:{},avoid:{},specific:{}},true)
  const first=items=>items[0]
  let state=beginnerStart(pool,first)
- assert.deepEqual(beginnerPool(pool,state).map(a=>a.length),[5,5])
+ assert.deepEqual(beginnerPool(pool,state).map(a=>a.length),[1,1])
+ const [A,B,C]=pool[0].map(v=>v.sense)
  let now=0
- const answer=(i,quick=true)=>beginnerAttempt(state,i===null?null:state.ids[i],pool,first,quick,i===null?state.ids.slice(0,2):[],now)
- // Normal matches also unlock words, but farming a single pair cannot.
- for(let i=0;i<10;i++)answer(0)
- assert.equal(state.ids.length,5)
- state=beginnerStart(pool,first)
- for(let i=0;i<5;i++)answer(i,false)
- assert.equal(state.ids.length,6)
- state=beginnerStart(pool,first)
+ const answer=(id,quick=false,failed=[],timeout=false)=>beginnerAttempt(state,id,pool,first,quick,failed,now,timeout)
+ answer(A);answer(A)
+ assert.deepEqual(state.focus,[A,B])
+ for(let i=0;i<10;i++)answer(A,true)
+ assert(!state.memory[A].mastered)
+ assert.equal(state.limit,2)
+ answer(B,true)
+ assert.equal(state.limit,3)
+ answer(A)
+ assert(state.memory[A].mastered)
+ state=JSON.parse(JSON.stringify(state))
+ answer(null,false,[A,A],true)
+ assert.equal(state.memory[A].score,3)
+ assert(!state.memory[A].mastered)
+ assert(state.focus.includes(A))
+ answer(null,false,[A,B])
+ assert.equal(state.memory[A].score,1)
+ assert.equal(state.limit,2)
+ assert.equal(state.focus.length,2)
+ state=beginnerStart(pool,first,v=>v.sense!==C)
+ assert.deepEqual(state.focus,[C])
+ assert(state.ids.includes(A))
+ answer(A,true);answer(A,true)
+ assert.equal(state.limit,1)
  for(const [count,gap,delay] of [[2,300,0],[8,300,0],[9,900,0],[9,300,13000],[10,2000,0]]){
   state=beginnerStart(pool,first)
+  answer(A);answer(A)
   for(let n=0;n<count;n++)beginnerSkip(state,now+=gap)
   now+=delay
-  for(let n=0;n<3;n++)answer(n,false)
-  assert.equal(state.ids.length,5)
+  answer(A);answer(B)
+  assert.equal(state.limit,2)
  }
  state=beginnerStart(pool,first)
+ answer(A);answer(A)
  for(let n=0;n<9;n++)beginnerSkip(state,now+=400)
- assert.equal(state.ids.length,5)
  assert(state.skipUntil>now)
-
- answer(0,false);answer(1,false)
- assert.equal(state.ids.length,5)
- answer(2,false)
- assert.equal(state.ids.length,7)
+ answer(A);answer(B)
+ assert.equal(state.limit,3)
  assert.equal(state.skipUntil,undefined)
- for(let i=0;i<12;i++)answer(null)
- assert.equal(state.ids.length,4)
- state=JSON.parse(JSON.stringify(state))
- for(let i=0;i<100;i++)answer(i%state.ids.length)
- assert.equal(new Set(state.ids).size,9)
- assert.equal(state.ids.length,9)
  state=beginnerStart(pool,first)
- answer(0);answer(1);answer(2)
- assert.equal(state.ids.length,7)
- const firstDue=state.memory[state.ids[0]].due
- answer(0)
- assert.equal(state.memory[state.ids[0]].streak,1)
- answer(3);answer(4);answer(5);answer(6)
- assert(state.turn>=firstDue)
- assert.equal(beginnerDraw(pool,[],state,0,()=>0),pool[0][1])
- answer(0)
- assert.equal(state.memory[state.ids[0]].streak,2)
- assert.equal(state.memory[state.ids[0]].due,state.turn+10)
+ // A normal-speed cohort returns to one after practising three together.
+ let reachedThree=false,cycled=false
+ for(let i=0;i<40;i++){
+  answer([...state.focus,...state.ids].find(id=>id!==state.previous)??state.ids[0])
+  if(state.limit===3)reachedThree=true
+  if(reachedThree&&state.limit===1&&state.focus.length&&state.finishing===false)cycled=true
+ }
+ assert(cycled)
+ state=beginnerStart(pool,first)
+ const stages=new Set()
+ for(let i=0;i<120;i++){
+  stages.add(state.limit)
+  assert(state.focus.length<=state.limit&&state.limit<=6)
+  const options=[...state.focus,...state.ids]
+  answer(options.find(id=>id!==state.previous)??options[0],true)
+ }
+ assert(stages.has(3)&&stages.has(4))
+ assert(pool[0].every(v=>state.memory[v.sense]?.mastered))
+ state=beginnerStart(pool,first)
  const a=pool[0][0],b=[...a.links][0]
  const tiles=[a,a,b,b].map((v,i)=>({v,arrived:i}))
  linkCopies(tiles,123)
@@ -630,7 +647,7 @@ import {beginnerSkip,beginnerDraw,linkCopies,beginnerStart,beginnerPool,beginner
    assert.equal(board.filter(t=>t.v===w).length,(n+1)/10)
  }
  assert.notEqual(beginnerDraw(pool,tiles,state,0,()=>0),a)
- assert.notEqual(beginnerDraw([[a],[b]],four,state,0,()=>0,pool),a)
+ assert.equal(beginnerDraw([[a],[b]],four,state,0,()=>0,pool),null)
  for(const frozen of [false,true]){
   const rest=[tiles[1],tiles[2]]
   rest.forEach(t=>t.frozen=frozen)

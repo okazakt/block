@@ -243,7 +243,7 @@ function bindChoice(button,key,back=()=>modal.close()){
    option.textContent=key==='level'&&isCustom(value)?customPrefix()+label:ui(label)
    if(key==='difficulty'&&value==='beginner'){
     const desc=document.createElement('small')
-    desc.textContent=en?(ko?'5쌍으로 시작해 실력에 맞게 조절해요.':'Start with 5 pairs. The set adapts as you play.'):child?'5くみから はじめて ふえたり へったりするよ':'5組から開始。正解に応じて種類を増やし、間を空けて復習'
+    desc.textContent=en?(ko?'새 단어를 하나씩 익히고 복습해요.':'Start with one new pair and build up with review.'):child?'あたらしい ことばは ひとつから すこしずつ':'練習する単語は1組から。復習を交えながら少しずつ追加'
     option.append(desc)
    }
    if(key==='duration'&&(value===0||value==='endless')){
@@ -898,6 +898,7 @@ function learn(v,result){
  if(!sessionStudy.before.has(key))sessionStudy.before.set(key,progressResult(data.practice,key))
  if(result!=='ng')sessionStudy[result]++
  notePractice(data.practice,v,result)
+ if(beginnerState&&beginnerState.memory[v.sense])data.practice[key].mastered=beginnerState.memory[v.sense].mastered
  writer.mark(v,true)
 }
 const entries=[['answered','正解済み'],['hinted','ヒント後正解'],['wrong','誤答'],['timeout','時間切れ'],['fresh','未回答']]
@@ -948,7 +949,7 @@ function adviceCard(){
  const {total,seen,independent,improved,first,counts}=courseProgress()
  const attempts=ok+ng+expired
  const tip=data.difficulty==='easy'&&attempts>=5&&ok/attempts<.6?
-  (en?(ko?'첫걸음에서 5쌍부터 연습해 봐요.':'Try Beginner to practice just five pairs at first.'):child?'「はじめて」で 5くみから やってみよう！':'ビギナーなら、少ない単語からゆっくり覚えられます。挑戦してみましょう！'):
+  (en?(ko?'첫걸음에서 한 쌍부터 연습해 봐요.':'Try Beginner to practice one new pair at first.'):child?'「はじめて」で ひとくみから やってみよう！':'ビギナーなら、少ない単語からゆっくり覚えられます。挑戦してみましょう！'):
   beginner()&&beginnerState?.expanded&&ok>=15&&ok/attempts>=.85?
   (en?(ko?'잘했어요! 쉬움에서 더 많은 낱말을 만나 봐요.':'Great work! Try Easy to practice more words.'):child?'いいね！「かんたん」にも ちょうせんしてみよう！':'いい調子です！イージーで、もっとたくさんの単語に挑戦してみましょう！'):
   beginner()?(ko?'같은 범위에서 각 짝을 떨어지기 전에 여러 번 맞혀 봐요.':en?'Stay on this course and try matching each pair several times before it lands.':child?'おなじ くみを なんども おちるまえに そろえてみよう！':'この範囲で繰り返し練習しましょう。どのペアも着地前に何度も消せるようになるのが目標です。'):''
@@ -992,7 +993,7 @@ function recordTimeout(a,b){
  if(a.timeoutRecorded)return
  sound.cue('expired')
  a.timeoutRecorded=true
- trackAttempt(null,false,[a.v.sense,b.v.sense])
+ trackAttempt(null,false,[a.v.sense,b.v.sense],true)
  statsStore.event('timeout',a.v.sense)
  learn(a.v.lang?b.v:a.v,'expired')
 }
@@ -1093,11 +1094,17 @@ function aim(){
 let currentLook,beginnerState=null
 const chooseStudy=options=>practice?practice.choose(options,sequence):duelPick(options)
 const chooseBeginner=options=>battle?duelPick(options):beginnerPick(options,v=>progressResult(data.practice,'0'+v.sense))
-function trackAttempt(success,quick=false,misses=[]){
+function beginnerKnown(v){
+ if(battle)return false
+ const record=data.practice['0'+v.sense]
+ if(!record||progressResult(data.practice,'0'+v.sense)!==record.result)return false
+ return record.mastered??(['quick','answered','hinted'].includes(record.result)&&record.run>=3)
+}
+function trackAttempt(success,quick=false,misses=[],timeout=false){
  if(!beginnerState)return
- const size=beginnerState.ids.length
- beginnerAttempt(beginnerState,success,fullDeck,chooseBeginner,quick,misses,elapsed)
- if(size!==beginnerState.ids.length)deck=beginnerPool(fullDeck,beginnerState)
+ const ids=beginnerState.ids
+ beginnerAttempt(beginnerState,success,fullDeck,chooseBeginner,quick,misses,elapsed,timeout,beginnerKnown)
+ if(ids!==beginnerState.ids)deck=beginnerPool(fullDeck,beginnerState)
 }
 function refreshCopies(){
  for(const t of linkCopies(wordTiles(),elapsed)){
@@ -1603,12 +1610,12 @@ function select(b,event){
   // Scoring and analytics count taps. Practice keeps the mistake until a fresh draw.
   const retry=a.mistakes>0||b.mistakes>0
   if(!retry){
+   // Hinted matches count as normal successes, including for mastery.
+   trackAttempt(a.v.sense,result==='quick')
    learn(a.v.lang?b.v:a.v,result)
    record(hinted?groups.slow:groups[result],a,b)
   }
   if(!beginnerState)deck=retirePair(deck,a.v,b.v)
-  // A hint may simply reflect a busy board. Only quick matches count toward fast recall.
-  if(!retry)trackAttempt(a.v.sense,result==='quick')
   blocks=blocks.filter(t=>t!==a&&t!==b)
   for(const t of [a,b]){
    t.el.remove()
@@ -2057,7 +2064,7 @@ function newBoard(pool){
  beginnerState=null
  beginCycle(pool)
  if(beginner()){
-  beginnerState=beginnerStart(pool,chooseBeginner)
+  beginnerState=beginnerStart(pool,chooseBeginner,beginnerKnown)
   deck=beginnerPool(pool,beginnerState)
   excluded=null
  }

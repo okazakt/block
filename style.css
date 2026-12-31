@@ -218,6 +218,8 @@ body.teaching #frame{box-shadow:0 0 0 200vmax #051331bb;z-index:5}
 /* Keep navigation reachable while long lists scroll independently. */
 dialog[open]:not(.history){display:flex;flex-direction:column;overflow:hidden;padding:14px 14px 17px;max-height:calc(88 * var(--vh))}
 dialog:not(.history)>h2{flex:none;font-size:clamp(18px,3vh,23px);margin-bottom:6px}
+dialog[open]:has(#options.ranges){height:calc(88 * var(--vh))}
+.popupBody:has(#options.ranges){flex:1}
 .popupBody{min-height:0;overflow:auto;overscroll-behavior:contain;padding:2px 5px 8px}
 .actions{flex:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:10px 2px 0;border-top:2px solid #d4e3f6}
 .actions button{margin:0;padding:9px 2px 12px;font-size:15px;line-height:1.25;letter-spacing:0}
