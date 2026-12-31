@@ -538,8 +538,15 @@ export function beginnerPick(options,result,random=Math.random){
 }
 // Keep a small review set alongside the current learning group. Store only
 // IDs so pausing never serializes the dictionary or its circular links.
+// Use hysteresis so a single row cannot repeatedly toggle pacing.
+export function beginnerPressure(state,occupied){
+ if(occupied>=.5){
+  state.crowded=true
+  state.momentum=0
+ }else if(occupied<=.4)state.crowded=false
+}
 function steadyBeginner(state){
- return state.turn>=10&&state.recent.length===5&&state.recent.every(Boolean)
+ return !state.crowded&&!(state.turn<state.recoverUntil)&&state.turn>=10&&state.recent.length===5&&state.recent.every(Boolean)
 }
 function refillBeginner(state,pool,choose,known){
  const {memory,focus,limit}=state
@@ -595,6 +602,7 @@ export function beginnerAttempt(state,success,pool,choose,quick=false,misses=[],
  if(!state.focus)Object.assign(state,{limit:1,focus:state.ids.slice(0,1),hits:[],fast:0,recent:[]})
  const {memory,focus,recent,hits}=state
  const turn=++state.turn
+ state.momentum=state.crowded?0:Math.max(0,Math.min(72,(state.momentum||0)+(success?1:-12)))
  recent.push(success||null)
  if(recent.length>5)recent.shift()
  if(!success){
@@ -603,6 +611,8 @@ export function beginnerAttempt(state,success,pool,choose,quick=false,misses=[],
   state.mixed=0
   state.hits=[]
   if(recent.filter(x=>!x).length>=2){
+   state.momentum=0
+   state.recoverUntil=turn+6
    state.limit=Math.max(1,state.limit-1)
    recent.length=0
   }
@@ -625,7 +635,9 @@ export function beginnerAttempt(state,success,pool,choose,quick=false,misses=[],
  const review=!training&&!old&&state.ids.includes(success)
  const score=Math.min(4,(old?.score??(review?4:0))+(quick?2:1))
  // Keep the separated recall requirement even during a strong run.
- const threshold=steadyBeginner(state)?3:4
+ const stable=steadyBeginner(state)
+ const accelerated=stable&&state.momentum>=60&&spaced
+ const threshold=accelerated?2:stable?3:4
  const mastered=!!old?.mastered||review||(score>=threshold&&recalled)
  memory[success]={score:mastered?4:score,mastered,correct:true,last:turn,streak,due:turn+[3,4,10,20,40][streak]}
  state.previous=success
@@ -642,8 +654,9 @@ export function beginnerAttempt(state,success,pool,choose,quick=false,misses=[],
  const ready=hits.length>=Math.max(2,width+(confident?0:1))&&new Set(hits).size>=width
  if(mastered)focus.splice(focus.indexOf(success),1)
  if(state.limit>=3)state.mixed=(state.mixed||0)+1
- const restart=state.mixed>=18
- const grow=ready&&(state.limit<(steadyBeginner(state)?4:3)||confident&&state.limit<6)
+ const sustained=stable&&state.momentum>=30
+ const restart=state.mixed>=(sustained?30:18)
+ const grow=ready&&!state.crowded&&!(turn<state.recoverUntil)&&(state.limit<(sustained?5:stable?4:3)||confident&&state.limit<6)
  if(restart||grow){
   if(restart){
    state.limit=1
@@ -691,9 +704,10 @@ export function beginnerDraw(deck,tiles,state,next,random=Math.random,fullDeck=d
  // Keep several prompts visible even when every match is cleared instantly.
  const partner=singles[0]
  const learningSingles=singles.filter(t=>state.focus?.includes(t.v.sense))
- const goal=Math.max(1,state.focus?.length||0)
- const reviewAfter=state.focus&&steadyBeginner(state)?4:2
- const extra=state.ids.length>goal&&goal<3?1:0
+ const strained=state.crowded||state.turn<state.recoverUntil
+ const goal=strained?1:Math.max(1,state.focus?.length||0)
+ const reviewAfter=strained?1:state.focus&&steadyBeginner(state)?(state.momentum>=30?5:4):2
+ const extra=!strained&&state.ids.length>goal&&goal<3?1:0
  const mate=()=>{
   // Vary the answer order, but bound the wait for the oldest prompt.
   const candidates=singles.slice(0,Math.max(1,singles.length-1))
@@ -741,7 +755,7 @@ export function beginnerDraw(deck,tiles,state,next,random=Math.random,fullDeck=d
  if(state.focus?.length){
   const learning=options.filter(v=>state.focus.includes(v.sense))
   const review=options.filter(v=>!state.focus.includes(v.sense))
-  if(learning.length&&(!review.length||!(state.learningDraws>=reviewAfter)||learningSingles.length<goal)){
+  if(learning.length&&(!review.length||!(state.learningDraws>=reviewAfter)||(!strained&&learningSingles.length<goal))){
    options=learning
    state.learningDraws=Math.min(reviewAfter,(state.learningDraws||0)+1)
   }else if(review.length){

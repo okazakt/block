@@ -562,7 +562,7 @@ import {manualPaces} from './engine.mjs'
 assert.deepEqual(manualPaces.map(p=>p.interval),[10000,8000,7000,6000,5000,4000,3000,2000,1500,1000])
 assert(manualPaces.every((p,i)=>p.speed>0&&(!i||p.speed>manualPaces[i-1].speed)))
 
-import {beginnerSkip,beginnerDraw,linkCopies,beginnerStart,beginnerPool,beginnerAttempt} from './engine.mjs'
+import {beginnerPressure,beginnerSkip,beginnerDraw,linkCopies,beginnerStart,beginnerPool,beginnerAttempt} from './engine.mjs'
 {
  const pool=senseDeck(Array.from({length:9},(_,i)=>({english:'w'+i,japanese:'字'+i,blocked:[],level:1})),1,{},{extra:{},avoid:{},specific:{}},true)
  const first=items=>items[0]
@@ -624,7 +624,7 @@ import {beginnerSkip,beginnerDraw,linkCopies,beginnerStart,beginnerPool,beginner
   const run=beginnerStart(many,first)
   const seen=new Set()
   let live=[],drops=0,mixed=0,empty=0,next=0
-  for(let step=0;step<205&&run.turn<100;step++){
+  for(let step=0;step<210&&run.turn<100;step++){
    const v=beginnerDraw(beginnerPool(many,run),live,run,next,()=>0,many,drops)
    assert(v)
    next=1-v.lang
@@ -641,7 +641,26 @@ import {beginnerSkip,beginnerDraw,linkCopies,beginnerStart,beginnerPool,beginner
   console.log({fast,mixed,empty,seen:seen.size,turn:run.turn})
   assert.equal(run.turn,100)
   assert(mixed>=60&&empty<=5)
-  assert(seen.size>=(fast?30:24))
+  assert(seen.size>=30)
+  assert(run.momentum>=60)
+  beginnerPressure(run,.49)
+  assert(!run.crowded)
+  beginnerPressure(run,.5)
+  assert(run.crowded)
+  assert.equal(run.momentum,0)
+  beginnerPressure(run,.45)
+  assert(run.crowded)
+  const initialLimit=run.limit
+  for(let i=0;i<8;i++)beginnerAttempt(run,run.focus[0],many,first,true)
+  assert(run.limit<=initialLimit)
+  assert.equal(run.momentum,0)
+  beginnerPressure(run,.4)
+  assert(!run.crowded)
+  for(let i=0;i<30;i++)beginnerAttempt(run,run.focus[0],many,first)
+  assert.equal(run.momentum,30)
+  for(let i=0;i<2;i++)beginnerAttempt(run,null,many,first,false,[run.focus[0]])
+  assert.equal(run.momentum,0)
+  assert(run.recoverUntil>run.turn)
  }
  state=beginnerStart(pool,first)
  const stages=new Set()
