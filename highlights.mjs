@@ -549,6 +549,37 @@ function painter(canvas,kids,hud,sky=new Image()){
   const label=chars.join("")
   text(label+(label===hud.range?"":"…")+hud.difficulty,257,705,11,white,166)
  }
+ function overlay(plan,obscured){
+  const style=plan.overlay||'band',split=style==='split',outline=style==='outline'
+  const y=212
+  ctx.save()
+  ctx.globalAlpha=obscured?.38:.94
+  ctx.lineJoin='round'
+  function label(value,x,cy,size,color,width){
+   if(outline){
+    ctx.textAlign='center';ctx.textBaseline='middle'
+    ctx.font='bold '+size+'px Arial,sans-serif'
+    ctx.strokeStyle=navy;ctx.lineWidth=3.5
+    ctx.strokeText(value,x,cy,width)
+   }
+   text(value,x,cy,size,color,width)
+  }
+  if(style==='band'){
+   box(80,y-19,245,plan.author?57:38,'#102653bc',11)
+   box(202,y-13,1,26,'#ffffff70',0)
+  }
+  for(const [i,[title,value]] of [[hud.finalScore||'FINAL SCORE',plan.final.points],['MAX COMBO',plan.final.comboBest]].entries()){
+   const x=202.5+(i?1:-1)*(split?92:60)
+   if(split)box(x-49,y-19,98,38,'#102653c9',10)
+   label(title,x,y-9,10,white,88)
+   label(numberText(value),x,y+7,18,gold,split?87:108)
+  }
+  if(plan.author){
+   if(split)box(105,y+22,195,20,'#102653c9',9)
+   label(plan.author,202.5,y+(split?32:27),13,white,split?180:225)
+  }
+  ctx.restore()
+ }
  return (plan,ms)=>{
   sprite=plan.sprite
   box(0,0,405,720,'#73caff',0)
@@ -606,25 +637,16 @@ function painter(canvas,kids,hud,sky=new Image()){
    const t=s.start+(ms-s.at)*plan.speed
    let i=s.frames.length-1
    while(i>0&&s.frames[i].t>t)i--
-   // Reserve the top of the video without obscuring the live score or tiles.
-   ctx.save()
-   const inset=plan.author?64:44
-   ctx.translate(202.5,inset)
-   ctx.scale(1-inset/720,1-inset/720)
-   ctx.translate(-202.5,0)
    board(s.frames[i],s.frames[i+1],t,s.cues)
-   ctx.restore()
+   // Only fade the overlay when a moving word passes through it.
+   const obscured=s.frames[i].tiles.some((tile,j)=>{
+    const y=top+movieY(tile,j,s.frames[i],s.frames[i+1],t)*scale
+    return y<246&&y+tile.h*scale>192
+   })
+   overlay(plan,obscured)
   }
-  if(s){
-   const y=plan.author?26:6
-   box(60,4,285,y+34,'#102653f5',10)
-   box(201,y+4,1,29,'#627baa',0)
-   text(hud.finalScore||'FINAL SCORE',131,y+9,11,white,125)
-   text('MAX COMBO',273,y+9,11,white,125)
-   text(numberText(plan.final.points),131,y+26,19,gold,126)
-   text(numberText(plan.final.comboBest),273,y+26,19,gold,126)
-   if(plan.author)text(plan.author,202,16,15,white,264)
-  }else if(plan.author){
+  if(s&&ms<s.at)overlay(plan,false)
+  if(!s&&plan.author){
    box(60,599,285,35,navy,10)
    text(plan.author,202,617,17,white,265)
   }
@@ -776,6 +798,30 @@ export function movieButton(clips,options,restart=0,sound){
    tr('白','White','흰색'),tr('紺・えんじ','Navy / maroon','남색 · 자주'),tr('濃紺','Dark navy','진한 남색')])
   const sceneSelect=selector('scene',tr('背景','Background','배경'),[
    tr('青空','Blue sky','푸른 하늘'),tr('夕焼け','Sunset','노을'),tr('星空','Starry sky','별밤')])
+  const styles=document.createElement('fieldset')
+  styles.className='movieStyles'
+  const heading=document.createElement('legend')
+  heading.textContent=tr('最終成績の重ね方','Final stats overlay','최종 기록 표시')
+  styles.append(heading)
+  canvas.parentNode.querySelector('video').after(styles)
+  const variants=[['band',tr('半透明の帯','Band','반투명 띠')],['outline',tr('縁取り文字','Outline','테두리 글자')],['split',tr('左右分割','Split','좌우 분리')]]
+  function showStyle(){
+   for(const b of styles.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.value===options.overlay))
+  }
+  if(!variants.some(([key])=>key===options.overlay))options.overlay='band'
+  for(const [key,name] of variants){
+   const b=document.createElement('button')
+   b.value=key;b.textContent=name
+   b.onclick=()=>{
+    if(options.overlay===key)return
+    options.overlay=key;showStyle()
+    if(file){choose(seconds);return}
+    plan.overlay=key
+    if(!raf)play(false)
+   }
+   styles.append(b)
+  }
+  showStyle()
   const authorKey=storagePrefix+'movieAuthor:'+ (kids?'kids':'adult')
   let saved={}
   try{saved=JSON.parse(localStorage.getItem(authorKey))||{}}catch{}
@@ -804,7 +850,7 @@ export function movieButton(clips,options,restart=0,sound){
    if(!raf)play(false)
   }
   function lockChoices(locked){
-   credit.disabled=locked
+   styles.disabled=credit.disabled=locked
    look.disabled=locked
    audioChoices.disabled=locked
    first.disabled=second.disabled=locked
@@ -915,6 +961,7 @@ export function movieButton(clips,options,restart=0,sound){
    for(const o of second.options)o.disabled=o.value===first.value
    options.selection=[first.value,second.value].filter(Boolean)
    plan=edit(clips,n,options.selection)
+   plan.overlay=options.overlay
    plan.author=visibleName()
    const current=plan
    const {view,loaded}=videoStyle()
