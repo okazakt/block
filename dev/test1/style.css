@@ -514,5 +514,3 @@ html:is([lang=en],[lang=ko]) #seating label{justify-content:start;gap:8px}
 #movie .moviePositions button[aria-pressed=true]{background:#224480;color:white}
 #movie h2:focus{outline:none}
 #movie.pointerInput button:focus{outline:none}
-.rangeSummary .firstSolved{display:flex;align-items:center;justify-content:space-between;gap:6px;background:#fffdf4;border-radius:9px;padding:7px 10px;margin:2px 0 9px;font-size:14px}
-.firstSolved span:last-child{color:#08735e;white-space:nowrap;font-size:18px}
