@@ -1,3 +1,4 @@
+import {preview} from './environment.mjs'
 import {appWindow} from './install.mjs'
 
 const measurementId='G-QG61ZFBLDV'
@@ -19,7 +20,7 @@ function journey(level){
 }
 
 export function telemetry(language){
- const eligible=false
+ const eligible=!preview&&['JP','EN','KO'].includes(language)
  let choice=null,loaded=false,context=null
  if(eligible)try{choice=localStorage.getItem(consentKey)}catch{}
  const enabled=()=>eligible&&choice==='granted'

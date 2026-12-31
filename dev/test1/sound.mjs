@@ -1,3 +1,4 @@
+import {storagePrefix} from './environment.mjs'
 import {playMusic} from './music.mjs'
 // Each cue uses the selected short sample. Pitch offsets are in semitones.
 export const cues={
@@ -57,7 +58,7 @@ export function playbackBus(ctx){
 }
 
 export function soundEngine(logCue){
- const key='dev/test1:pairwords-sound-1'
+ const key=storagePrefix+'pairwords-sound-1'
  let prefs={}
  try{prefs=JSON.parse(localStorage.getItem(key))||{}}catch{}
  const config={fx:45,bgm:30,fxOn:true,bgmOn:true,...prefs,choices:{...defaults,...prefs.choices}}

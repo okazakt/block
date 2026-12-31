@@ -1,5 +1,6 @@
+import {storagePrefix} from './environment.mjs'
 export const palettes=[['#237be3','#e94058'],['#9de3ff','#ffb9d4'],['#ffdf45','#a5e34b']]
-const key=kids=>'dev/test1:pairwords-look-'+(kids?'kids':'standard')
+const key=kids=>storagePrefix+'pairwords-look-'+(kids?'kids':'standard')
 const scenes=['sky.png']
 export function scenery(n){
  if(scenes[n])return scenes[n]
