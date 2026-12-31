@@ -42,7 +42,9 @@ for name in files:
     if name.endswith('.html'):
         replace(name,'<title>','<meta name="robots" content="noindex,nofollow"><title>TEST | ')
 release = re.search('id="version">([^<]+)',files['index.html'].decode())[1]
-replace('index.html','id="version">'+release,'style="background:#ffe466" id="version">'+version)
+label = release+'.t'
+replace('index.html','id="version">'+release,
+        f'style="background:#ffe466" data-build="{version}" id="version">{label}')
 replace('sw.js',"const version='"+release+"'","const version='"+version+"'")
 replace('index.html','<meta name="google-adsense-account" content="ca-pub-4272297129427266">','')
 manifest = json.loads(files['manifest.webmanifest'])
@@ -61,4 +63,4 @@ for name in tracked | files.keys():
     else:
         path.parent.mkdir(parents=True,exist_ok=True)
         path.write_bytes(files[name])
-print('Verified' if args.verify else 'Staged',version,len(files),'files')
+print('Verified' if args.verify else 'Staged',label,version,len(files),'files')

@@ -8,7 +8,8 @@ self.oninstall=e=>e.waitUntil((async()=>{
  await cache.addAll(assets.map(path=>new Request(new URL(path,self.registration.scope),{cache:'reload'})))
  for(const path of ['./','index.html']){
   const html=await (await cache.match(path)).text()
-  if(!html.includes('id="version">'+version+'<'))throw Error('Incomplete release')
+  const build=html.match(/data-build="([^"]+)"/)?.[1]??html.match(/id="version">([^<]+)/)?.[1]
+  if(build!==version)throw Error('Incomplete release')
  }
  await self.skipWaiting()
 })())

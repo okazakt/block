@@ -2328,7 +2328,7 @@ if('serviceWorker' in navigator&&location.protocol!=='file:'){
  const checkVersion=()=>sw.controller?.postMessage('version')
  sw.addEventListener('message',({data,source})=>{
   if(source?.scriptURL!==new URL('./sw.js',location.href).href)return
-  if(data?.wordDropVersion&&data.wordDropVersion!==$('version').textContent){
+  if(data?.wordDropVersion&&data.wordDropVersion!==($('version').dataset.build||$('version').textContent)){
    updateReady=true
    if(!$('home').hidden)location.reload()
   }
