@@ -1,14 +1,15 @@
-const version='v1.51.1'
+const version='v1.52.2'
 const prefix='word-drop-'+self.registration.scope+'-'
 const key=prefix+version
-const assets=['./','index.html','app.mjs','appearance.mjs','guide.css','guide-ja.html','guide-en.html','guide-ko.html','sound.mjs','sounds/A.wav','sounds/B.wav','sounds/C.wav','music.mjs','highlights.mjs','telemetry.mjs','install.mjs','en.mjs','ko.mjs','custom.mjs','packs/KRPC.json','packs/NE.json','packs/NH.json','packs/NK.json','courses.mjs','kids.mjs','packs/readings.json','packs/K1.json','packs/K2.json','packs/counts.json','packs/progress.json','packs/KRH.json','packs/J1.json','engine.mjs','analytics.mjs','progress.mjs','conflicts.json','senses.json','SOURCES.txt','style.css','sky.png','logo.png','192.png','512.png','manifest.webmanifest']
+const assets=['./','index.html','app.mjs','environment.mjs','appearance.mjs','guide.css','guide-ja.html','guide-en.html','guide-ko.html','sound.mjs','sounds/A.wav','sounds/B.wav','sounds/C.wav','music.mjs','highlights.mjs','telemetry.mjs','install.mjs','en.mjs','ko.mjs','custom.mjs','packs/KRPC.json','packs/NE.json','packs/NH.json','packs/NK.json','courses.mjs','kids.mjs','packs/readings.json','packs/K1.json','packs/K2.json','packs/counts.json','packs/progress.json','packs/KRH.json','packs/J1.json','engine.mjs','analytics.mjs','progress.mjs','conflicts.json','senses.json','SOURCES.txt','style.css','sky.png','logo.png','192.png','512.png','manifest.webmanifest']
 self.skipWaiting()
 self.oninstall=e=>e.waitUntil((async()=>{
  const cache=await caches.open(key)
  await cache.addAll(assets.map(path=>new Request(new URL(path,self.registration.scope),{cache:'reload'})))
  for(const path of ['./','index.html']){
   const html=await (await cache.match(path)).text()
-  if(!html.includes('id="version">'+version+'<'))throw Error('Incomplete release')
+  const build=html.match(/data-build="([^"]+)"/)?.[1]??html.match(/id="version">([^<]+)/)?.[1]
+  if(build!==version)throw Error('Incomplete release')
  }
  await self.skipWaiting()
 })())

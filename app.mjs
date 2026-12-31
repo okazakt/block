@@ -1,3 +1,4 @@
+import {preview as testEnvironment,storagePrefix} from './environment.mjs'
 import {appearance,appearancePanel,paintTheme} from './appearance.mjs'
 import {soundEngine,soundPanel} from './sound.mjs'
 const sound=soundEngine(name=>replay?.audio(elapsed,name))
@@ -33,12 +34,12 @@ import {englishKorean,kidsKorean,englishKidsKorean,isKoreanPicture,progressResul
 import {loadProgress,progressWriter,exportProgress,parseBackup,restoreProgress} from './progress.mjs'
 import {analytics,analysisView,numberText,answerColors} from './analytics.mjs'
 let statsStore,scored=false
-import {beginnerSkip,clearBeginnerSkip,beginnerPick,linkCopies,beginnerDraw,beginnerPool,beginnerStart,beginnerAttempt,manualPaces,duelPick,assistedTap,decodeProgress,defaultMix,nearestGlass,warningPeriod,previousPractice,notePractice,soloPicker,config as C,initial,draw,step,match,W,H,line,maxTileHeight,priorityPartner,rescueWord,landing,pairPhase,excludeRecent,retirePair,difficulties,setDifficulty,splitDeck,pairAge,advancePair,pace,pairScore,crowdFactor,studyRows,reviewList} from './engine.mjs'
+import {beginnerPressure,beginnerSkip,clearBeginnerSkip,beginnerPick,linkCopies,beginnerDraw,beginnerPool,beginnerStart,beginnerAttempt,manualPaces,duelPick,assistedTap,decodeProgress,defaultMix,nearestGlass,warningPeriod,previousPractice,notePractice,soloPicker,config as C,initial,draw,step,match,W,H,line,maxTileHeight,priorityPartner,rescueWord,landing,pairPhase,excludeRecent,retirePair,difficulties,setDifficulty,splitDeck,pairAge,advancePair,pace,pairScore,crowdFactor,studyRows,reviewList} from './engine.mjs'
 const silverRate=0.01
 const $=id=>document.getElementById(id)
 const modal=$('modal'),field=$('field')
 // Storage stays independent of the service worker's release-specific caches.
-const storageKey='drop1'
+const storageKey=storagePrefix+'drop1'
 const data={history:{},level:1,faceToFace:false,difficulty:'easy',...decodeProgress(localStorage.getItem(storageKey))}
 if(!Object.hasOwn(difficulties,data.difficulty))data.difficulty='easy'
 delete data.restrict
@@ -87,7 +88,7 @@ const jp=data.language==='JP'
 const kidsLanguage=id=>id==='JPこども'||id==='EN-kids'||id==='KO-kids'
 if(jp||data.language==='EN'||data.language==='KO'){
  const publisher=document.querySelector('meta[name="google-adsense-account"]')?.content
- if(publisher){
+ if(!testEnvironment&&publisher){
   const ads=document.createElement('script')
   ads.async=true
   ads.crossOrigin='anonymous'
@@ -243,7 +244,7 @@ function bindChoice(button,key,back=()=>modal.close()){
    option.textContent=key==='level'&&isCustom(value)?customPrefix()+label:ui(label)
    if(key==='difficulty'&&value==='beginner'){
     const desc=document.createElement('small')
-    desc.textContent=en?(ko?'5쌍으로 시작해 실력에 맞게 조절해요.':'Start with 5 pairs. The set adapts as you play.'):child?'5くみから はじめて ふえたり へったりするよ':'5組から開始。正解に応じて種類を増やし、間を空けて復習'
+    desc.textContent=en?(ko?'새 단어를 하나씩 익히고 복습해요.':'Start with one new pair and build up with review.'):child?'あたらしい ことばは ひとつから すこしずつ':'練習する単語は1組から。復習を交えながら少しずつ追加'
     option.append(desc)
    }
    if(key==='duration'&&(value===0||value==='endless')){
@@ -898,6 +899,7 @@ function learn(v,result){
  if(!sessionStudy.before.has(key))sessionStudy.before.set(key,progressResult(data.practice,key))
  if(result!=='ng')sessionStudy[result]++
  notePractice(data.practice,v,result)
+ if(beginnerState&&beginnerState.memory[v.sense])data.practice[key].mastered=beginnerState.memory[v.sense].mastered
  writer.mark(v,true)
 }
 const entries=[['answered','正解済み'],['hinted','ヒント後正解'],['wrong','誤答'],['timeout','時間切れ'],['fresh','未回答']]
@@ -948,7 +950,7 @@ function adviceCard(){
  const {total,seen,independent,improved,first,counts}=courseProgress()
  const attempts=ok+ng+expired
  const tip=data.difficulty==='easy'&&attempts>=5&&ok/attempts<.6?
-  (en?(ko?'첫걸음에서 5쌍부터 연습해 봐요.':'Try Beginner to practice just five pairs at first.'):child?'「はじめて」で 5くみから やってみよう！':'ビギナーなら、少ない単語からゆっくり覚えられます。挑戦してみましょう！'):
+  (en?(ko?'첫걸음에서 한 쌍부터 연습해 봐요.':'Try Beginner to practice one new pair at first.'):child?'「はじめて」で ひとくみから やってみよう！':'ビギナーなら、少ない単語からゆっくり覚えられます。挑戦してみましょう！'):
   beginner()&&beginnerState?.expanded&&ok>=15&&ok/attempts>=.85?
   (en?(ko?'잘했어요! 쉬움에서 더 많은 낱말을 만나 봐요.':'Great work! Try Easy to practice more words.'):child?'いいね！「かんたん」にも ちょうせんしてみよう！':'いい調子です！イージーで、もっとたくさんの単語に挑戦してみましょう！'):
   beginner()?(ko?'같은 범위에서 각 짝을 떨어지기 전에 여러 번 맞혀 봐요.':en?'Stay on this course and try matching each pair several times before it lands.':child?'おなじ くみを なんども おちるまえに そろえてみよう！':'この範囲で繰り返し練習しましょう。どのペアも着地前に何度も消せるようになるのが目標です。'):''
@@ -992,7 +994,7 @@ function recordTimeout(a,b){
  if(a.timeoutRecorded)return
  sound.cue('expired')
  a.timeoutRecorded=true
- trackAttempt(null,false,[a.v.sense,b.v.sense])
+ trackAttempt(null,false,[a.v.sense,b.v.sense],true)
  statsStore.event('timeout',a.v.sense)
  learn(a.v.lang?b.v:a.v,'expired')
 }
@@ -1059,6 +1061,14 @@ function entryCount(height){
 // Count only space reachable from above, excluding gaps under shelves.
 let dangerDirty=true
 const skyline=new Uint16Array(W)
+function freeBoard(){
+ skyline.fill(H)
+ for(const t of blocks){
+  if(!t.rest)continue
+  for(let x=t.x;x<t.x+t.w;x++)skyline[x]=Math.min(skyline[x],t.y)
+ }
+ return skyline.reduce((sum,y)=>sum+y,0)/(W*H)
+}
 function updateDanger(over){
  if(over&&!rail.classList.contains('critical'))sound.cue('danger')
  rail.classList.toggle('critical',over)
@@ -1069,12 +1079,7 @@ function updateDanger(over){
  }
  if(!dangerDirty&&body.classList.contains('dangerPulse'))return
  dangerDirty=false
- skyline.fill(H)
- for(const t of blocks){
-  if(!t.rest)continue
-  for(let x=t.x;x<t.x+t.w;x++)skyline[x]=Math.min(skyline[x],t.y)
- }
- const free=skyline.reduce((sum,y)=>sum+y,0)/(W*H)
+ const free=freeBoard()
  const period=800+Math.round(2000*Math.min(1,free/.5))
  body.style.setProperty('--danger-period',period+'ms')
  body.classList.add('dangerPulse')
@@ -1092,12 +1097,27 @@ function aim(){
 }
 let currentLook,beginnerState=null
 const chooseStudy=options=>practice?practice.choose(options,sequence):duelPick(options)
-const chooseBeginner=options=>battle?duelPick(options):beginnerPick(options,v=>progressResult(data.practice,'0'+v.sense))
-function trackAttempt(success,quick=false,misses=[]){
+const chooseBeginner=(options,preferNew=false)=>{
+ if(battle)return duelPick(options)
+ const result=v=>progressResult(data.practice,'0'+v.sense)
+ if(preferNew){
+  const fresh=options.filter(v=>!result(v))
+  if(fresh.length)return fresh[Math.floor(Math.random()*fresh.length)]
+ }
+ return beginnerPick(options,result)
+}
+function beginnerKnown(v){
+ if(battle)return false
+ const record=data.practice['0'+v.sense]
+ if(!record||progressResult(data.practice,'0'+v.sense)!==record.result)return false
+ return record.mastered??(['quick','answered','hinted'].includes(record.result)&&record.run>=3)
+}
+function trackAttempt(success,quick=false,misses=[],timeout=false){
  if(!beginnerState)return
- const size=beginnerState.ids.length
- beginnerAttempt(beginnerState,success,fullDeck,chooseBeginner,quick,misses,elapsed)
- if(size!==beginnerState.ids.length)deck=beginnerPool(fullDeck,beginnerState)
+ beginnerPressure(beginnerState,1-freeBoard())
+ const ids=beginnerState.ids
+ beginnerAttempt(beginnerState,success,fullDeck,chooseBeginner,quick,misses,elapsed,timeout,beginnerKnown)
+ if(ids!==beginnerState.ids)deck=beginnerPool(fullDeck,beginnerState)
 }
 function refreshCopies(){
  for(const t of linkCopies(wordTiles(),elapsed)){
@@ -1117,6 +1137,7 @@ function reserve(){
  preview?.el.remove()
  let result
  if(beginnerState){
+  beginnerPressure(beginnerState,1-freeBoard())
   result={word:beginnerDraw(deck,wordTiles(),beginnerState,next,Math.random,fullDeck,unpairedDrops)}
  }else{
   const board=boardWords()
@@ -1603,12 +1624,12 @@ function select(b,event){
   // Scoring and analytics count taps. Practice keeps the mistake until a fresh draw.
   const retry=a.mistakes>0||b.mistakes>0
   if(!retry){
+   // Hinted matches count as normal successes, including for mastery.
+   trackAttempt(a.v.sense,result==='quick')
    learn(a.v.lang?b.v:a.v,result)
    record(hinted?groups.slow:groups[result],a,b)
   }
   if(!beginnerState)deck=retirePair(deck,a.v,b.v)
-  // A hint may simply reflect a busy board. Only quick matches count toward fast recall.
-  if(!retry)trackAttempt(a.v.sense,result==='quick')
   blocks=blocks.filter(t=>t!==a&&t!==b)
   for(const t of [a,b]){
    t.el.remove()
@@ -2057,7 +2078,7 @@ function newBoard(pool){
  beginnerState=null
  beginCycle(pool)
  if(beginner()){
-  beginnerState=beginnerStart(pool,chooseBeginner)
+  beginnerState=beginnerStart(pool,chooseBeginner,beginnerKnown)
   deck=beginnerPool(pool,beginnerState)
   excluded=null
  }
@@ -2318,8 +2339,9 @@ let updateReady=false
 if('serviceWorker' in navigator&&location.protocol!=='file:'){
  const sw=navigator.serviceWorker
  const checkVersion=()=>sw.controller?.postMessage('version')
- sw.addEventListener('message',({data})=>{
-  if(data?.wordDropVersion&&data.wordDropVersion!==$('version').textContent){
+ sw.addEventListener('message',({data,source})=>{
+  if(source?.scriptURL!==new URL('./sw.js',location.href).href)return
+  if(data?.wordDropVersion&&data.wordDropVersion!==($('version').dataset.build||$('version').textContent)){
    updateReady=true
    if(!$('home').hidden)location.reload()
   }

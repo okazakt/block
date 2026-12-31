@@ -1,4 +1,5 @@
-const key='pairwords:custom:v1'
+import {storagePrefix} from './environment.mjs'
+const key=storagePrefix+'pairwords:custom:v1'
 export const isCustom=id=>Number(id)>=100000
 export const customSense=(id,pair)=>'custom/'+id+'/'+JSON.stringify(pair.slice(0,2))
 // Existing courses may store pipe-delimited exclusions in column 3.
