@@ -509,6 +509,6 @@ html:is([lang=en],[lang=ko]) #seating label{justify-content:start;gap:8px}
 #movie .movieCredit label{display:flex;gap:6px;align-items:center;justify-content:center;font-size:14px}
 #movie .movieCredit input[type=checkbox]{width:20px;height:20px;accent-color:#214786}
 #movie .movieCredit input[type=text]{width:100%;font-size:16px;color:var(--ink);background:#fffdf3;padding:6px 10px;margin:5px 0 0;border:2px solid var(--ink);border-radius:8px;user-select:text}
-#movie .movieStyles{display:flex;gap:6px;margin:10px 0 15px}
-#movie .movieStyles button{flex:1;min-width:0;padding:7px 1px;font-size:13px}
-#movie .movieStyles button[aria-pressed=true]{background:#224480;color:white}
+#movie .moviePositions{display:flex;gap:6px;margin:10px 0 15px}
+#movie .moviePositions button{flex:1;min-width:0;padding:7px 1px;font-size:13px}
+#movie .moviePositions button[aria-pressed=true]{background:#224480;color:white}

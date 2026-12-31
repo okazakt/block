@@ -549,35 +549,20 @@ function painter(canvas,kids,hud,sky=new Image()){
   const label=chars.join("")
   text(label+(label===hud.range?"":"…")+hud.difficulty,257,705,11,white,166)
  }
- function overlay(plan,obscured){
-  const style=plan.overlay||'band',split=style==='split',outline=style==='outline'
-  const y=212
+ function overlay(plan){
+  const center=top+H*scale*(plan.bandPosition+.5)/5
+  const height=plan.author?57:38
+  const y=center-height/2+19
   ctx.save()
-  ctx.globalAlpha=obscured?.38:.94
-  ctx.lineJoin='round'
-  function label(value,x,cy,size,color,width){
-   if(outline){
-    ctx.textAlign='center';ctx.textBaseline='middle'
-    ctx.font='bold '+size+'px Arial,sans-serif'
-    ctx.strokeStyle=navy;ctx.lineWidth=3.5
-    ctx.strokeText(value,x,cy,width)
-   }
-   text(value,x,cy,size,color,width)
-  }
-  if(style==='band'){
-   box(80,y-19,245,plan.author?57:38,'#102653bc',11)
-   box(202,y-13,1,26,'#ffffff70',0)
-  }
+  ctx.globalAlpha=.94
+  box(80,y-19,245,height,'#102653bc',11)
+  box(202,y-13,1,26,'#ffffff70',0)
   for(const [i,[title,value]] of [[hud.finalScore||'FINAL SCORE',plan.final.points],['MAX COMBO',plan.final.comboBest]].entries()){
-   const x=202.5+(i?1:-1)*(split?92:60)
-   if(split)box(x-49,y-19,98,38,'#102653c9',10)
-   label(title,x,y-9,10,white,88)
-   label(numberText(value),x,y+7,18,gold,split?87:108)
+   const x=202.5+(i?60:-60)
+   text(title,x,y-9,10,white,88)
+   text(numberText(value),x,y+7,18,gold,108)
   }
-  if(plan.author){
-   if(split)box(105,y+22,195,20,'#102653c9',9)
-   label(plan.author,202.5,y+(split?32:27),13,white,split?180:225)
-  }
+  if(plan.author)text(plan.author,202.5,y+27,13,white,225)
   ctx.restore()
  }
  return (plan,ms)=>{
@@ -638,14 +623,8 @@ function painter(canvas,kids,hud,sky=new Image()){
    let i=s.frames.length-1
    while(i>0&&s.frames[i].t>t)i--
    board(s.frames[i],s.frames[i+1],t,s.cues)
-   // Only fade the overlay when a moving word passes through it.
-   const obscured=s.frames[i].tiles.some((tile,j)=>{
-    const y=top+movieY(tile,j,s.frames[i],s.frames[i+1],t)*scale
-    return y<246&&y+tile.h*scale>192
-   })
-   overlay(plan,obscured)
   }
-  if(s&&ms<s.at)overlay(plan,false)
+  if(s)overlay(plan)
   if(!s&&plan.author){
    box(60,599,285,35,navy,10)
    text(plan.author,202,617,17,white,265)
@@ -798,30 +777,29 @@ export function movieButton(clips,options,restart=0,sound){
    tr('白','White','흰색'),tr('紺・えんじ','Navy / maroon','남색 · 자주'),tr('濃紺','Dark navy','진한 남색')])
   const sceneSelect=selector('scene',tr('背景','Background','배경'),[
    tr('青空','Blue sky','푸른 하늘'),tr('夕焼け','Sunset','노을'),tr('星空','Starry sky','별밤')])
-  const styles=document.createElement('fieldset')
-  styles.className='movieStyles'
+  const positions=document.createElement('fieldset')
+  positions.className='moviePositions'
   const heading=document.createElement('legend')
-  heading.textContent=tr('最終成績の重ね方','Final stats overlay','최종 기록 표시')
-  styles.append(heading)
-  canvas.parentNode.querySelector('video').after(styles)
-  const variants=[['band',tr('半透明の帯','Band','반투명 띠')],['outline',tr('縁取り文字','Outline','테두리 글자')],['split',tr('左右分割','Split','좌우 분리')]]
-  function showStyle(){
-   for(const b of styles.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.value===options.overlay))
+  heading.textContent=tr('成績の帯の位置（上から順に）','Score band · top to bottom','기록 표시 위치 (위에서 아래로)')
+  positions.append(heading)
+  video.after(positions)
+  if(!Number.isInteger(options.bandPosition)||options.bandPosition<0||options.bandPosition>4)options.bandPosition=0
+  function showPosition(){
+   positions.querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',String(i===options.bandPosition)))
   }
-  if(!variants.some(([key])=>key===options.overlay))options.overlay='band'
-  for(const [key,name] of variants){
+  for(let i=0;i<5;i++){
    const b=document.createElement('button')
-   b.value=key;b.textContent=name
+   b.textContent=[tr('上','Top','상단'),tr('中上','↑','중상'),tr('中央','Mid','중앙'),tr('中下','↓','중하'),tr('下','Low','하단')][i]
    b.onclick=()=>{
-    if(options.overlay===key)return
-    options.overlay=key;showStyle()
+    if(options.bandPosition===i)return
+    options.bandPosition=i;showPosition()
     if(file){choose(seconds);return}
-    plan.overlay=key
+    plan.bandPosition=i
     if(!raf)play(false)
    }
-   styles.append(b)
+   positions.append(b)
   }
-  showStyle()
+  showPosition()
   const authorKey=storagePrefix+'movieAuthor:'+ (kids?'kids':'adult')
   let saved={}
   try{saved=JSON.parse(localStorage.getItem(authorKey))||{}}catch{}
@@ -850,7 +828,7 @@ export function movieButton(clips,options,restart=0,sound){
    if(!raf)play(false)
   }
   function lockChoices(locked){
-   styles.disabled=credit.disabled=locked
+   positions.disabled=credit.disabled=locked
    look.disabled=locked
    audioChoices.disabled=locked
    first.disabled=second.disabled=locked
@@ -961,7 +939,7 @@ export function movieButton(clips,options,restart=0,sound){
    for(const o of second.options)o.disabled=o.value===first.value
    options.selection=[first.value,second.value].filter(Boolean)
    plan=edit(clips,n,options.selection)
-   plan.overlay=options.overlay
+   plan.bandPosition=options.bandPosition
    plan.author=visibleName()
    const current=plan
    const {view,loaded}=videoStyle()
