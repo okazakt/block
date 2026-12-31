@@ -136,3 +136,13 @@ assert.deepEqual(mix.sounds.map(e=>e.name),['tap','correct','finish'])
 assert.equal(mix.sounds[0].ms,1000)
 assert.equal(mix.sounds[1].ms,mix.scenes[1].until-1000)
 assert.equal(mix.sounds[2].ms,mix.scenes[1].until)
+
+// A milestone outlives the floating points label, then expires.
+const milestone=highlights()
+milestone.capture(0,[tile,mate],null,null,0,9,true)
+milestone.outcome(0,tile,mate,true,200,10)
+milestone.capture(800,[],null,null,200,10,true)
+milestone.capture(1500,[],null,null,200,10,true)
+const tail=milestone.finish(10).ending.frames
+assert.equal(tail.at(-2).effects[0].combo,10)
+assert.equal(tail.at(-1).effects.length,0)

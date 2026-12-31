@@ -1,0 +1,136 @@
+<!doctype html><html lang="ja"><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>PairWords 演出比較</title>
+<style>
+*{box-sizing:border-box;touch-action:manipulation}
+body{margin:0;background:#122451;color:white;font:bold 14px system-ui;text-align:center}
+main{width:min(100%,460px);margin:auto;padding:10px 12px max(12px,env(safe-area-inset-bottom))}
+header,nav{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:10px}
+header{color:#ffdb48;letter-spacing:1px}small{color:#bcddff}
+button{flex:1;border:0;border-radius:11px;background:#29457b;color:white;font:inherit;min-height:42px;box-shadow:0 3px #081937}
+button[aria-pressed=true]{background:#ffdf45;color:#10295f;box-shadow:0 3px #ea8d19}
+canvas{width:min(100%,calc(68vh - 155px),calc(68dvh - 155px));display:block;margin:auto;border-radius:18px;background:#81d4ff url(sky.png) center/auto 100%;cursor:pointer}
+p{margin:9px 0 11px;font-size:13px}footer{color:#b1cff7;font-size:12px}
+</style>
+<main><header>PAIRWORDS <small>演出プレビュー</small><button id="stop" style="flex:none;min-height:32px;width:82px">一時停止</button></header>
+<nav id="types"><button>A　花火</button><button>B　吸収</button><button>C　覚醒</button></nav>
+<canvas width="800" height="1160" aria-label="ペア消去とコンボ演出のサンプル"></canvas>
+<p></p><nav id="levels"><button>通常</button><button>5</button><button>10</button><button>30</button><button>100</button></nav>
+<footer>コンボ数を選択 ・ 盤面タップで再演 ↻</footer></main>
+<script>
+const canvas=document.querySelector('canvas'),g=canvas.getContext('2d'),ink='#15295a',gold='#ffdb30',blue='#237be3',red='#e73e5b'
+g.scale(2,2)
+const tau=2*Math.PI,clamp=x=>Math.min(1,Math.max(0,x)),ease=x=>1-(1-clamp(x))**3
+let type=0,level=3,start=performance.now(),paused=false,at=0
+const stopButton=document.querySelector('#stop')
+function restart(){
+ start=performance.now();paused=false;stopButton.textContent='一時停止'
+ document.querySelector('p').textContent=['ペアが弾け、節目には星の花火が広がる','星がコンボに吸い込まれ、王冠に変わる','ペアを雷が結び、盤面のふちが輝く'][type]
+ for(const [id,i] of [['types',type],['levels',level]])
+ document.querySelectorAll('#'+id+' button').forEach((b,j)=>{
+  b.setAttribute('aria-pressed',i===j)
+  b.onclick=()=>{if(id==='types')type=j;else level=j;restart()}
+ })
+}
+canvas.onclick=restart
+stopButton.onclick=()=>{
+ if(!paused)at=performance.now();else start+=performance.now()-at
+ paused=!paused;stopButton.textContent=paused?'再生':'一時停止'
+}
+function box(x,y,w,h,r,c,edge=ink,l=3){
+ g.beginPath();g.roundRect(x,y,w,h,r)
+ if(c){g.fillStyle=c;g.fill()}
+ if(l){g.strokeStyle=edge;g.lineWidth=l;g.stroke()}
+}
+function text(s,x,y,size,c='white',stroke=0){
+ g.font='900 '+size+'px Arial,sans-serif';g.textAlign='center';g.textBaseline='middle';g.lineJoin='round'
+ if(stroke){g.lineWidth=stroke;g.strokeStyle=ink;g.strokeText(s,x,y)}
+ g.fillStyle=c;g.fillText(s,x,y)
+}
+function star(x,y,r,c,a){
+ g.save();g.translate(x,y);g.rotate(a);g.beginPath()
+ for(let i=0;i<10;i++){const b=i*tau/10,d=i%2?r*.48:r;g.lineTo(d*Math.sin(b),-d*Math.cos(b))}
+ g.closePath();g.strokeStyle='#a85712';g.lineWidth=1;g.stroke();g.fillStyle=c;g.fill();g.restore()
+}
+function tile(x,y,w,s,j,lit=false,k=1){
+ g.save();g.translate(x,y);g.scale(k,k)
+ box(-w/2,-23,w,46,10,j?red:blue,lit?gold:j?'#921836':'#16447d',lit?5:2)
+ box(5-w/2,-20,w-10,3,2,'#ffffff59',null,0)
+ box(4-w/2,16,w-8,5,2,'#0002',null,0)
+ text(s,0,0,16);g.restore()
+}
+const targets=[[98,354],[295,248]]
+function draw(t){
+ const n=[3,5,10,30,100][level],power=level+1,p=clamp(t/.65),hit=t>=0
+ const delay=type===1?.44:.04,u=t-delay,bump=Math.sin(Math.PI*clamp(u/.34))
+ g.clearRect(0,0,400,580)
+ box(16,17,368,466,16,ink)
+ box(16,10,368,466,16,'#ffffffc9')
+ g.save();g.beginPath();g.roundRect(17,11,366,464,15);g.clip()
+ g.fillStyle='#173e7a';g.fillRect(16,10,368,65)
+ g.fillStyle=gold;g.fillRect(16,71,295-t*45,4)
+ tile(200,42,80,'cloud',0)
+ for(let x=25;x<385;x+=16)for(let y=84;y<475;y+=16){g.fillStyle='#4274ac1c';g.fillRect(x,y,2,2)}
+ g.setLineDash([7,6]);g.strokeStyle=red;g.lineWidth=2;g.beginPath();g.moveTo(16,141);g.lineTo(384,141);g.stroke();g.setLineDash([])
+ tile(59,447,76,'light',0);tile(144,447,86,'音楽',1);tile(231,447,80,'rain',0);tile(327,447,105,'smile',0)
+ tile(218,398,64,'光',1);tile(300,398,90,'music',0);tile(63,193+38*t,62,'雨',1)
+ const scale=1+.14*Math.sin(Math.PI*clamp(t/.15))-ease((t-.11)/.16)
+ if(scale>.01){tile(98,354,88,'star',0,t>-.56,scale);tile(295,248,64,'星',1,t>-.15,scale)}
+ if(hit&&t<.8){
+  if(type===2&&t<.33){
+   g.globalAlpha=1-clamp((t-.12)/.21)
+   for(const [color,w] of [['#583aff',13],['#1eeaff',8],['white',4]]){
+    g.beginPath();g.moveTo(98,354);g.lineTo(161,305);g.lineTo(166,322);g.lineTo(223,279);g.lineTo(225,291);g.lineTo(295,248);g.strokeStyle=color;g.lineWidth=w;g.stroke()
+   }
+  }
+  for(const [x,y] of targets){
+   g.globalAlpha=1-p;g.beginPath();g.arc(x,y,15+ease(p)*52,0,tau);g.strokeStyle=type===2?'#24ccff':'#ffbf19';g.lineWidth=6*(1-p);g.stroke()
+   for(let i=0;i<10+power*3;i++){
+    const a=i*2.4,r=(36+i%5*12)*ease(p),q=clamp((t-i%4*.035)/.46)
+    if(type===1){
+     g.globalAlpha=1-q**5
+     star(x+(200-x)*q*q+Math.cos(a)*55*Math.sin(q*Math.PI),y+(520-y)*q*q-80*Math.sin(q*Math.PI)+Math.sin(a)*r*.6,5+i%5,i%2?gold:'#fff',q*5)
+    }else{
+     const X=x+r*Math.cos(a),Y=y+r*Math.sin(a)+55*p*p
+     if(type===0)star(X,Y,4+i%6,i%3?gold:'#fff',p*4)
+     else {g.fillStyle=[blue,red,gold,'white'][i%4];g.fillRect(X,Y,7,7)}
+    }
+   }
+  }
+  g.globalAlpha=1-clamp((t-.42)/.32);text('+'+(100+n*10),295,212-40*p,23,'white',5)
+ }
+ g.restore()
+ if(level&&u>=0&&u<1.5){
+  const f=clamp(u/1.5)
+  g.save();g.globalAlpha=1-f*f
+  if(type===2){
+   g.shadowBlur=20;g.shadowColor='#00d5ff'
+   box(17,11,366,464,15,null,level>=3?gold:'#27efff',6)
+   for(let j=0;j<20;j++)star(j%2?22:378,474-(j*37+u*255)%455,6,level>=3?gold:'white',j+u)
+  }else if(type===0){
+   for(let j=0;j<level;j++){
+    const h=clamp((u-j*.11)/.95)
+    if(!h)continue
+    g.globalAlpha=1-h*h
+    for(let i=0;i<24;i++){
+     let a=i*tau/24,d=ease(h)*(i%2?57:83)
+     star([200,80,315,193][j]+Math.cos(a)*d,155+j%2*42+Math.sin(a)*d+65*h*h,5+i%4,[gold,'#ff638a','#5be8ff','white'][j],h*6)
+    }
+   }
+  }else{
+   for(let i=0;i<12*power;i++)star(200+Math.cos(i*2.4)*175*ease(f),520-(120+i%9*40)*Math.sin(f*2.6),7,gold,i+f*6)
+  }
+  g.globalAlpha=clamp((1.38-u)*3)
+  g.translate(200,119-15*f);const k=ease(u/.16)+bump*.18;g.scale(k,k)
+  if(type===1)text('♛',0,-29,44,gold,4)
+  text(n+' COMBO!',0,6,26+level*5,gold,7)
+  g.restore()
+ }
+ for(const [x,s] of [[17,'選択解除 ×'],[272,'SKIP ▼▼']]){
+  box(x,504,111,45,12,ink);box(x,499,111,45,12,gold);text(s,x+55,521,16,ink)
+ }
+ text(u>=0?n:n-1,200,510,27+12*bump,gold,5);text('COMBO',200,536,15,'white',4)
+ text('pairwords.xyz',79,564,14,'white',4);text('中学 基礎 / イージー',300,564,14,'white',4)
+}
+function frame(now){if(!paused)draw((now-start)%3200/1000-.85);requestAnimationFrame(frame)}
+restart();requestAnimationFrame(frame)
+</script></html>

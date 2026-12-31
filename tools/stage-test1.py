@@ -32,6 +32,7 @@ def runtime(name):
          name in ('manifest.webmanifest','sw.js','SOURCES.txt')))
 
 files = {s:git('show','HEAD:'+s) for s in git('ls-tree','-r','--name-only','HEAD').decode().splitlines() if runtime(s)}
+files["effects.html"] = git("show","HEAD:tools/effects.html")
 def replace(name, old, new):
     if files[name].count(old.encode()) != 1:
         parser.error('Unexpected release metadata in '+name)
