@@ -1,3 +1,4 @@
+import {preview as testEnvironment,storagePrefix} from './environment.mjs'
 import {appearance,appearancePanel,paintTheme} from './appearance.mjs'
 import {soundEngine,soundPanel} from './sound.mjs'
 const sound=soundEngine(name=>replay?.audio(elapsed,name))
@@ -38,7 +39,7 @@ const silverRate=0.01
 const $=id=>document.getElementById(id)
 const modal=$('modal'),field=$('field')
 // Storage stays independent of the service worker's release-specific caches.
-const storageKey='drop1'
+const storageKey=storagePrefix+'drop1'
 const data={history:{},level:1,faceToFace:false,difficulty:'easy',...decodeProgress(localStorage.getItem(storageKey))}
 if(!Object.hasOwn(difficulties,data.difficulty))data.difficulty='easy'
 delete data.restrict
@@ -87,7 +88,7 @@ const jp=data.language==='JP'
 const kidsLanguage=id=>id==='JPこども'||id==='EN-kids'||id==='KO-kids'
 if(jp||data.language==='EN'||data.language==='KO'){
  const publisher=document.querySelector('meta[name="google-adsense-account"]')?.content
- if(publisher){
+ if(!testEnvironment&&publisher){
   const ads=document.createElement('script')
   ads.async=true
   ads.crossOrigin='anonymous'
@@ -2325,7 +2326,8 @@ let updateReady=false
 if('serviceWorker' in navigator&&location.protocol!=='file:'){
  const sw=navigator.serviceWorker
  const checkVersion=()=>sw.controller?.postMessage('version')
- sw.addEventListener('message',({data})=>{
+ sw.addEventListener('message',({data,source})=>{
+  if(source?.scriptURL!==new URL('./sw.js',location.href).href)return
   if(data?.wordDropVersion&&data.wordDropVersion!==$('version').textContent){
    updateReady=true
    if(!$('home').hidden)location.reload()
