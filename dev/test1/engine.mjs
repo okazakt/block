@@ -597,7 +597,7 @@ export function beginnerAttempt(state,success,pool,choose,quick=false,misses=[],
  if(!success){
   clearBeginnerSkip(state)
   state.fast=0
-  state.finishing=false
+  state.mixed=0
   state.hits=[]
   if(recent.filter(x=>!x).length>=2){
    state.limit=Math.max(1,state.limit-1)
@@ -631,22 +631,23 @@ export function beginnerAttempt(state,success,pool,choose,quick=false,misses=[],
  hits.push(success)
  if(quick)state.fast++
  const confident=state.fast>=2||now<state.skipUntil
- const ready=hits.length>=Math.max(2,focus.length+(confident?0:1))&&focus.every(id=>hits.includes(id))
+ // Count distinct recalls, not a moving list of newly refilled slots.
  if(hits.length>12)hits.shift()
+ const width=Math.min(state.limit,focus.length)
+ const ready=hits.length>=Math.max(2,width+(confident?0:1))&&new Set(hits).size>=width
  if(mastered)focus.splice(focus.indexOf(success),1)
- if(ready||!focus.length){
-  // Finish the current group before restarting at one. Fast learners can
-  // practise up to six at once, without a permanent increase in load.
-  if(state.limit>=3&&(!confident||state.limit===6)){
-   state.finishing=true
-  }else if(!state.finishing)state.limit++
+ if(state.limit>=3)state.mixed=(state.mixed||0)+1
+ const restart=state.mixed>=18
+ const grow=ready&&(state.limit<3||confident&&state.limit<6)
+ if(restart||grow){
+  if(restart){
+   state.limit=1
+   state.mixed=0
+   focus.splice(1)
+  }else state.limit++
   state.expanded=true
   state.fast=hits.length=0
   clearBeginnerSkip(state)
- }
- if(state.finishing){
-  if(focus.length)state.limit=focus.length
-  else{state.limit=1;state.finishing=false}
  }
  if(ready&&focus.length===1&&state.ids.length===1&&state.limit>1){
   // A custom pair may exclude every other entry. Rotate it out so
@@ -658,7 +659,7 @@ export function beginnerAttempt(state,success,pool,choose,quick=false,misses=[],
    if(other.length)focus[0]=choose(other).sense
   }
  }
- if(ready||!focus.length)refillBeginner(state,pool,choose,known)
+ if(mastered||grow||restart||!focus.length||ready&&state.ids.length===1)refillBeginner(state,pool,choose,known)
 }
 
 // Pair each side in arrival order. A cross-match may leave two former partners.
@@ -682,13 +683,27 @@ export function beginnerDraw(deck,tiles,state,next,random=Math.random,fullDeck=d
  const live=tiles.filter(t=>!t.frozen)
  const paired=new Set(live.flatMap(t=>t.mate?[t,t.mate]:[]))
  const singles=live.filter(t=>!paired.has(t)).sort((a,b)=>a.arrived-b.arrived)
- // Increase the number of simultaneous choices only after the learner
- // succeeds. Still provide a match at least every fourth drop.
+ // Keep several prompts visible even when every match is cleared instantly.
  const partner=singles[0]
- const mate=()=>[...partner.v.links][0]
- const breadth=state.expanded?Math.min(6,2+Math.floor((state.ids.length-4)/3)):2
- if(partner&&(!state.ids.includes(partner.v.sense)||singles.length>=breadth||
-   unpairedDrops>=3||(live.length===1&&!state.turn)||random()<1/breadth))return mate()
+ const learningSingles=singles.filter(t=>state.focus?.includes(t.v.sense))
+ const goal=Math.max(1,state.focus?.length||0)
+ const extra=state.ids.length>goal&&goal<3?1:0
+ const mate=()=>{
+  // Vary the answer order, but bound the wait for the oldest prompt.
+  const candidates=singles.slice(0,Math.max(1,singles.length-1))
+  const pick=state.waiting===partner.v.sense&&(state.waitCount||0)>=2?partner:
+   candidates[Math.floor(random()*candidates.length)]
+  state.waitCount=pick===partner?0:(state.waiting===partner.v.sense?state.waitCount:0)+1
+  state.waiting=partner.v.sense
+  return [...pick.v.links][0]
+ }
+ if(partner){
+  if(!state.ids.includes(partner.v.sense))return [...partner.v.links][0]
+  if(unpairedDrops>=3||(live.length===1&&!state.turn)||
+    (learningSingles.length>=goal&&singles.length>=goal+extra&&
+     (state.learningDraws!==2||singles.length>goal||state.ids.length===goal)))return mate()
+  if(learningSingles.length&&learningSingles.length<goal)next=learningSingles[0].v.lang
+ }
 
  const count=new Map()
  for(const {v} of tiles){
@@ -720,7 +735,7 @@ export function beginnerDraw(deck,tiles,state,next,random=Math.random,fullDeck=d
  if(state.focus?.length){
   const learning=options.filter(v=>state.focus.includes(v.sense))
   const review=options.filter(v=>!state.focus.includes(v.sense))
-  if(learning.length&&(!review.length||state.learningDraws!==2)){
+  if(learning.length&&(!review.length||state.learningDraws!==2||learningSingles.length<goal)){
    options=learning
    state.learningDraws=Math.min(2,(state.learningDraws||0)+1)
   }else if(review.length){
