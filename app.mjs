@@ -949,7 +949,7 @@ function adviceCard(){
  const attempts=ok+ng+expired
  const tip=data.difficulty==='easy'&&attempts>=5&&ok/attempts<.6?
   (en?(ko?'첫걸음에서 5쌍부터 연습해 봐요.':'Try Beginner to practice just five pairs at first.'):child?'「はじめて」で 5くみから やってみよう！':'ビギナーなら、少ない単語からゆっくり覚えられます。挑戦してみましょう！'):
-  beginner()&&beginnerState?.expanded&&ok>=15&&(ok-hinted)/attempts>=.85?
+  beginner()&&beginnerState?.expanded&&ok>=15&&ok/attempts>=.85?
   (en?(ko?'잘했어요! 쉬움에서 더 많은 낱말을 만나 봐요.':'Great work! Try Easy to practice more words.'):child?'いいね！「かんたん」にも ちょうせんしてみよう！':'いい調子です！イージーで、もっとたくさんの単語に挑戦してみましょう！'):
   beginner()?(ko?'같은 범위에서 각 짝을 떨어지기 전에 여러 번 맞혀 봐요.':en?'Stay on this course and try matching each pair several times before it lands.':child?'おなじ くみを なんども おちるまえに そろえてみよう！':'この範囲で繰り返し練習しましょう。どのペアも着地前に何度も消せるようになるのが目標です。'):''
  const message=tip||(ko?KO.advice(ok,ng,hinted,expired,improved):en?EN.advice(ok,ng,hinted,expired,improved):child?(ok?'よくできたね！ こたえあわせも してみよう。':'こたえあわせで ペアを みてみよう！'):studyAdvice({level:data.level,difficulty:data.difficulty,ok,ng,expired,hinted,quick,seen,total,independent}))
@@ -1607,7 +1607,8 @@ function select(b,event){
    record(hinted?groups.slow:groups[result],a,b)
   }
   if(!beginnerState)deck=retirePair(deck,a.v,b.v)
-  if(!retry)trackAttempt(hinted?null:a.v.sense,result==='quick',hinted?[a.v.sense]:[])
+  // A hint may simply reflect a busy board. Only quick matches count toward fast recall.
+  if(!retry)trackAttempt(a.v.sense,result==='quick')
   blocks=blocks.filter(t=>t!==a&&t!==b)
   for(const t of [a,b]){
    t.el.remove()
