@@ -43,6 +43,11 @@ for name in files:
         replace(name,'<title>','<meta name="robots" content="noindex,nofollow"><title>TEST | ')
 release = re.search('id="version">([^<]+)',files['index.html'].decode())[1]
 label = release+'.t'
+if not args.verify:
+    current = (dest/'index.html' if (dest/'index.html').exists() else pages/'index.html').read_text()
+    previous = re.search(r'id="version">v([0-9.]+[0-9])', current)[1]
+    if tuple(map(int,release[1:].split('.'))) <= tuple(map(int,previous.split('.'))):
+        parser.error('Increase the version for every preview release')
 replace('index.html','id="version">'+release,
         f'style="background:#ffe466" data-build="{version}" id="version">{label}')
 replace('sw.js',"const version='"+release+"'","const version='"+version+"'")

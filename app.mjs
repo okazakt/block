@@ -1094,7 +1094,15 @@ function aim(){
 }
 let currentLook,beginnerState=null
 const chooseStudy=options=>practice?practice.choose(options,sequence):duelPick(options)
-const chooseBeginner=options=>battle?duelPick(options):beginnerPick(options,v=>progressResult(data.practice,'0'+v.sense))
+const chooseBeginner=(options,preferNew=false)=>{
+ if(battle)return duelPick(options)
+ const result=v=>progressResult(data.practice,'0'+v.sense)
+ if(preferNew){
+  const fresh=options.filter(v=>!result(v))
+  if(fresh.length)return fresh[Math.floor(Math.random()*fresh.length)]
+ }
+ return beginnerPick(options,result)
+}
 function beginnerKnown(v){
  if(battle)return false
  const record=data.practice['0'+v.sense]

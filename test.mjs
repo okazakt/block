@@ -641,7 +641,7 @@ import {beginnerSkip,beginnerDraw,linkCopies,beginnerStart,beginnerPool,beginner
   console.log({fast,mixed,empty,seen:seen.size,turn:run.turn})
   assert.equal(run.turn,100)
   assert(mixed>=60&&empty<=5)
-  assert(seen.size>=(fast?30:17))
+  assert(seen.size>=(fast?30:24))
  }
  state=beginnerStart(pool,first)
  const stages=new Set()
