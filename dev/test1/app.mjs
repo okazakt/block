@@ -34,7 +34,7 @@ import {englishKorean,kidsKorean,englishKidsKorean,isKoreanPicture,progressResul
 import {loadProgress,progressWriter,exportProgress,parseBackup,restoreProgress} from './progress.mjs'
 import {analytics,analysisView,numberText,answerColors} from './analytics.mjs'
 let statsStore,scored=false
-import {beginnerSkip,clearBeginnerSkip,beginnerPick,linkCopies,beginnerDraw,beginnerPool,beginnerStart,beginnerAttempt,manualPaces,duelPick,assistedTap,decodeProgress,defaultMix,nearestGlass,warningPeriod,previousPractice,notePractice,soloPicker,config as C,initial,draw,step,match,W,H,line,maxTileHeight,priorityPartner,rescueWord,landing,pairPhase,excludeRecent,retirePair,difficulties,setDifficulty,splitDeck,pairAge,advancePair,pace,pairScore,crowdFactor,studyRows,reviewList} from './engine.mjs'
+import {beginnerPressure,beginnerSkip,clearBeginnerSkip,beginnerPick,linkCopies,beginnerDraw,beginnerPool,beginnerStart,beginnerAttempt,manualPaces,duelPick,assistedTap,decodeProgress,defaultMix,nearestGlass,warningPeriod,previousPractice,notePractice,soloPicker,config as C,initial,draw,step,match,W,H,line,maxTileHeight,priorityPartner,rescueWord,landing,pairPhase,excludeRecent,retirePair,difficulties,setDifficulty,splitDeck,pairAge,advancePair,pace,pairScore,crowdFactor,studyRows,reviewList} from './engine.mjs'
 const silverRate=0.01
 const $=id=>document.getElementById(id)
 const modal=$('modal'),field=$('field')
@@ -1061,6 +1061,14 @@ function entryCount(height){
 // Count only space reachable from above, excluding gaps under shelves.
 let dangerDirty=true
 const skyline=new Uint16Array(W)
+function freeBoard(){
+ skyline.fill(H)
+ for(const t of blocks){
+  if(!t.rest)continue
+  for(let x=t.x;x<t.x+t.w;x++)skyline[x]=Math.min(skyline[x],t.y)
+ }
+ return skyline.reduce((sum,y)=>sum+y,0)/(W*H)
+}
 function updateDanger(over){
  if(over&&!rail.classList.contains('critical'))sound.cue('danger')
  rail.classList.toggle('critical',over)
@@ -1071,12 +1079,7 @@ function updateDanger(over){
  }
  if(!dangerDirty&&body.classList.contains('dangerPulse'))return
  dangerDirty=false
- skyline.fill(H)
- for(const t of blocks){
-  if(!t.rest)continue
-  for(let x=t.x;x<t.x+t.w;x++)skyline[x]=Math.min(skyline[x],t.y)
- }
- const free=skyline.reduce((sum,y)=>sum+y,0)/(W*H)
+ const free=freeBoard()
  const period=800+Math.round(2000*Math.min(1,free/.5))
  body.style.setProperty('--danger-period',period+'ms')
  body.classList.add('dangerPulse')
@@ -1111,6 +1114,7 @@ function beginnerKnown(v){
 }
 function trackAttempt(success,quick=false,misses=[],timeout=false){
  if(!beginnerState)return
+ beginnerPressure(beginnerState,1-freeBoard())
  const ids=beginnerState.ids
  beginnerAttempt(beginnerState,success,fullDeck,chooseBeginner,quick,misses,elapsed,timeout,beginnerKnown)
  if(ids!==beginnerState.ids)deck=beginnerPool(fullDeck,beginnerState)
@@ -1133,6 +1137,7 @@ function reserve(){
  preview?.el.remove()
  let result
  if(beginnerState){
+  beginnerPressure(beginnerState,1-freeBoard())
   result={word:beginnerDraw(deck,wordTiles(),beginnerState,next,Math.random,fullDeck,unpairedDrops)}
  }else{
   const board=boardWords()
