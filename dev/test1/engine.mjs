@@ -538,6 +538,9 @@ export function beginnerPick(options,result,random=Math.random){
 }
 // Keep a small review set alongside the current learning group. Store only
 // IDs so pausing never serializes the dictionary or its circular links.
+function steadyBeginner(state){
+ return state.turn>=10&&state.recent.length===5&&state.recent.every(Boolean)
+}
 function refillBeginner(state,pool,choose,known){
  const {memory,focus,limit}=state
  const active=new Set(focus)
@@ -552,7 +555,7 @@ function refillBeginner(state,pool,choose,known){
   let available=list.filter(v=>selected.every(w=>!w.ban.has(v)))
   while(n-->0&&available.length){
    const pending=training?available.filter(v=>memory[v.sense]&&!memory[v.sense].mastered):[]
-   const v=choose(pending.length?pending:available)
+   const v=choose(pending.length?pending:available,training&&!pending.length&&steadyBeginner(state))
    selected.push(v)
    if(training)focus.push(v.sense)
    available=available.filter(w=>w.sense!==v.sense&&!v.ban.has(w))
@@ -621,8 +624,10 @@ export function beginnerAttempt(state,success,pool,choose,quick=false,misses=[],
  const recalled=!!old?.correct&&state.previous!==success
  const review=!training&&!old&&state.ids.includes(success)
  const score=Math.min(4,(old?.score??(review?4:0))+(quick?2:1))
- const mastered=!!old?.mastered||review||(score>=4&&recalled)
- memory[success]={score,mastered,correct:true,last:turn,streak,due:turn+[3,4,10,20,40][streak]}
+ // Keep the separated recall requirement even during a strong run.
+ const threshold=steadyBeginner(state)?3:4
+ const mastered=!!old?.mastered||review||(score>=threshold&&recalled)
+ memory[success]={score:mastered?4:score,mastered,correct:true,last:turn,streak,due:turn+[3,4,10,20,40][streak]}
  state.previous=success
  if(!training){
   if(!focus.length)refillBeginner(state,pool,choose,known)
@@ -638,7 +643,7 @@ export function beginnerAttempt(state,success,pool,choose,quick=false,misses=[],
  if(mastered)focus.splice(focus.indexOf(success),1)
  if(state.limit>=3)state.mixed=(state.mixed||0)+1
  const restart=state.mixed>=18
- const grow=ready&&(state.limit<3||confident&&state.limit<6)
+ const grow=ready&&(state.limit<(steadyBeginner(state)?4:3)||confident&&state.limit<6)
  if(restart||grow){
   if(restart){
    state.limit=1
@@ -687,6 +692,7 @@ export function beginnerDraw(deck,tiles,state,next,random=Math.random,fullDeck=d
  const partner=singles[0]
  const learningSingles=singles.filter(t=>state.focus?.includes(t.v.sense))
  const goal=Math.max(1,state.focus?.length||0)
+ const reviewAfter=state.focus&&steadyBeginner(state)?4:2
  const extra=state.ids.length>goal&&goal<3?1:0
  const mate=()=>{
   // Vary the answer order, but bound the wait for the oldest prompt.
@@ -701,7 +707,7 @@ export function beginnerDraw(deck,tiles,state,next,random=Math.random,fullDeck=d
   if(!state.ids.includes(partner.v.sense))return [...partner.v.links][0]
   if(unpairedDrops>=3||(live.length===1&&!state.turn)||
     (learningSingles.length>=goal&&singles.length>=goal+extra&&
-     (state.learningDraws!==2||singles.length>goal||state.ids.length===goal)))return mate()
+     (!(state.learningDraws>=reviewAfter)||singles.length>goal||state.ids.length===goal)))return mate()
   if(learningSingles.length&&learningSingles.length<goal)next=learningSingles[0].v.lang
  }
 
@@ -735,9 +741,9 @@ export function beginnerDraw(deck,tiles,state,next,random=Math.random,fullDeck=d
  if(state.focus?.length){
   const learning=options.filter(v=>state.focus.includes(v.sense))
   const review=options.filter(v=>!state.focus.includes(v.sense))
-  if(learning.length&&(!review.length||state.learningDraws!==2||learningSingles.length<goal)){
+  if(learning.length&&(!review.length||!(state.learningDraws>=reviewAfter)||learningSingles.length<goal)){
    options=learning
-   state.learningDraws=Math.min(2,(state.learningDraws||0)+1)
+   state.learningDraws=Math.min(reviewAfter,(state.learningDraws||0)+1)
   }else if(review.length){
    options=review
    state.learningDraws=0
