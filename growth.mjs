@@ -98,9 +98,6 @@ function face(j,t,lv,w){
    g.restore()
   }
  }
- if(fx===4||fx===2){
-  for(const side of [-1,1])star(side*(w/2-9),13-p*26,3+pulse*2,fx===4?'white':gold,p*3)
- }
  if(selected>4){
   const variant=Math.floor((selected-5)/4)
   const color=['#fff58a','#aaffce','#ff96cb','#94eeff','#dfb2ff'][variant%5]
@@ -108,12 +105,12 @@ function face(j,t,lv,w){
   for(let i=0;i<6;i++){
    const side=i%2?1:-1,u=(p+Math.floor(i/2)/3)%1
    const x=side*(w/2-7-6*Math.sin(u*Math.PI)),y=16-32*u
-   if(motif===0)star(x,y,5,color,p*4)
+   if(motif===0)box(x-3,y-2,6,4,3,color)
    if(motif===1){g.beginPath();g.arc(x,y,2+u*3,0,7);g.strokeStyle=color;g.lineWidth=2;g.stroke()}
    if(motif===2)box(x-2,-y,5,3+5*u,1,color)
-   if(motif===3)star(x,0,6*u,color,u*5)
+   if(motif===3)box(x-2,-6*u,4,12*u,2,color)
    if(motif===4)box(side*(8+u*(w/2-10)),i<2?-17:14,6,3,1,color)
-   if(motif===5)star(side*(w/2-7),-y,3+2*pulse,color,.78)
+   if(motif===5)box(x-3,-y,6,6,1,color)
    if(motif===6)for(let k=0;k<4;k++)pixel(x+k*side,y+k*2,3,3,k?color:'white')
   }
  }
@@ -121,7 +118,7 @@ function face(j,t,lv,w){
   pixel(-11,-13,22,5,'#c27b08');pixel(-11,-14,22,4,gold)
   for(const x of [-11,-2,7])pixel(x,-18,4,5,gold)
   pixel(-2,-14,4,4,'white')
- }else if(lv>=4)star(w/2-10,-11,6,gold,.2)
+ }
 }
 
  for(const b of pair){
@@ -147,7 +144,7 @@ function face(j,t,lv,w){
   box(-width/2-2,3,width+4,12,5,ink)
   function fill(v,c){if(v)box(-width/2,5,width*v/100,8,3,c)}
   fill(progress,gold);fill(from,'#58f1ce')
-  if(progress>from)star(width*(progress/100-.5),9,5,'white',0)
+  if(progress>from)box(width*(progress/100-.5)-2,5,3,8,1,'white')
  }else{
   if(step.distinct&&!step.effect)portrait(g,j?0:5,(t-.74)*2)
   else face(j,t,step.level,w)
@@ -293,7 +290,7 @@ export function effectPool(owned,settings){
 }
 
 // Small facial gestures in a 54 x 38 box. No particles or tile movement.
-export function portrait(g,id,phase){
+export function portrait(g,id,phase,eyes=0,mouth=0){
  const row=Math.floor(id/6),kind=id%6
  const pulse=Math.sin(Math.PI*phase),blink=Math.abs(phase-.55)<.07
  const pen='#142652',rose='#ff9a9a'
@@ -310,7 +307,7 @@ export function portrait(g,id,phase){
  g.save()
  for(const s of [-1,1]){
   const x=gap*s
-  if(row===3){
+  if(row===3&&!eyes){
    line([[x-6,y-5],[x-3,y-7],[x+4,y-7],[x+6,y-4],[x+6,y+2],[x+3,y+5],[x-4,y+5],[x-6,y+2],[x-6,y-5]],kind%2?'#603328':pen,1.6)
    rect(-3,y-2,6,2)
    line([[x+s*8,y+2],[x+s*11,y+3]],pen,1.4)
@@ -343,6 +340,153 @@ export function portrait(g,id,phase){
  }else if(kind===4)line([[-5,m+1],[1,m+1],[5,m-3*pulse]])
  else if(kind===3)line([[-4,m],[4,m]])
  else line([[-5,m-1],[0,m+1+pulse*2],[5,m-1]])
- if(row===3&&kind>=3)for(const s of [-1,1])line([[s,5],[s*4,4],[s*8,6],[s*10,5]],'#f6f2da',3)
+ if(row===3&&kind>=3&&!mouth)for(const s of [-1,1])line([[s,5],[s*4,4],[s*8,6],[s*10,5]],'#f6f2da',3)
+ g.restore()
+}
+
+// Preview wardrobe. Coordinates are relative to the centre of a 78 x 48 tile.
+export function costume(g,[id,h,e,m],t){
+ const p=Math.sin(t*Math.PI),w=Math.sin(t*Math.PI*2),white='#fffdf3',red='#d72b55',aqua='#18a8d5',brown='#663931',dark='#25203b'
+ const box=(x,y,width,height,c=ink,r=1)=>{
+  g.fillStyle=c;g.beginPath();g.roundRect(x,y,width,height,r);g.fill()
+ }
+ const oval=(x,y,rx,ry,c=ink)=>{
+  g.beginPath();g.ellipse(x,y,rx,ry,0,0,7);g.fillStyle=c;g.fill()
+ }
+ const path=(c,...pts)=>{
+  g.beginPath()
+  for(const [x,y] of pts)g.lineTo(x,y)
+  g.closePath();g.fillStyle=c;g.fill()
+ }
+ const stroke=(c,width,...pts)=>{
+  g.beginPath();g.lineWidth=width;g.lineCap='round';g.lineJoin='round';g.strokeStyle=c
+  for(const [x,y] of pts)g.lineTo(x,y)
+  g.stroke()
+ }
+ const ring=(x,y,r,c,width=2)=>{
+  g.beginPath();g.arc(x,y,r,0,7);g.lineWidth=width;g.strokeStyle=c;g.stroke()
+ }
+ const sides=[-1,1]
+ g.save()
+ if(h)g.translate(0,3)
+ if(id<24)portrait(g,id,t,e,m)
+ else{
+  const k=id-24
+  if(k===0)g.translate(0,1.6*w)
+  if(k===10)g.translate(w,0)
+  for(const s of sides){
+   const x=10*s,y=-3
+   const eye=(...pts)=>stroke(ink,2.3,...pts.map(([u,v])=>[x+u*s,y+v]))
+   if([0,1,3,13,18].includes(k))eye([-4,0],[0,2],[4,0])
+   else if([6,8,10,16].includes(k))eye([-4,-4],[3,0],[-4,3])
+   else if([5,14,19,20].includes(k))eye([-4,1],[0,-2],[4,1])
+   else if(k===9){
+    for(let j=0;j<3;j++)box(x-5+j*4,-9,2,8,ink)
+   }else if(k===15){
+    const spiral=[]
+    for(let a=0;a<13;a+=.3)spiral.push([x+.46*a*Math.cos(a+w),y+.46*a*Math.sin(a+w)])
+    stroke(ink,1.7,...spiral)
+   }else if(k===22)eye([-5,-2],[5,-2],[5,0],[-5,0])
+   else{
+    const size=[2,4,7,11,12,17,23].includes(k)?5:3
+    oval(x,y,size,size+1)
+    oval(x-1,y-2,1.3,1.6,white)
+    if(k===2||k===23)oval(x+2,y+1,1+p,1,white)
+   }
+   if([2,4,5,6,7].includes(k)){
+    const d=(t+(s+1)*.13)%1
+    const tx=x+4*s
+    box(tx-2,1,4,k===4?13:3,'#5bcdff')
+    oval(tx,2+13*d,2.4*(1-d*.6),3,'#289ade')
+    box(tx-1,1+13*d,1,2,white)
+   }
+   if([3,5,13,14,19,21].includes(k))oval(15*s,5,4,2,'#ef7192')
+   if([2,4,7,12,23].includes(k))eye([-5,-8],[5,-5])
+   if([8,9,10,11].includes(k))eye([-5,-4],[5,-8])
+  }
+  const mouth=(...pts)=>stroke(ink,2.2,...pts)
+  if([0,1,4,12,16,17,23].includes(k)){
+   oval(0,8,k===0?2:4+p*2,k===0?2+p:3+p*3)
+   if(k===1||k===4)oval(0,10,3,1+p,red)
+  }else if([2,3,7,8,11].includes(k))mouth([-5,10],[0,7-w],[5,10])
+  else if([6,10,15].includes(k))mouth([-7,10],[-4,6],[0,10],[4,6],[7,10])
+  else if(k===9||k===22)box(-5,8,10,2)
+  else if(k===13||k===21)mouth([-2,5],[2,7],[-2,9],[2,11])
+  else if(k===18||k===20){
+   box(-7,5,14,7,ink,3);box(-4,8,8,4+3*p,'#ee4265',3)
+  }else{
+   mouth([-6,6],[0,9+p],[6,6])
+   if(k===19)box(-5,6,10,3,white)
+  }
+  if(k===0||k===3){g.font='bold 8px monospace';g.fillStyle=ink;g.fillText('z',21,-5-6*t);g.fillText('Z',26,-10-6*t)}
+  if(k===11)for(const s of sides)oval(18*s,7,3+2*p,4,'#f37682')
+  if(k===12||k===16)oval(21,7*t-8,2,4,aqua)
+  if(k===17)oval(7,10,2+p*3,2+p*3,'#ffffffaa')
+  if(k===21)oval(9,7-5*p,2+3*p,2+3*p,'#ff4979')
+ }
+ // Headwear and hairstyles
+ if(h===1){
+  path('#eda629',[-24,0],[-21,-18],[-8,-23],[13,-22],[22,-16],[24,1],[17,-11],[6,-15],[-9,-13],[-20,-8])
+  path('#ffe36a',[-21,-10],[-18,-19],[5,-24],[20,-18],[15,-12],[5,-17],[-4,-9],[-3,-15])
+ }else if(h===2){
+  box(-21,-19,42,8,dark,4);box(-14,-25,41,11,dark,5)
+  stroke('#64628b',2,[-9,-20],[17,-22],[23,-20])
+ }else if(h===3){
+  path(brown,[-22,-4],[-20,-17],[-8,-23],[8,-22],[3,-15],[-15,-11])
+  path(brown,[9,-22],[20,-18],[23,-5],[11,-14])
+  stroke('#ad704c',2,[-14,-16],[2,-20])
+ }else if(h===4){
+  for(let j=-4;j<=4;j++)oval(j*6,-20+j*j*.8,6,6,dark)
+  for(let j=-2;j<=2;j++)oval(j*7,-19+j*j*.5,4,3,'#48304a')
+ }else if(h===5||h===6){
+  box(-17,-23,34,12,h===5?red:ink,6)
+  box(h===5?-16:-24,-15,42+(h===6?6:0),4,h===5?'#aa244a':dark,2)
+  box(-11,-20,8,3,h===5?white:gold)
+ }else if(h===7){
+  box(-18,-22,36,10,'#198b80',5);box(-21,-16,42,5,'#27b998')
+  oval(0,-23,4,3,white)
+ }else if(h===8){
+  for(const s of sides){
+   path(dark,[s*9,-13],[s*21,-25],[s*24,-8])
+   path('#ff849c',[s*15,-14],[s*20,-20],[s*21,-11])
+  }
+ }else if(h===9){
+  for(const s of sides)path(red,[12,-16],[12+s*10,-23],[12+s*10,-9])
+  oval(12,-16,4,4,gold)
+ }else if(h===10){
+  stroke(dark,4,[-23,-1],[-20,-14],[-10,-20],[10,-20],[20,-14],[23,-1])
+  for(const s of sides)box(s*24-4,-8,8,15,'#6c4cc4',3)
+ }else if(h===11){
+  for(const x of [-12,0,12])oval(x,-19,8,6,white)
+  box(-17,-19,34,8,white)
+  box(-17,-14,34,3,'#bacee9')
+ }else if(h===12){
+  box(-22,-17,44,5,red)
+  path(red,[20,-14],[30,-21],[27,-15],[32,-10])
+  box(-6,-19,12,8,white);oval(0,-15,3,3,red)
+ }
+ const gap=[12,10,11,9][Math.floor(id/6)]||10
+ for(const s of sides){
+  const x=gap*s
+  if([1,2,3,4].includes(e))box(-4,-5,8,2,dark)
+  if(e===1){
+   box(x-8,-9,16,11,dark,4);stroke('#87cce9',2,[x-5,-6],[x,-6])
+  }else if(e===2||e===3)ring(x,-3,7,e===2?brown:dark)
+  else if(e===4){g.strokeStyle='#a31e43';g.lineWidth=2;g.strokeRect(x-7,-9,14,12)}
+  else if(e===5)for(let n=0;n<3;n++)stroke(dark,1.6,[x+s*(1+n*1.6),-5],[x+s*(2+n*2),-9+n])
+  else if(e===6&&s===1){ring(x,-3,7,'#9c5a13');stroke('#a56d26',1,[x+7,-2],[x+9,12])}
+  else if(e===7&&s===-1){stroke(dark,2,[-22,-11],[19,4]);oval(x,-3,7,6,dark)}
+  else if(e===8)oval(x+s*6,5,4,2,'#e45278')
+  if(m===1)stroke(white,1.5,[s*19,0],[s*10,6])
+  else if(m===2)stroke(brown,4,[s,5],[s*5,4],[s*10,7],[s*14,5])
+  else if(m===3)stroke(dark,4,[s*13,4],[s*9,12],[0,15])
+  else if(m===5)for(let j=0;j<3;j++)oval(s*(10+j*3),4+j%2*2,1,1,brown)
+  else if(m===6)path('#275899',[0,15],[s*10,11],[s*10,19])
+ }
+ if(m===1){box(-12,2,24,12,white,3);for(const y of [5,9])box(-9,y,18,1,'#a9cfea')}
+ if(m===4){oval(0,9,6,3,red);for(const s of sides)oval(s*2,7,3,2,red);box(-3,8,6,1,white)}
+ if(m===7)oval(0,2,5,4,red)
+ if(m===8){box(-20,13,40,6,'#da3855',3);box(9,13,5,8,white)}
+ if(e===3)oval(0,2,5,5,'#ea8555')
  g.restore()
 }

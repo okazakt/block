@@ -1,4 +1,4 @@
-import {portrait,effectPool,drawEffect,goals,rarity,rarities,rewardState,bestLevel,courseBadge,memoryState,memoryList,studyPool,nextReview,flagMiss,dueWord,recallWeight,growthStep,growthTime,drawGrowth} from './growth.mjs'
+import {costume,effectPool,drawEffect,goals,rarity,rarities,rewardState,bestLevel,courseBadge,memoryState,memoryList,studyPool,nextReview,flagMiss,dueWord,recallWeight,growthStep,growthTime,drawGrowth} from './growth.mjs'
 import {fireTime,fireworks} from './fireworks.mjs'
 import {preview as testEnvironment,storagePrefix} from './environment.mjs'
 import {appearance,appearancePanel,paintTheme} from './appearance.mjs'
@@ -2619,7 +2619,7 @@ function gifts(){
   $('drawScreen').append(effectReward())
  })
  button(wording('消去演出の設定','Matching effects','블록 제거 연출'),effectSettings)
- if(testEnvironment||location.hostname==='127.0.0.1')button(wording('表情サンプル','Face samples','표정 샘플'),samples)
+ if(testEnvironment||location.hostname==='127.0.0.1')button(wording('表情と着せ替え','Face studio','표정과 꾸미기'),samples)
 }
 
 function syncEffects(){
@@ -2943,36 +2943,77 @@ Promise.all(['conflicts.json','senses.json','packs/counts.json','packs/progress.
 
 function samples(){
  const t=wording
- popup(t('表情サンプル','Face samples','표정 샘플'),'<div id="samples"></div>',{'戻る':gifts})
- const root=$('samples'),tiles=[]
- const rows=t(['幼い・素直','元気・照れ屋','大人・クール','年配・おだやか'],['Little ones','Playful','Cool adults','Gentle elders'],['어린아이','장난꾸러기','차분한 어른','온화한 어르신'])
- const labels=t(['ウインク','右上を見る','横目','眠そう','得意げ','大笑い'],['Wink','Look up','Side glance','Sleepy','Smirk','Laugh'],['윙크','위 보기','곁눈질','졸림','으쓱','웃음'])
- rows.forEach((title,r)=>{
-  const h=document.createElement('b'),grid=document.createElement('div')
-  h.textContent=title;root.append(h,grid)
-  labels.forEach((name,k)=>{
-   const id=r*6+k,card=document.createElement('button'),c=document.createElement('canvas')
-   c.width=156;c.height=96
-   card.append(c,String.fromCharCode(65+r)+(k+1)+' '+name)
-   grid.append(card)
-   const g=c.getContext('2d');g.scale(2,2);g.translate(39,24)
-   const tile={id,g,start:performance.now()+100*k}
-   card.onclick=()=>tile.start=performance.now()
-   tiles.push(tile)
+ popup(t('表情と着せ替え','Face studio','표정과 꾸미기'),'<div id="studio"></div><div id="samples"></div>',{'戻る':gifts})
+ const root=$('samples'),studio=$('studio')
+ const words=(ja,en,ko)=>t(ja,en,ko).split('|')
+ const names=[
+ words('ウインク|右上を見る|横目|眠そう|得意げ|大笑い','Wink|Look up|Glance|Sleepy|Smirk|Laugh','윙크|위 보기|곁눈질|졸림|으쓱|웃음'),
+ words('すやすや|あくび|ぽろり|うたた寝|大泣き|うれし涙|悔し泣き|うるうる|ぷんぷん|青ざめる|震える|ふくれ顔|冷や汗|投げキス|にっこり|ぐるぐる|くしゃみ|鼻ちょうちん|ぺろり|歯見せ|お茶目|キス|無表情|びっくり','Asleep|Yawn|Tear|Nap|Sob|Joy|Frustrated|Teary|Angry|Dread|Shiver|Pout|Nervous|Pucker|Smile|Dizzy|Sneeze|Bubble|Tongue|Grin|Cheeky|Kiss|Blank|Shock','쿨쿨|하품|눈물|낮잠|엉엉|감격|분함|글썽|화남|창백|덜덜|뾰로통|진땀|뽀뽀|미소|빙글|재채기|콧방울|메롱|활짝|장난|키스|무표정|놀람'),
+ words('なし|金髪|リーゼント|七三分け|アフロ|キャップ|中折れ帽|ニット帽|猫耳|リボン|ヘッドホン|コック帽|はちまき','None|Blond|Pompadour|Side part|Afro|Cap|Fedora|Beanie|Cat ears|Bow|Headset|Chef|Band','없음|금발|리젠트|가르마|아프로|야구모자|중절모|비니|고양이 귀|리본|헤드폰|요리사|머리띠'),
+ words('なし|サングラス|丸眼鏡|鼻眼鏡|赤い眼鏡|まつ毛|片眼鏡|眼帯|チーク','None|Shades|Round|Disguise|Red frames|Lashes|Monocle|Eye patch|Blush','없음|선글라스|동그란 안경|코안경|빨간 안경|속눈썹|외알안경|안대|볼터치'),
+ words('なし|マスク|口ひげ|あごひげ|口紅|そばかす|蝶ネクタイ|赤鼻|マフラー','None|Mask|Moustache|Beard|Lipstick|Freckles|Bow tie|Red nose|Scarf','없음|마스크|콧수염|턱수염|립스틱|주근깨|나비넥타이|빨간 코|목도리')]
+ const tabs=words('表情|髪・帽子|目元|口元','Face|Hair|Eyes|Mouth','표정|머리|눈|입')
+ const groups=words('眠りと涙|気持ち|リアクション|おどけ顔|幼い・素直|元気・照れ屋|大人・クール|年配・穏やか','Rest & tears|Emotions|Reactions|Playful|Little ones|Lively|Cool|Gentle elders','잠과 눈물|감정|반응|장난|어린아이|활기찬|차분함|어르신')
+ const active=[24,0,0,0],tiles=[]
+ const add=(parent,tag,text='')=>{const el=document.createElement(tag);el.textContent=text;parent.append(el);return el}
+ function canvas(parent){
+  const c=add(parent,'canvas')
+  c.width=312;c.height=192
+  const g=c.getContext('2d');g.scale(4,4);g.translate(39,24)
+  return g
+ }
+ const hero=canvas(studio),tools=add(studio,'div'),code=add(tools,'small')
+ const shuffle=add(tools,'button',t('おまかせ','Shuffle','랜덤'))
+ const reset=add(tools,'button',t('外す','Clear','해제'))
+ const nav=add(studio,'nav')
+ let tab=0,start=performance.now()
+ const faceCode=i=>String.fromCharCode(65+Math.floor(i/6))+(i%6+1)
+ function update(){
+  start=performance.now()
+  code.textContent=[faceCode(active[0]),...active.slice(1)].join(' · ')
+  for(const item of tiles)item.card.setAttribute('aria-pressed',active[tab]===item.i)
+ }
+ function show(i){
+  tab=i;root.replaceChildren();tiles.length=0
+  Array.from(nav.children).forEach((btn,j)=>btn.setAttribute('aria-pressed',i===j))
+  function grid(options,base){
+   const list=add(root,'div')
+   options.forEach((text,k)=>{
+    const i=k+base,card=add(list,'button'),g=canvas(card)
+    card.append((tab?i:faceCode(i))+' '+text)
+    card.onclick=()=>{active[tab]=i;update()}
+    tiles.push({g,i,card})
+   })
+  }
+  if(tab)grid(names[tab+1],0)
+  else groups.forEach((label,r)=>{
+   add(root,'b',label)
+   grid(r<4?names[1].slice(r*6,r*6+6):names[0],(r+4)%8*6)
   })
- })
+  update();root.parentElement.scrollTop=0
+ }
+ tabs.forEach((name,i)=>add(nav,'button',name).onclick=()=>show(i))
+ shuffle.onclick=()=>{active.forEach((_,i)=>active[i]=Math.floor(Math.random()*[48,13,9,9][i]));update()}
+ reset.onclick=()=>{active.fill(0,1);update()}
+ show(0)
+ let last=0
  function animate(now){
   if(!root.isConnected)return
-  for(const {id,g,start} of tiles){
+  if(now-last>40){
+   last=now
    const phase=Math.max(0,now-start)%1800/1800
-   g.clearRect(-39,-24,78,48)
-   portrait(g,id,phase)
+   hero.clearRect(-39,-24,78,48);costume(hero,active,phase)
+   const top=root.parentElement.scrollTop,limit=top+root.parentElement.clientHeight
+   for(const {g,i,card} of tiles){
+    if(card.offsetTop+card.offsetHeight<top||card.offsetTop>limit+150)continue
+    const look=active.slice();look[tab]=i
+    g.clearRect(-39,-24,78,48);costume(g,look,phase)
+   }
   }
   requestAnimationFrame(animate)
  }
  requestAnimationFrame(animate)
 }
-
 // Use the same list for touch, mouse and keyboard while retaining each
 // control's existing values, disabled states and input/change handlers.
 function gameOptions(select){

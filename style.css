@@ -575,3 +575,13 @@ header [data-gain]::after{content:attr(data-gain);position:absolute;top:0;left:5
 #gameOptions .popupBody{overflow:auto;padding:0 6px 12px}
 #gameOptions button{padding:10px 4px;font-size:15px}
 #gameOptions button[aria-pressed=true]{background:#234480;color:white;box-shadow:inset 0 3px #4166ab,0 4px var(--ink)}
+#studio{position:sticky;top:0;background:#fffdf3;z-index:3;display:grid;grid-template-columns:46% 1fr;gap:6px;padding-bottom:8px;border-bottom:2px solid #cadbed;margin-bottom:6px}
+#studio canvas{width:100%;background:#93dafa;border:3px solid var(--ink);border-radius:13px}
+#studio>div{align-self:center}
+#studio small{display:block;font:bold 13px monospace}
+#studio nav{grid-column:1/-1;display:flex;gap:4px}
+#studio button{font-size:12px;margin:4px 0;padding:6px 0 10px}
+#studio>div button{width:49%}
+#studio button[aria-pressed=true]{color:white;background:var(--ink);box-shadow:0 3px #102342}
+#samples button[aria-pressed=true]{outline:3px solid #ffac13;outline-offset:-4px}
+@media(max-height:520px){#studio{position:static}}
