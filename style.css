@@ -586,3 +586,10 @@ header [data-gain]::after{content:attr(data-gain);position:absolute;top:0;left:5
 #samples button[aria-pressed=true]{outline:3px solid #ffac13;outline-offset:-4px}
 @media(max-height:520px){#studio{position:static}}
 #studio select{grid-column:1/-1;width:100%;font:inherit;font-size:14px;padding:4px 10px;border:2px solid var(--ink);border-radius:9px;color:var(--ink);background:#fffdf3}
+#studio nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+#studio nav button{margin:0;font-size:12px;line-height:1.15;padding:5px 1px 8px;border-width:2px;border-radius:10px}
+#studio small{font:inherit;font-size:13px}
+#studio{gap:5px}
+#samples button,.fxGrid button{overflow-wrap:anywhere}
+.fxGrid button span{font-size:11px}
+@media(max-height:630px){#studio{position:static}}

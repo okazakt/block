@@ -290,7 +290,7 @@ export function effectPool(owned,settings){
 }
 
 // Small facial gestures in a 54 x 38 box. No particles or tile movement.
-export function portrait(g,id,phase,eyes=0,mouth=0){
+export function portrait(g,id,phase,eyes=0,mouth=0,customEye=null){
  const row=Math.floor(id/6),kind=id%6
  const pulse=Math.sin(Math.PI*phase),blink=Math.abs(phase-.55)<.07
  const pen='#142652',rose='#ff9a9a'
@@ -320,7 +320,7 @@ export function portrait(g,id,phase,eyes=0,mouth=0){
    line([[x-4,y],[x,y-3],[x+4,y]])
   }else if(blink&&kind!==0&&kind!==1||kind===3&&row===3){
    line([[x-3,y],[x+3,y+1]])
-  }else{
+  }else if(!customEye?.(x,y,look,kind===1?-3*pulse:0)){
    const h=kind===3?3:row===0?9:row===1?7:5
    const cy=y-(kind===1?3*pulse:0)
    if(kind===1||kind===2)rect(x-5,y-5,10,10,'#fffdf3')
@@ -345,7 +345,8 @@ export function portrait(g,id,phase,eyes=0,mouth=0){
 }
 
 // Preview wardrobe. Coordinates are relative to the centre of a 78 x 48 tile.
-export function costume(g,[id,h,e,m],t){
+export function costume(g,[id,h,e,m,trait=0,iris=0,lash=0,shadow=0,blush=0],t){
+ t=t**[1,1.6,.68,1,1.15,.8,1.45,.76,1.24][trait]
  const p=Math.sin(t*Math.PI),w=Math.sin(t*Math.PI*2),white='#fffdf3',red='#d72b55',aqua='#18a8d5',brown='#663931',dark='#25203b'
  const box=(x,y,width,height,c=ink,r=1)=>{
   g.fillStyle=c;g.beginPath();g.roundRect(x,y,width,height,r);g.fill()
@@ -369,7 +370,77 @@ export function costume(g,[id,h,e,m],t){
  const sides=[-1,1]
  g.save()
  if(h)g.translate(0,3)
- if(id<24)portrait(g,id,t,e,m)
+ // Personality changes the timing, glance and pose independently of the outfit.
+ const gaze=[0,-2.1*p,0,1.8*w,0,2*p,0,-2*w,0][trait]
+ const lift=[0,1.6*p,-1,0,0,-1,0,-2*p,0][trait]
+ if(trait===1)g.rotate(.13*p)
+ if(trait===2)g.translate(0,-2*Math.abs(w))
+ if(trait===3)g.rotate(.12*w)
+ if(trait===4)g.scale(1,.95)
+ if(trait===5)g.rotate(-.12*p)
+ if(trait===6)g.translate(0,2*p)
+ if(trait===7)g.translate(2*w,0)
+ if(trait===8)g.rotate(.055*w)
+ const redHeart=(x,y,r)=>{
+  g.save();g.translate(x,y);g.scale(r,r)
+  g.beginPath();g.moveTo(0,1);g.bezierCurveTo(-2,-.3,-.65,-1.5,0,-.55);g.bezierCurveTo(.65,-1.5,2,-.3,0,1);g.fillStyle=red;g.fill()
+  g.restore()
+ }
+ function drawEye(x,y,dx=0,dy=0){
+  if(!iris&&!trait)return false
+  const s=Math.sign(x)
+  g.save();g.translate(x,y)
+  if(trait===3&&s>0&&p>.75){
+   stroke(ink,2.2,[-4,1],[0,-2],[4,1]);g.restore();return true
+  }
+  if(trait===4)stroke(ink,2,[-4*s,-5],[4*s,-9])
+  if(trait===5)stroke(ink,1.8,[-4*s,-7],[4*s,-7-2*s])
+  if(trait===8)stroke(brown,1.6,[-4*s,-8],[4*s,-6])
+  if(trait===6)g.scale(1,.63)
+  if(trait===2)g.scale(1,1.12)
+  if(iris===3||iris===4)g.rotate(s*(iris===3?-.34:.3))
+  const color=[ink,'#593492','#086396',dark,brown,'#004e46',ink,ink,ink,ink,ink,ink][iris]
+  const u=Math.max(-3,Math.min(3,dx+gaze)),v=dy+lift
+  if(iris===6)oval(u,v,1.9,2.4)
+  else if(iris===7)redHeart(0,0,5)
+  else if(iris===8){
+   ring(0,0,5,ink);oval(u,v,1.5,1.5)
+  }else if(iris===9){
+   box(-5,-1,10,4,white);box(u-2,-1,4,4);box(-6,-3,12,2)
+  }else if(iris===10){
+   stroke(ink,2.5,[-4,-4],[4,4]);stroke(ink,2.5,[-4,4],[4,-4])
+  }else if(iris===11){
+   box(-5,-4,10,8);box(-3,-6,6,12);box(-3,-3,3,3,white);box(1,1,3,3,aqua)
+  }else{
+   const ry=iris===1?6:iris===3?3:4.5
+   oval(0,0,6,ry,white)
+   g.save();g.clip()
+   oval(u,v,iris===5?1.6:4,ry+1,color)
+   if(iris!==5){
+    oval(u,v-1,2.4,ry*.75,dark)
+    if(iris===1||iris===2)oval(u+1,v+3,2,1.5,iris===1?'#e899ff':'#68edff')
+    oval(u-1.4,v-2,iris===1?2:1.25,iris===1?2:1.3,white)
+    if(iris===1)oval(u+2,v,1,1,white)
+   }
+   g.restore()
+   if(iris)stroke(ink,1.7,[-5*s,-ry+2],[0,-ry],[5*s,-ry+1],[7*s,-ry-1])
+  }
+  g.restore();return true
+ }
+ for(const s of sides){
+  const x=s*11
+  if(shadow){
+   const c=['','#af64c7','#ed627a','#3679d2','#a56039','#343453','#129a91'][shadow]
+   oval(x,-8,7,3.6,c)
+   stroke(c,2,[x,-7],[x+s*9,-10])
+  }
+  if(blush===1||trait===1)oval(16*s,5,5,2.7,'#ef486caa')
+  if(blush===2)for(let j=0;j<3;j++)stroke('#be3b54',1.5,[s*(13+j*3),3],[s*(12+j*3),7])
+  if(blush===3)redHeart(s*17,6,3.5)
+  if(blush===4)oval(15*s,5,5,3,'#ff863d')
+  if(blush===5)for(let j=0;j<4;j++)oval(s*(12+j*2.6),4+j%2*3,1,brown)
+ }
+ if(id<24)portrait(g,id,t,e,m,drawEye)
  // I–L: start with an everyday face and let the expression develop.
  else if(id>=48){
   const k=id-48
@@ -390,9 +461,9 @@ export function costume(g,[id,h,e,m],t){
    const eye=(...pts)=>stroke(ink,2.2,...pts.map(([u,v])=>[x+u*s,v-3]))
    const lid=k===22||k===23&&s===-1
    const smile=[1,3,8,12,13].includes(k)
-   const closed=(smile||k===2||k===7)&&onset>.52
+   const closed=k===6||k===2&&t>.22||((smile||k===7)&&onset>.52&&(!iris&&!trait||t>.67))
    if(closed||blink&&k!==20){
-    const bend=closed?(smile?-3:2):0
+    const bend=closed?(smile||k===6?-3:2):0
     eye([-4,0],[0,bend],[4,0])
    }else{
     let dx=0,dy=0
@@ -404,31 +475,46 @@ export function costume(g,[id,h,e,m],t){
     if(k===17)dy=t<.36?2:-2*onset
     if(k===19)dx=-2*s*onset
     if(k===21||k===22)dx=-3*onset
-    const radius=soft?3.6:k===20?4.5:2.8
-    if(dx||dy||k===20)oval(x,-3,6,5,white)
-    oval(x+dx,dy-3,radius,lid?1.6:radius+.6)
-    if(!lid)oval(x+dx-.7,dy-4.5,1,1.15,white)
-    if(lid)eye([-5,-2],[5,-2])
+    if(!drawEye(x,-3,dx,dy)){
+     const radius=soft?3.6:k===20?4.5:2.8
+     if(dx||dy||k===20)oval(x,-3,6,5,white)
+     oval(x+dx,dy-3,radius,lid?1.6:radius+.6)
+     if(!lid)oval(x+dx-.7,dy-4.5,1,1.15,white)
+     if(lid)eye([-5,-2],[5,-2])
+    }
    }
    if(k===10||k===11||k===14)eye([-4,-9],[1,-7],[4,-7])
    if(k===7||k===8||k===18||k===19)eye([-4,-5-onset],[4,-9])
    if(k===16||k===23||k===21)eye([-4,-6],[4,-7-s*3*onset])
-   if(k===17||k===20||k===6)eye([-4,-8-onset*2],[0,-10-onset*2],[4,-9-onset*2])
-   if(soft||k===6||k===14)oval(15*s,4,3+onset,1.6,'#ed7890')
+   if(k===17||k===20)eye([-4,-8-onset*2],[0,-10-onset*2],[4,-9-onset*2])
+   if(!blush&&(soft||k===6||k===14))oval(15*s,4,3+onset,1.6,'#ed7890')
    if(k===9||k===14)for(let n=0;n<3;n++)stroke('#ae425e',1,[s*(13+n*2),4],[s*(12+n*2),7])
   }
   const lip=(...pts)=>stroke(ink,2.3,...pts)
   if(k===0)lip([-3,8],[3,8])
-  else if(k===2||k===11||k===15||k===20){
-   oval(0,8,k===2?1.8:3,k===20?3+3*onset:2+onset)
-   if(k===2)stroke(white,1.5,[5,9],[9+5*onset,11],[13+5*onset,9])
-  }else if(k===6||k===8||k===17&&onset>.6){
+  else if(k===2){
+   lip([-5,7],[0,9+p],[5,7])
+   for(const s of sides)eyeBrow(s)
+   function eyeBrow(s){stroke(ink,1.6,[s*6,-9],[s*12,-10+p])}
+   g.save();g.globalAlpha=p
+   const x=9+10*t
+   for(const [u,v,r] of [[0,0,2],[4,-2,3],[7,1,3],[4,2,2]])oval(x+u,8+v,r,r,white)
+   g.restore()
+  }else if(k===6){
+   box(-8,4,16,10,ink,5);box(-6,4,12,3,white,2);oval(0,11,4,2,'#ff8198')
+   for(const s of sides)oval(14*s,5,4,2,'#f1637a')
+  }else if(k===11||k===15||k===20){
+   oval(0,8,3,k===20?3+3*onset:2+onset)
+  }else if(k===8||k===17&&onset>.6){
    box(-6,5,12,4+5*onset,ink,3);box(-4,7+3*onset,8,2+onset,'#f57784',2)
   }else if(k===7||k===23)lip([-5,8],[2,9],[6,8-4*onset])
   else if(k===14||k===16||k===21)lip([-6,9],[0,7],[3,8+2*onset],[6,7])
   else if(k===18||k===19||k===22)lip([-5,9],[0,8],[5,9])
+  else if(trait===1)lip([-2,8],[0,9],[2,8])
+  else if(trait===2||trait===3){box(-6,6,12,6,ink,3);box(-4,6,8,3,white)}
+  else if(trait===4||trait===5)lip([-5,8],[2,8],[6,5])
   else lip([-5,7],[0,8+(k===4?0:3*onset)],[5,7])
-  if(k===5||k===6||k===17)for(const s of sides){
+  if(k===5||k===17)for(const s of sides){
    stroke(white,2,[18*s,-6],[s*(18+5*onset),-6-3*onset])
   }
   if(k===13){
@@ -442,12 +528,18 @@ export function costume(g,[id,h,e,m],t){
  }
  else{
   const k=id-24
+  if(k===9){
+   const shade=g.createLinearGradient(0,-16,0,5)
+   shade.addColorStop(0,'#364598');shade.addColorStop(1,'#42a9f500')
+   box(-20,-16,40,21,shade,6)
+   oval(18,2+4*p,2,3,white)
+  }
   if(k===0)g.translate(0,1.6*w)
   if(k===10)g.translate(w,0)
   for(const s of sides){
    const x=10*s,y=-3
    const eye=(...pts)=>stroke(ink,2.3,...pts.map(([u,v])=>[x+u*s,y+v]))
-   if([0,1,3,13,18].includes(k))eye([-4,0],[0,2],[4,0])
+   if([0,1,3,13,17,18].includes(k))eye([-4,0],[0,2],[4,0])
    else if([6,8,10,16].includes(k))eye([-4,-4],[3,0],[-4,3])
    else if([5,14,19,20].includes(k))eye([-4,1],[0,-2],[4,1])
    else if(k===9){
@@ -457,7 +549,7 @@ export function costume(g,[id,h,e,m],t){
     for(let a=0;a<13;a+=.3)spiral.push([x+.46*a*Math.cos(a+w),y+.46*a*Math.sin(a+w)])
     stroke(ink,1.7,...spiral)
    }else if(k===22)eye([-5,-2],[5,-2],[5,0],[-5,0])
-   else{
+   else if(!drawEye(x,y)){
     const size=[2,4,7,11,12,17,23].includes(k)?5:3
     oval(x,y,size,size+1)
     oval(x-1,y-2,1.3,1.6,white)
@@ -475,12 +567,14 @@ export function costume(g,[id,h,e,m],t){
    if([8,9,10,11].includes(k))eye([-5,-4],[5,-8])
   }
   const mouth=(...pts)=>stroke(ink,2.2,...pts)
-  if([0,1,4,12,16,17,23].includes(k)){
+  if(k===17)mouth([-4,10],[0,11],[4,10])
+  else if([0,1,4,12,16,23].includes(k)){
    oval(0,8,k===0?2:4+p*2,k===0?2+p:3+p*3)
    if(k===1||k===4)oval(0,10,3,1+p,red)
   }else if([2,3,7,8,11].includes(k))mouth([-5,10],[0,7-w],[5,10])
   else if([6,10,15].includes(k))mouth([-7,10],[-4,6],[0,10],[4,6],[7,10])
-  else if(k===9||k===22)box(-5,8,10,2)
+  else if(k===9)oval(0,9,4,2+p)
+  else if(k===22)box(-5,8,10,2)
   else if(k===13||k===21)mouth([-2,5],[2,7],[-2,9],[2,11])
   else if(k===18||k===20){
    box(-7,5,14,7,ink,3);box(-4,8,8,4+3*p,'#ee4265',3)
@@ -491,8 +585,13 @@ export function costume(g,[id,h,e,m],t){
   if(k===0||k===3){g.font='bold 8px monospace';g.fillStyle=ink;g.fillText('z',21,-5-6*t);g.fillText('Z',26,-10-6*t)}
   if(k===11)for(const s of sides)oval(18*s,7,3+2*p,4,'#f37682')
   if(k===12||k===16)oval(21,7*t-8,2,4,aqua)
-  if(k===17)oval(7,10,2+p*3,2+p*3,'#ffffffaa')
-  if(k===21)oval(9,7-5*p,2+3*p,2+3*p,'#ff4979')
+  if(k===17){
+   const r=2.5+3.5*p
+   stroke(ink,1.6,[-2,2],[0,0],[3,2])
+   oval(3+r,2,r,r,'#b4ecffde');ring(3+r,2,r,white,1)
+   oval(3+r,0,1,1,white)
+  }
+  if(k===21)redHeart(8+7*t,7-6*t,3+3*p)
  }
  // Headwear and hairstyles
  if(h===1){
@@ -539,6 +638,16 @@ export function costume(g,[id,h,e,m],t){
  for(const s of sides){
   const x=gap*s
   if([1,2,3,4].includes(e))box(-4,-5,8,2,dark)
+  if(lash){
+   const c=lash===4?'#702965':dark
+   const y=iris===1?-9:-7
+   stroke(c,1.7,[x-4*s,y+1],[x+2*s,y],[x+7*s,y-2])
+   for(let n=0;n<(lash===1?2:3);n++){
+    const u=x+s*(n*2+1)
+    stroke(c,lash===2?2:1.3,[u,y],[u+s*(n+1),y-(lash===2?5:3)])
+    if(lash===3)stroke(c,1,[u,1],[u+s,3])
+   }
+  }
   if(e===1){
    box(x-8,-9,16,11,dark,4);stroke('#87cce9',2,[x-5,-6],[x,-6])
   }else if(e===2||e===3)ring(x,-3,7,e===2?brown:dark)

@@ -2530,6 +2530,13 @@ function reportPlay(outcome){
   seen_pct:Math.round(100*seen/total),independent_pct:Math.round(100*independent/total)})
 }
 const effectNames=()=>wording(['ほしのまなざし','ハートの笑顔','天使のつばさ','虹のフィナーレ'],['Starry Eyes','Heart Smile','Angel Wings','Rainbow Finale'],['별빛 눈동자','하트 미소','천사의 날개','무지개 피날레'])
+function effectLabel(id){
+ if(id<=4)return wording('基本','Classic','기본')
+ const n=Math.floor((id-5)/4)
+ const palette=wording(['レモン','ミント','ピンク','水色','ライラック'],['Lemon','Mint','Pink','Sky','Lilac'],['레몬','민트','분홍','하늘','라일락'])
+ const style=wording(['粒','泡','雨','波','帯','紙吹雪','流れ星'],['Drops','Bubbles','Rain','Wave','Bands','Confetti','Trail'],['알갱이','거품','비','파도','띠','꽃가루','꼬리'])
+ return palette[n%5]+' '+style[Math.floor(n/5)]
+}
 function effectSettings(){
  const t=wording
  const prefs=data.effectSettings??={custom:false,groups:{}}
@@ -2573,7 +2580,9 @@ function effectSettings(){
    const ctx=canvas.getContext('2d')
    ctx.scale(2,2)
    drawGrowth(ctx,[{x:0,y:0,w:78,h:48,side:i%2}],{effect,lv:1,from:0,to:100},1000,colors)
-   add(btn,'span','#'+effect)
+   const label=effectLabel(effect)
+   add(btn,'span',label)
+   btn.setAttribute('aria-label',name+' · '+label)
    btn.onclick=()=>{
     if(group.picks.includes(effect))group.picks=group.picks.filter(x=>x!==effect)
     else if(group.picks.length<10)group.picks.push(effect)
@@ -2668,7 +2677,7 @@ function effectReward(){
     for(const effect of ids){
      const card=add(prizes,'div')
      card.className='drawPrize'
-     add(card,'strong',rarities[rarity(effect)]+' · '+names[rarity(effect)]+' #'+effect)
+     add(card,'strong',rarities[rarity(effect)]+' · '+names[rarity(effect)]+ ' · '+effectLabel(effect))
      const canvas=add(card,'canvas')
      canvas.width=368;canvas.height=104
      const g=canvas.getContext('2d')
@@ -2952,7 +2961,13 @@ function samples(){
  words('なし|金髪|リーゼント|七三分け|アフロ|キャップ|中折れ帽|ニット帽|猫耳|リボン|ヘッドホン|コック帽|はちまき','None|Blond|Pompadour|Side part|Afro|Cap|Fedora|Beanie|Cat ears|Bow|Headset|Chef|Band','없음|금발|리젠트|가르마|아프로|야구모자|중절모|비니|고양이 귀|리본|헤드폰|요리사|머리띠'),
  words('なし|サングラス|丸眼鏡|鼻眼鏡|赤い眼鏡|まつ毛|片眼鏡|眼帯|チーク','None|Shades|Round|Disguise|Red frames|Lashes|Monocle|Eye patch|Blush','없음|선글라스|동그란 안경|코안경|빨간 안경|속눈썹|외알안경|안대|볼터치'),
  words('なし|マスク|口ひげ|あごひげ|口紅|そばかす|蝶ネクタイ|赤鼻|マフラー','None|Mask|Moustache|Beard|Lipstick|Freckles|Bow tie|Red nose|Scarf','없음|마스크|콧수염|턱수염|립스틱|주근깨|나비넥타이|빨간 코|목도리')]
- const tabs=words('表情|髪・帽子|目元|口元','Face|Hair|Eyes|Mouth','표정|머리|눈|입')
+ names.push(
+ words('自然体|人見知り|元気いっぱい|いたずらっ子|負けず嫌い|自信家|のんびり|好奇心旺盛|おっとり','Natural|Shy|Energetic|Playful|Competitive|Confident|Laid-back|Curious|Gentle','자연스럽게|낯가림|활발함|장난꾸러기|승부욕|자신만만|느긋함|호기심|온화함'),
+ words('素顔|少女漫画|澄んだ瞳|切れ長|たれ目|猫の瞳|点目|ハート|白目|ジト目|バツ目|ドット絵','Natural|Manga|Clear blue|Sharp|Soft|Cat eyes|Dots|Hearts|Wide|Deadpan|Crosses|Pixel','기본|순정 만화|맑은 눈|날카로운 눈|처진 눈|고양이|점눈|하트|흰자|반쯤 감기|엑스|픽셀'),
+ words('なし|ナチュラル|ボリューム|上下まつ毛|プラム','None|Natural|Volume|Top & bottom|Plum','없음|자연스럽게|풍성하게|위아래|자두색'),
+ words('なし|ライラック|ローズ|ブルー|ブラウン|スモーキー|ミント','None|Lilac|Rose|Blue|Brown|Smoky|Mint','없음|라일락|로즈|파랑|갈색|스모키|민트'),
+ words('なし|ふんわり|照れ線|ハート|オレンジ|そばかす','None|Soft pink|Blush lines|Hearts|Orange|Freckles','없음|연분홍|빗금|하트|주황|주근깨'))
+ const tabs=words('表情|髪・帽子|眼鏡など|口元|性格|瞳|まつ毛|シャドウ|チーク','Face|Hair|Glasses|Mouth|Personality|Eyes|Lashes|Shadow|Blush','표정|머리|안경 등|입|성격|눈|속눈썹|섀도|볼터치')
  const groups=words('いつもの顔|喜びと達成感|思いやりと照れ|好奇心と思考|不満と反発|悲しみと不安|驚きと遊び心|休息と体調|幼い・素直|元気・照れ屋|大人・クール|年配・穏やか','Everyday|Joy & achievement|Connection|Curiosity & thought|Frustration|Sadness & worry|Surprise & play|Rest & health|Little ones|Lively|Cool|Gentle elders','일상|기쁨과 성취|교감|호기심과 생각|불만과 반발|슬픔과 불안|놀람과 장난|휴식과 컨디션|어린아이|장난꾸러기|차분한 어른|온화한 어르신')
  const extra=words('すまし顔|ほほえみ|ほっと一息|満ち足りた顔|きょろきょろ|わくわく|大はしゃぎ|誇らしい|やった！|はにかみ|見守る|気づかう|ありがとう|大好き|気まずい|なになに？|迷い中|ひらめき|負けない|集中|見とれる|苦手！|うんざり|本当かな？','Calm|Smile|Relief|Content|Looking|Eager|Excited|Proud|Victory|Shy|Caring|Concern|Thanks|Love|Awkward|Curious|Unsure|Idea|Grit|Focused|Awe|Disgust|Fed up|Doubt','담담|미소|안도|만족|두리번|기대|신남|뿌듯|해냈다|수줍음|다정함|걱정|고마움|사랑|어색함|호기심|망설임|번뜩임|투지|집중|감탄|질색|지루함|의심')
  // Keep the existing codes stable independently of presentation order.
@@ -2961,7 +2976,7 @@ function samples(){
   [35,32,30,69,70,71],[31,26,28,36,33,34],[47,39,37,42,44,45],[46,25,27,24,41,40],
   ...Array.from({length:4},(_,r)=>Array.from({length:6},(_,i)=>6*r+i))
  ]
- const active=[49,0,0,0],tiles=[]
+ const active=tabs.map((_,i)=>i?0:49),tiles=[]
  const add=(parent,tag,text='')=>{const el=document.createElement(tag);el.textContent=text;parent.append(el);return el}
  function canvas(parent){
   const c=add(parent,'canvas')
@@ -2978,20 +2993,20 @@ function samples(){
  for(const label of [t('すべての表情','All faces','모든 표정'),...groups])category.add(new Option(label))
  category.onchange=()=>show(0)
  let tab=0,start=performance.now()
- const faceCode=i=>String.fromCharCode(65+Math.floor(i/6))+(i%6+1)
+ const faceName=id=>id<24?names[0][id%6]:id<48?names[1][id-24]:extra[id-48]
  function update(){
   start=performance.now()
-  code.textContent=[faceCode(active[0]),...active.slice(1)].join(' · ')
+  code.textContent=tab?names[tab+1][active[tab]]:faceName(active[0])
   for(const item of tiles)item.card.setAttribute('aria-pressed',active[tab]===item.i)
  }
  function show(i){
   tab=i;category.hidden=tab!==0;root.replaceChildren();tiles.length=0
-  Array.from(nav.children).forEach((btn,j)=>btn.setAttribute('aria-pressed',i===j))
+  Array.from(nav.children).forEach((btn,j)=>btn.setAttribute('aria-pressed',tabs[i]===btn.textContent))
   function grid(options,ids){
    const list=add(root,'div')
    options.forEach((text,k)=>{
     const i=ids?ids[k]:k,card=add(list,'button'),g=canvas(card)
-    card.append((tab?i:faceCode(i))+' '+text)
+    card.append(text)
     card.onclick=()=>{active[tab]=i;update()}
     tiles.push({g,i,card})
    })
@@ -3000,12 +3015,12 @@ function samples(){
   else groups.forEach((label,r)=>{
    if(category.selectedIndex&&category.selectedIndex!==r+1)return
    add(root,'b',label)
-   grid(sections[r].map(id=>id<24?names[0][id%6]:id<48?names[1][id-24]:extra[id-48]),sections[r])
+   grid(sections[r].map(faceName),sections[r])
   })
   update();root.parentElement.scrollTop=0
  }
- tabs.forEach((name,i)=>add(nav,'button',name).onclick=()=>show(i))
- shuffle.onclick=()=>{active.forEach((_,i)=>active[i]=Math.floor(Math.random()*[sections.flat().length,13,9,9][i]));category.selectedIndex=0;show(tab)}
+ for(const i of [0,4,5,6,7,8,1,2,3])add(nav,'button',tabs[i]).onclick=()=>show(i)
+ shuffle.onclick=()=>{active.forEach((_,i)=>active[i]=Math.floor(Math.random()*(i?names[i+1].length:sections.flat().length)));category.selectedIndex=0;show(tab)}
  reset.onclick=()=>{active.fill(0,1);update()}
  show(0)
  let last=0
