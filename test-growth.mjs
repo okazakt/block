@@ -167,15 +167,7 @@ assert.equal(bestLevel(stats),7)
 assert.equal(bestLevel({ok:1}),1)
 assert.equal(bestLevel({level:20}),0)
 const collection={}
-for(const [i,[level,goal]] of [[1,10],[2,15],[3,25],[5,40]].entries()){
- for(let n=0;n<goal;n++){
-  collection['1'+n]={level:15}
-  if(n===goal-1)assert.deepEqual(rewardState(collection),{tier:i,goal,count:n,level})
-  collection['0'+n]={level}
- }
- assert.equal(rewardState(collection).tier,i+1)
-}
-assert.deepEqual(rewardState(collection),{tier:4})
+for(let n=0;n<40;n++)collection["0"+n]={level:5}
 const whole=Array.from({length:10},(_,i)=>'0'+i)
 assert.deepEqual(courseBadge(whole,collection),{rank:3,missing:0})
 assert.deepEqual(courseBadge([...whole,'missing'],collection),{rank:3,missing:1})
@@ -184,9 +176,16 @@ assert.equal(courseBadge([],{}).rank,0)
 assert.equal(courseBadge(['a','a','b'],{a:{level:6}}).rank,1)
 assert.equal(courseBadge(['a'],{a:{level:6}}).rank,4)
 
-import {drawEffects} from './growth.mjs'
-assert.deepEqual(drawEffects(undefined,2),[1,2])
-assert.deepEqual(drawEffects([],1,()=>.99),[4])
-assert.deepEqual(drawEffects([4],3,()=>0),[4,1,2])
-assert.deepEqual(drawEffects([4,1],2,()=>{throw Error('reroll')}),[4,1])
-assert.deepEqual(drawEffects([4,1],4,()=>.99),[4,1,3,2])
+import {drawEffect,goals,rarity} from './growth.mjs'
+const first=rewardState(collection)
+assert.deepEqual(first.values,[5,40,40,0,0,0,200])
+assert.equal(first.tickets.length,first.earned.reduce((a,b)=>a+b))
+assert.equal(rewardState(collection,undefined,3).tickets.length,first.tickets.length-3)
+assert.deepEqual(rewardState({},first.earned).tickets,[])
+assert.deepEqual(rewardState(collection,first.earned).tickets,[])
+assert.equal(1+rarity(drawEffect([],0,()=>.9)),3)
+assert.equal(1+rarity(drawEffect([],5,()=>.9)),4)
+const all=[]
+for(const goal of goals.flat())all.push(drawEffect(all,0))
+assert.equal(new Set(all).size,144)
+assert.equal(drawEffect(all,0),undefined)

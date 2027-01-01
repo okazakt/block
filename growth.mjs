@@ -62,7 +62,7 @@ export function drawGrowth(g,pair,step,ms,colors){
 function face(j,t,lv,w){
  const pixel=(x,y,w,h,c=ink)=>{g.fillStyle=c;g.fillRect(x,y,w,h)}
  const crowned=lv===15
- const fx=step.effect||0,p=clamp((t-.74)/.5)
+ const fx=step.effect?1+rarity(step.effect):0,p=clamp((t-.74)/.5)
  const pulse=Math.sin(p*Math.PI)
  if(fx===4){
   const bands=['#ff6c8f','#ffcb39','#9cf982','#51edff','#cfa4ff']
@@ -100,6 +100,22 @@ function face(j,t,lv,w){
  }
  if(fx===4||fx===2){
   for(const side of [-1,1])star(side*(w/2-9),13-p*26,3+pulse*2,fx===4?'white':gold,p*3)
+ }
+ if(step.effect>4){
+  const variant=Math.floor((step.effect-5)/4)
+  const color=['#fff58a','#aaffce','#ff96cb','#94eeff','#dfb2ff'][variant%5]
+  const motif=Math.floor(variant/5)
+  for(let i=0;i<6;i++){
+   const side=i%2?1:-1,u=(p+Math.floor(i/2)/3)%1
+   const x=side*(w/2-7-6*Math.sin(u*Math.PI)),y=16-32*u
+   if(motif===0)star(x,y,5,color,p*4)
+   if(motif===1){g.beginPath();g.arc(x,y,2+u*3,0,7);g.strokeStyle=color;g.lineWidth=2;g.stroke()}
+   if(motif===2)box(x-2,-y,5,3+5*u,1,color)
+   if(motif===3)star(x,0,6*u,color,u*5)
+   if(motif===4)box(side*(8+u*(w/2-10)),i<2?-17:14,6,3,1,color)
+   if(motif===5)star(side*(w/2-7),-y,3+2*pulse,color,.78)
+   if(motif===6)for(let k=0;k<4;k++)pixel(x+k*side,y+k*2,3,3,k?color:'white')
+  }
  }
  if(crowned){
   pixel(-11,-13,22,5,'#c27b08');pixel(-11,-14,22,4,gold)
@@ -211,19 +227,6 @@ export function bestLevel(row){
  const valid=n=>Number.isInteger(n)&&n>0&&n<=15?n:0
  return Math.max(valid(row.peakLevel),valid(row.level),row.ok?1:0)
 }
-const unlocks=[[1,10],[2,15],[3,25],[5,40]]
-export function rewardState(history){
- const counts=unlocks.map(()=>0)
- for(const key in history){
-  if(key[0]!=='0')continue
-  const level=bestLevel(history[key])
-  for(let i=0;i<unlocks.length&&level>=unlocks[i][0];i++)counts[i]++
- }
- const tier=unlocks.findIndex(([,goal],i)=>counts[i]<goal)
- if(tier<0)return {tier:unlocks.length}
- const [level,goal]=unlocks[tier]
- return {tier,level,goal,count:counts[tier]}
-}
 export function courseBadge(keys,history){
  const unique=new Set(keys)
  const levels=Array.from(unique,k=>bestLevel(history[k]))
@@ -237,18 +240,44 @@ export function courseBadge(keys,history){
  return {rank,missing}
 }
 
-// One draw per milestone. Remove owned effects and normalize the weights again.
-export const rarities=['NORMAL','RARE','SUPER RARE','EPIC']
-export function drawEffects(owned,tier,random=Math.random){
- const weights=[55,30,12,3]
- const ids=weights.map((_,i)=>i+1)
- // Older versions awarded the first N effects in order.
- if(!Array.isArray(owned))return ids.slice(0,tier)
- const result=[...new Set(owned.filter(id=>ids.includes(id)))]
- while(result.length<tier&&result.length<ids.length){
-  const pool=ids.filter(id=>!result.includes(id))
-  let roll=random()*pool.reduce((sum,id)=>sum+weights[id-1],0)
-  result.push(pool.find(id=>(roll-=weights[id-1])<0)??pool.at(-1))
+const milestones=[1,3,5,10,20,25,50,100,200,300,500,750,1000,1500,2000,2500,3000,4000,5000,6000,7500,9000,10000,12500,15000,17500,20000]
+export const goals=[
+ Array.from({length:14},(_,i)=>i+2),
+ milestones.filter(n=>n>=10&&![20,300,750,1500].includes(n)),
+ milestones.filter(n=>n>=5&&n<=15000&&n!==20),
+ milestones.filter(n=>n>=3&&n<=10000&&n!==25),
+ milestones.filter(n=>n<=10000&&![25,300].includes(n)),
+ milestones.filter(n=>n<=5000),
+ [20,50,100,200,500,750,1000,1500,2000,3000,4000,5000,7500,10000,15000,20000,25000,30000,40000,50000,60000,75000,90000,100000,125000,150000,200000]
+]
+export function rewardState(history,previous=[],legacy=0){
+ const values=goals.map(()=>0)
+ for(const key in history){
+  if(key[0]!=='0')continue
+  const lv=bestLevel(history[key])
+  values[0]=Math.max(values[0],lv)
+  for(let i=1;i<=5;i++)if(lv>=[0,1,3,7,11,15][i])values[i]++
+  values[6]+=lv
  }
- return result
+ const tickets=[]
+ const earned=goals.map((targets,i)=>{
+  const n=Math.max(previous[i]||0,targets.filter(x=>x<=values[i]).length)
+  for(let j=previous[i]||0;j<n;j++)tickets.push(i)
+  return n
+ })
+ // Credit prior unlocks against retroactive awards, preserving harder draws.
+ tickets.sort((a,b)=>bonus(a)-bonus(b))
+ return {values,earned,tickets:tickets.slice(legacy)}
+}
+const bonus=i=>[0,0,1,2,3,4,0][i]
+export const rarities=['NORMAL','RARE','SUPER RARE','EPIC']
+export const rarity=id=>(id-1)%4
+export function drawEffect(owned,axis,random=Math.random){
+ const pools=rarities.map(()=>[])
+ for(let id=1;id<=144;id++)if(!owned.includes(id))pools[rarity(id)].push(id)
+ const b=bonus(axis)
+ const weights=[55-10*b,30,12+6*b,3+4*b].map((w,i)=>pools[i].length?w:0)
+ let r=random()*weights.reduce((a,b)=>a+b,0)
+ const pool=pools[weights.findIndex(w=>(r-=w)<0)]
+ return pool?.[Math.floor(random()*pool.length)]
 }
