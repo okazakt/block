@@ -55,7 +55,7 @@ header button{padding:6px 12px;background:#ffdf47;box-shadow:0 2px}
 #rail.critical{background:#892c48}
 #rail.critical #gauge{height:7px}
 #rail.critical:before{content:'DANGER!';margin:auto;color:white;letter-spacing:2px}
-#version{font:bold 14px monospace;padding:5px 10px;background:#f0f7ff;border:2px solid var(--ink);border-radius:20px}
+#version{position:absolute;right:0;top:calc(100% + 10px);font:bold 12px monospace;padding:2px 7px;background:rgba(255,255,255,.85);color:var(--ink);border:1px solid var(--ink);border-radius:20px;box-shadow:none}
 header:has(#reviewHint){position:relative}
 header:has(#reviewHint)>div:not(#reviewHint){visibility:hidden;width:0;overflow:hidden;white-space:nowrap;padding:0}
 header:has(#reviewHint) #pause{margin:0 7px 0 auto;width:65px;padding-inline:0}
@@ -611,7 +611,7 @@ header [data-gain]::after{content:attr(data-gain);position:absolute;top:0;left:5
 #samples #fxPicker small{display:block;margin:6px 0}
 #studio:has(.toSlots[hidden]){position:static}
 #home{padding-bottom:max(35px,calc(3 * var(--vh)))}
-#version{position:absolute;right:12px;bottom:5px;font-size:12px;padding:2px 7px}
+#home .menu{position:relative}
 #samples button:disabled:has(.unknownPart){opacity:1;background:#e7edf6;color:var(--ink);-webkit-text-fill-color:currentColor}
 .unknownPart{display:grid;place-items:center;aspect-ratio:78/48;font-size:28px;color:#64799a}
 #giftHub button small{display:block;font-size:13px;font-weight:normal;line-height:1.5;margin:5px 6px 0}
