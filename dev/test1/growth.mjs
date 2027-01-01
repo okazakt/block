@@ -847,12 +847,6 @@ export function costume(g,[id,h,e,m,trait=0,iris=0,brow=0,shadow=0,blush=0,lens=
   else if(e===5){box(x-8,-7,16,9,'#733696',4);stroke(white,1.5,[x-4,-2],[x,-5])}
   else if(e===6&&s===1){ring(x,-3,7,'#9c5a13');stroke('#a56d26',1,[x+7,-2],[x+9,12])}
   else if(e===7&&s===-1){stroke(dark,2,[-22,-11],[19,4]);oval(x,-3,7,6,dark)}
-  else if(e===8||e===9){
-   oval(s*22,1,4.7,6,'#90464a');oval(s*22,1,3.6,5,'#ffbf96')
-   stroke('#b16659',1.3,[s*21,2],[s*23,-1],[s*24,0])
-   if(e===8){ring(s*22,10,5,'#94521a',3);ring(s*22,10,5,gold,1.7)}
-   else{oval(s*22,5,3,3,white);oval(s*22,5,2,2,'#1a7ab8');path('#207ca9',[s*22,7],[s*19,11],[s*22,15],[s*25,11])}
-  }
   if(m===1)stroke(white,1.5,[s*19,0],[s*10,6])
   else if(m===2)stroke(brown,4,[s,5],[s*5,4],[s*10,7],[s*14,5])
   else if(m===3){
@@ -896,13 +890,6 @@ export function costume(g,[id,h,e,m,trait=0,iris=0,brow=0,shadow=0,blush=0,lens=
  }
  if(m===7)oval(0,2,5,4,red)
  if(m===8){box(-20,13,40,6,'#da3855',3);box(9,13,5,8,white)}
- if(m===15){
-  for(const [c,width] of [['#794111',2.7],[gold,1.4]]){
-   g.beginPath();g.moveTo(-20,3);g.bezierCurveTo(-15,22,15,22,20,3)
-   g.lineWidth=width;g.strokeStyle=c;g.stroke()
-  }
-  path('#13698d',[0,15],[4,18],[0,22],[-4,18]);oval(-1,17,1,1,white)
- }
  if(e===3)oval(0,2,5,5,'#ea8555')
  g.restore()
  overlay(g,fx,t)
@@ -922,10 +909,11 @@ export function randomCostume(random=Math.random){
  const face=Math.floor(random()*66)
  const look=[face>=18?face+6:face,0,0,0,Math.floor(random()*9),0,0,0,0,0,0]
  const r=random(),limit=r<.55?1:r<.90?2:r<.99?3:4
- const slots=[[1,46,44],[2,10,9],[3,11,14],[5,21,29],[6,5,6],[7,3,6],[8,4,5],[9,10,12],[10,18,4]]
+ const slots=[[1,46,44],[2,10,7],[3,11,13],[5,21,29],[6,5,6],[7,3,6],[8,4,5],[9,10,12],[10,18,4]]
 
  const beard=()=>[2,3,8].includes(look[3])
  function compatible(slot,id){
+  if(slot===10&&id===3)return false // Retired overlay ID
   if(slot===9&&(look[2]>0&&look[2]<8||look[5]))return false
   if(look[9]&&(slot===2&&id<8||slot===5))return false
   if(exclude[slot]?.includes(id))return false
@@ -954,11 +942,11 @@ export function randomCostume(random=Math.random){
 export const rewardHats=[5,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,31,32,33,34,35,36,37,38,39,40,41,42]
 export function rewardLook(id,side=0){
  const n=Math.floor((id-1)/4)
- return [[49,54,51,56,0,57,38,43][(n+side*3)%8],rewardHats[n],0,0,0,0,0,0,0,0,1+rarity(id)]
+ return [[49,54,51,56,0,57,38,43][(n+side*3)%8],rewardHats[n],0,0,0,0,0,0,0,0,[1,2,0,4][rarity(id)]]
 }
 export const lenses=['','#452720','#bb6618','#408855','#328dbf','#88929c','#613bac','#12a8a4','#d23a7b','#c02b25','#ecae27','#2170bf','#91daad']
 function overlay(g,type,t){
- if(!type)return
+ if(!type||type===3)return
  for(const s of [-1,1])for(let i=0;i<3;i++){
   const a=(t+i/3+(s>0?.12:0))%1
   const x=s*(26+6*Math.sin(a*7+i)),y=21-43*a
@@ -975,10 +963,6 @@ function overlay(g,type,t){
   }else if(type===2){
    g.beginPath();g.moveTo(0,6);g.bezierCurveTo(-14,-3,-4,-9,0,-4);g.bezierCurveTo(4,-9,14,-3,0,6)
    g.strokeStyle='white';g.lineWidth=2;g.stroke();g.fillStyle=i===1?'#ff6892':'#da1645';g.fill()
-  }else if(type===3){
-   for(const [j,c] of ['#ed415d','#ffb62d','#faf261','#39b986','#387be9'].entries()){
-    g.beginPath();g.arc(0,3,9-1.55*j,Math.PI,2*Math.PI);g.lineWidth=1.8;g.strokeStyle=c;g.stroke()
-   }
   }else{
    g.beginPath();g.arc(0,0,6,0,7);g.fillStyle='#75effe99';g.fill();g.strokeStyle='white';g.lineWidth=1.5;g.stroke()
    g.fillStyle='white';g.fillRect(-3,-3,2,2)
