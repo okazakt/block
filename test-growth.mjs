@@ -183,3 +183,10 @@ assert.equal(courseBadge([...whole,'missing','another'],collection).rank,2)
 assert.equal(courseBadge([],{}).rank,0)
 assert.equal(courseBadge(['a','a','b'],{a:{level:6}}).rank,1)
 assert.equal(courseBadge(['a'],{a:{level:6}}).rank,4)
+
+import {drawEffects} from './growth.mjs'
+assert.deepEqual(drawEffects(undefined,2),[1,2])
+assert.deepEqual(drawEffects([],1,()=>.99),[4])
+assert.deepEqual(drawEffects([4],3,()=>0),[4,1,2])
+assert.deepEqual(drawEffects([4,1],2,()=>{throw Error('reroll')}),[4,1])
+assert.deepEqual(drawEffects([4,1],4,()=>.99),[4,1,3,2])
