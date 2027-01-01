@@ -281,3 +281,12 @@ export function drawEffect(owned,axis,random=Math.random){
  const pool=pools[weights.findIndex(w=>(r-=w)<0)]
  return pool?.[Math.floor(random()*pool.length)]
 }
+
+// Each family shares the same base face, with different decorations.
+export function effectPool(owned,settings){
+ if(!settings?.custom)return owned
+ return owned.filter(id=>{
+  const family=settings.groups?.[rarity(id)]
+  return !family?.limited||family.picks.slice(0,10).includes(id)
+ })
+}

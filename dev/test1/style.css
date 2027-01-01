@@ -555,3 +555,12 @@ header [data-gain]::after{content:attr(data-gain);position:absolute;top:0;left:5
 .drawPrize{background:#fffdf4;border-radius:10px;padding:6px;margin-bottom:4px;animation:unwrap .36s ease-out}
 .drawPrize canvas{display:block;width:184px;max-width:100%;margin:auto}
 @keyframes unwrap{from{opacity:0;transform:scale(.65) rotate(-4deg)}70%{transform:scale(1.04)}}
+#fxPicker select{display:block;width:100%;font:inherit;font-size:16px;color:var(--ink);background:#fffdf3;border:2px solid var(--ink);border-radius:10px;padding:9px;margin:7px 0}
+#fxPicker .fxCategory{border-top:2px solid #dce4f3;padding:12px 0;margin-top:10px;font-size:14px}
+#fxPicker small{display:block;font-size:13px;line-height:1.5}
+.fxGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 6px;margin:8px 0}
+.fxGrid button{position:relative;padding:3px;font-size:13px;min-width:0}
+.fxGrid canvas{display:block;width:100%}
+.fxGrid button[aria-pressed=true]{background:var(--ink);color:white}
+.fxGrid button[aria-pressed=true]::after{content:'✓';position:absolute;top:-5px;right:-3px;background:var(--ink);color:#ffe24c;border-radius:50%;width:18px}
+.fxGrid button:disabled{opacity:.45}
