@@ -62,7 +62,7 @@ export function drawGrowth(g,pair,step,ms,colors){
 function face(j,t,lv,w){
  const pixel=(x,y,w,h,c=ink)=>{g.fillStyle=c;g.fillRect(x,y,w,h)}
  const crowned=lv===15
- const fx=step.effect?1+rarity(step.effect):0,p=clamp((t-.74)/.5)
+ const selected=j&&step.partner||step.effect,fx=selected?1+rarity(selected):0,p=clamp((t-.74)/.5)
  const pulse=Math.sin(p*Math.PI)
  if(fx===4){
   const bands=['#ff6c8f','#ffcb39','#9cf982','#51edff','#cfa4ff']
@@ -101,8 +101,8 @@ function face(j,t,lv,w){
  if(fx===4||fx===2){
   for(const side of [-1,1])star(side*(w/2-9),13-p*26,3+pulse*2,fx===4?'white':gold,p*3)
  }
- if(step.effect>4){
-  const variant=Math.floor((step.effect-5)/4)
+ if(selected>4){
+  const variant=Math.floor((selected-5)/4)
   const color=['#fff58a','#aaffce','#ff96cb','#94eeff','#dfb2ff'][variant%5]
   const motif=Math.floor(variant/5)
   for(let i=0;i<6;i++){
@@ -149,8 +149,9 @@ function face(j,t,lv,w){
   fill(progress,gold);fill(from,'#58f1ce')
   if(progress>from)star(width*(progress/100-.5),9,5,'white',0)
  }else{
-  face(j,t,step.level,w)
-  for(const side of [-1,1])star(side*(w/2-7),10,4*Math.sin(Math.PI*(t-.74)/.5),gold,t*4)
+  if(step.distinct&&!step.effect)portrait(g,j?0:5,(t-.74)*2)
+  else face(j,t,step.level,w)
+  if(!step.distinct)for(const side of [-1,1])star(side*(w/2-7),10,4*Math.sin(Math.PI*(t-.74)/.5),gold,t*4)
  }
  g.restore()
 }
@@ -289,4 +290,59 @@ export function effectPool(owned,settings){
   const family=settings.groups?.[rarity(id)]
   return !family?.limited||family.picks.slice(0,10).includes(id)
  })
+}
+
+// Small facial gestures in a 54 x 38 box. No particles or tile movement.
+export function portrait(g,id,phase){
+ const row=Math.floor(id/6),kind=id%6
+ const pulse=Math.sin(Math.PI*phase),blink=Math.abs(phase-.55)<.07
+ const pen='#142652',rose='#ff9a9a'
+ function rect(x,y,w,h,c=pen){
+  g.fillStyle=c;g.fillRect(Math.round(x),Math.round(y),w,h)
+ }
+ function line(points,color=pen,width=2.5){
+  g.beginPath();g.strokeStyle=color;g.lineWidth=width;g.lineJoin='round';g.lineCap='round'
+  for(const [x,y] of points)g.lineTo(x,y)
+  g.stroke()
+ }
+ const gap=[12,10,11,9][row],look=[0,3,-3,0,2,0][kind]*pulse
+ const y=[-2,-4,-3,-2][row],wide=[4,2.7,2,2.5][row]
+ g.save()
+ for(const s of [-1,1]){
+  const x=gap*s
+  if(row===3){
+   line([[x-6,y-5],[x-3,y-7],[x+4,y-7],[x+6,y-4],[x+6,y+2],[x+3,y+5],[x-4,y+5],[x-6,y+2],[x-6,y-5]],kind%2?'#603328':pen,1.6)
+   rect(-3,y-2,6,2)
+   line([[x+s*8,y+2],[x+s*11,y+3]],pen,1.4)
+  }
+  if(row===2||kind===4){
+   const by=y-9+(kind===4?s*2*pulse:0)
+   line([[x-s*4,by+(kind===3?3:0)],[x+s*4,by-1]],pen,row===2?3:2)
+  }
+  if((kind===0&&s===1&&pulse>.54)||(kind===5&&pulse>.35)){
+   line([[x-4,y],[x,y-3],[x+4,y]])
+  }else if(blink&&kind!==0&&kind!==1||kind===3&&row===3){
+   line([[x-3,y],[x+3,y+1]])
+  }else{
+   const h=kind===3?3:row===0?9:row===1?7:5
+   const cy=y-(kind===1?3*pulse:0)
+   if(kind===1||kind===2)rect(x-5,y-5,10,10,'#fffdf3')
+   rect(x-wide+look,cy-h/2,Math.round(2*wide),h)
+   if(h>=7)rect(x+look-2,cy-h/2,2,2,'white')
+  }
+  if(row===0||kind===2||kind===5)rect(x+s*3-3,5,6,3,rose)
+  if(row===1&&kind===2)for(let k=0;k<3;k++)rect(x+s*6+k*2-2,4,1,5,'#ab3c52')
+ }
+ const m=row===0?10:8
+ if(kind===1||kind===3&&row===0){
+  const h=3+Math.round(pulse*4)
+  rect(-3,m-1,6,h)
+  if(h>5)rect(-2,m+2,4,2,rose)
+ }else if(kind===5){
+  rect(-6,m-2,12,6);rect(-4,m+4,8,2);rect(-4,m+2,8,3,rose)
+ }else if(kind===4)line([[-5,m+1],[1,m+1],[5,m-3*pulse]])
+ else if(kind===3)line([[-4,m],[4,m]])
+ else line([[-5,m-1],[0,m+1+pulse*2],[5,m-1]])
+ if(row===3&&kind>=3)for(const s of [-1,1])line([[s,5],[s*4,4],[s*8,6],[s*10,5]],'#f6f2da',3)
+ g.restore()
 }
