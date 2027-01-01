@@ -594,3 +594,9 @@ header [data-gain]::after{content:attr(data-gain);position:absolute;top:0;left:5
 .fxGrid button span{font-size:11px}
 @media(max-height:630px){#studio{position:static}}
 #studio{box-shadow:0 -5px #fffdf3}
+#studio nav{grid-template-columns:repeat(4,minmax(0,1fr))}
+#studio nav button{font-size:clamp(10px,3vw,12px);overflow-wrap:anywhere}
+#samples #fxPicker>button{display:block;background:#fffdf3;font-size:14px;margin:10px 0;padding:9px 4px}
+#samples #fxPicker>button[aria-pressed=true]{background:#234480;color:white;outline:none}
+#fxPicker small{margin:9px 0}
+#fxPicker [hidden]{display:none!important}

@@ -51,76 +51,6 @@ export function drawGrowth(g,pair,step,ms,colors){
  function box(x,y,w,h,r,c){
   g.beginPath();g.roundRect(x,y,w,h,r);g.fillStyle=c;g.fill()
  }
- function star(x,y,r,c,a){
-  g.beginPath()
-  for(let i=0;i<8;i++){
-   const angle=i*Math.PI/4+a,d=i%2?r*.37:r
-   g.lineTo(x+Math.cos(angle)*d,y+Math.sin(angle)*d)
-  }
-  g.fillStyle=c;g.fill()
- }
-function face(j,t,lv,w){
- const pixel=(x,y,w,h,c=ink)=>{g.fillStyle=c;g.fillRect(x,y,w,h)}
- const crowned=lv===15
- const selected=j&&step.partner||step.effect,fx=selected?1+rarity(selected):0,p=clamp((t-.74)/.5)
- const pulse=Math.sin(p*Math.PI)
- if(fx===4){
-  const bands=['#ff6c8f','#ffcb39','#9cf982','#51edff','#cfa4ff']
-  for(let i=0;i<bands.length;i++){
-   g.strokeStyle=bands[i];g.lineWidth=2
-   g.beginPath();g.arc(0,12,29-i*2,Math.PI*(1+Math.max(0,p-.65)),Math.PI*(1+Math.min(1,p*3)))
-   g.stroke()
-  }
- }
- g.save();g.translate(0,crowned?5:0)
- for(const side of [-1,1]){
-  const x=side*12
-  if(fx===1&&p>.14){
-   star(x,-3,5+2*pulse,gold,p*Math.PI)
-  }else if(fx===2&&p>.1){
-   const color='#c81c50'
-   pixel(x-5,-6,4,3,color);pixel(x+1,-6,4,3,color)
-   pixel(x-5,-4,10,3,color);pixel(x-3,-1,6,2,color);pixel(x-1,1,2,2,color)
-   pixel(x-4,-5,2,2,'white')
-  }else if(j&&stage!==0||stage===0&&t>.95||!j&&t>.95&&t<1.03){
-   pixel(x-5,-4,10,4);pixel(x-2,-7,4,4)
-  }else{pixel(x-3,-8,6,10);pixel(x-2,-7,2,3,'white')}
-  pixel(x-5,4,10,4,'#ffabb7')
- }
- if(stage===0&&t<.95)pixel(-3,3,6,6)
- else{pixel(-6,2,12,5);pixel(-3,7,6,3);if(j)pixel(-3,6,6,3,'#ff8999')}
- g.restore()
- if(fx===3){
-  for(const side of [-1,1]){
-   g.save();g.translate(side*15,10);g.scale(side,1)
-   g.rotate(-.28-.48*Math.sin(p*Math.PI*2))
-   for(let i=0;i<3;i++)pixel(0,-9+4*i,12-i*3,4,i===1?'#b4faff':'white')
-   g.restore()
-  }
- }
- if(selected>4){
-  const variant=Math.floor((selected-5)/4)
-  const color=['#fff58a','#aaffce','#ff96cb','#94eeff','#dfb2ff'][variant%5]
-  const motif=Math.floor(variant/5)
-  for(let i=0;i<6;i++){
-   const side=i%2?1:-1,u=(p+Math.floor(i/2)/3)%1
-   const x=side*(w/2-7-6*Math.sin(u*Math.PI)),y=16-32*u
-   if(motif===0)box(x-3,y-2,6,4,3,color)
-   if(motif===1){g.beginPath();g.arc(x,y,2+u*3,0,7);g.strokeStyle=color;g.lineWidth=2;g.stroke()}
-   if(motif===2)box(x-2,-y,5,3+5*u,1,color)
-   if(motif===3)box(x-2,-6*u,4,12*u,2,color)
-   if(motif===4)box(side*(8+u*(w/2-10)),i<2?-17:14,6,3,1,color)
-   if(motif===5)box(x-3,-y,6,6,1,color)
-   if(motif===6)for(let k=0;k<4;k++)pixel(x+k*side,y+k*2,3,3,k?color:'white')
-  }
- }
- if(crowned){
-  pixel(-11,-13,22,5,'#c27b08');pixel(-11,-14,22,4,gold)
-  for(const x of [-11,-2,7])pixel(x,-18,4,5,gold)
-  pixel(-2,-14,4,4,'white')
- }
-}
-
  for(const b of pair){
  const j=+!!b.side,w=b.w-2,h=b.h-2
  const progress=Math.round(from+(to-from)*ease(t/.43))
@@ -133,7 +63,7 @@ function face(j,t,lv,w){
  box(-w/2+6,-h/2+2,w-12,3,2,'#ffffff59')
  box(-w/2+6,h/2-6,w-12,4,2,'#0002')
  g.scale(1,Math.min(1,(h-3)/40))
- g.beginPath();g.roundRect(-w/2+2,-21,w-4,42,8);g.clip()
+
  if(t<.74){
   const width=w-14
   const title=up?'Lv.'+step.level+' ↑':('Lv.'+lv+'  '+progress+'%')
@@ -146,9 +76,11 @@ function face(j,t,lv,w){
   fill(progress,gold);fill(from,'#58f1ce')
   if(progress>from)box(width*(progress/100-.5)-2,5,3,8,1,'white')
  }else{
-  if(step.distinct&&!step.effect)portrait(g,j?0:5,(t-.74)*2)
-  else face(j,t,step.level,w)
-  if(!step.distinct)for(const side of [-1,1])star(side*(w/2-7),10,4*Math.sin(Math.PI*(t-.74)/.5),gold,t*4)
+  const id=j&&step.partner||step.effect
+  const look=step.look||(id?rewardLook(id,j):[j?0:5,0,0,0])
+  const scale=Math.min(.86,(w+5)/78)
+  g.scale(scale,scale)
+  costume(g,look,(t-.74)*2)
  }
  g.restore()
 }
@@ -346,7 +278,7 @@ export function portrait(g,id,phase,eyes=0,mouth=0,customEye=null){
 }
 
 // Preview wardrobe. Coordinates are relative to the centre of a 78 x 48 tile.
-export function costume(g,[id,h,e,m,trait=0,iris=0,brow=0,shadow=0,blush=0],t){
+export function costume(g,[id,h,e,m,trait=0,iris=0,brow=0,shadow=0,blush=0,lens=0,fx=0],t){
  if(m>=5)m++ // Skip the retired mouth slot for freckles.
  t=t**[1,1.6,.68,1,1.15,.8,1.45,.76,1.24][trait]
  const lipstick=m===4||m>=10&&m<=14
@@ -392,7 +324,7 @@ export function costume(g,[id,h,e,m,trait=0,iris=0,brow=0,shadow=0,blush=0],t){
   g.restore()
  }
  function drawEye(x,y,dx=0,dy=0){
-  if(!iris&&!trait)return false
+  if(!iris&&!trait&&!lens)return false
   const s=Math.sign(x)
   g.save();g.translate(x,y)
   if(trait===3&&s>0&&p>.75){
@@ -404,10 +336,21 @@ export function costume(g,[id,h,e,m,trait=0,iris=0,brow=0,shadow=0,blush=0],t){
   if(trait===6)g.scale(1,.63)
   if(trait===2)g.scale(1,1.12)
   const u=Math.max(-3,Math.min(3,dx+gaze)),v=dy+lift
+  const dye=lens===11&&s<0?'#b26b30':lenses[lens]
+  if(lens&&!iris){
+   const tint=dye
+   oval(0,0,6,5.5,white)
+   oval(u*.6,v*.6,4.7,5.1,tint)
+   ring(u*.6,v*.6,4.6,dark,1)
+   oval(u*.6,v*.6,2.2,3,dark)
+   oval(-1.4,-2,1.4,1.4,white)
+   oval(2.1,1,1,1,white)
+   g.restore();return true
+  }
   if(iris>=22){
    if(iris===22||iris===23){
     oval(0,0,5.8,6,white)
-    oval(u,v,4.5,5,iris===22?'#935532':s===1?'#13718d':'#946221')
+    oval(u,v,4.5,5,dye||(iris===22?'#935532':s===1?'#13718d':'#946221'))
     oval(u,v,2.7,3.4,dark);oval(u-1.5,v-2,1.5,1.5,white)
    }else if(iris===24){
     stroke(ink,2.7,[-5,1],[0,-2],[5,1])
@@ -433,7 +376,7 @@ export function costume(g,[id,h,e,m,trait=0,iris=0,brow=0,shadow=0,blush=0],t){
    if(kind<5){
     g.rotate([.34,-.34,0,.08,-.16][kind])
     const tall=kind===2?7:kind===4?4:5.6
-    const tint=['#ac5588','#613eb6','#088bba','#865226','#302064'][kind]
+    const tint=dye||['#ac5588','#613eb6','#088bba','#865226','#302064'][kind]
     oval(0,0,6.5,tall,white)
     g.save();g.clip()
     oval(u*s,v,4.5,tall+1,tint)
@@ -450,7 +393,7 @@ export function costume(g,[id,h,e,m,trait=0,iris=0,brow=0,shadow=0,blush=0],t){
     const bottom=[5,3,6,2,4][n]
     path(white,[-6,inner],[6,rise],[5,bottom-1],[0,bottom],[-5,bottom-1])
     g.save();g.clip()
-    oval(u*s,v,n===2?4.7:n===3?1.7:3.2,5,n===4?'#ab331b':ink)
+    oval(u*s,v,n===2?4.7:n===3?1.7:3.2,5,dye||(n===4?'#ab331b':ink))
     if(n!==3)oval(u*s-1,v-.8,1,1,white)
     g.restore()
     stroke(dark,n===1?3:2,[-6,inner],[0,(inner+rise)/2-.7],[7,rise])
@@ -460,8 +403,8 @@ export function costume(g,[id,h,e,m,trait=0,iris=0,brow=0,shadow=0,blush=0],t){
    g.restore();return true
   }
   if(iris===3||iris===4)g.rotate(s*(iris===3?-.34:.3))
-  const color=[ink,'#593492','#086396',dark,brown,'#004e46',ink,ink,ink,ink,ink,ink][iris]
-  if(iris===6)oval(u,v,1.9,2.4)
+  const color=dye||[ink,'#593492','#086396',dark,brown,'#004e46',ink,ink,ink,ink,ink,ink][iris]
+  if(iris===6)oval(u,v,1.9,2.4,color)
   else if(iris===7)redHeart(0,0,5)
   else if(iris===8){
    oval(0,0,6.8,6.8,'#fff');ring(0,0,6.8,ink,1.4)
@@ -520,7 +463,7 @@ export function costume(g,[id,h,e,m,trait=0,iris=0,brow=0,shadow=0,blush=0],t){
    const eye=(...pts)=>stroke(ink,2.2,...pts.map(([u,v])=>[x+u*s,v-3]))
    const lid=k===22||k===23&&s===-1
    const smile=[1,3,8,12,13].includes(k)
-   const closed=k===6||k===2&&t>.22||((smile||k===7)&&onset>.52&&(!iris&&!trait||t>.67))
+   const closed=k===6||k===2&&t>.22||((smile||k===7)&&onset>.52&&(!iris&&!trait&&!lens||t>.67))
    if(closed||blink&&k!==20){
     const bend=closed?(smile||k===6?-3:2):0
     eye([-4,0],[0,bend],[4,0])
@@ -597,6 +540,17 @@ export function costume(g,[id,h,e,m,trait=0,iris=0,brow=0,shadow=0,blush=0],t){
   }
   if(k===0)g.translate(0,1.6*w)
   if(k===10)g.translate(w,0)
+  if(k===16){
+   const snap=Math.exp(-(((t-.53)*10)**2))
+   g.translate(0,-3*p+8*snap);g.rotate(.23*snap)
+   if(t>.45&&t<.93){
+    const d=(t-.45)*2
+    for(const j of [-1,0,1]){
+     stroke(white,2.3,[9+d*10,7+j*3],[15+d*14,9+j*(5+d*4)])
+     oval(19+14*d,10+j*(6+5*d),2,1.5,aqua)
+    }
+   }
+  }
   for(const s of sides){
    const x=10*s,y=-3
    const eye=(...pts)=>stroke(ink,2.3,...pts.map(([u,v])=>[x+u*s,y+v]))
@@ -647,7 +601,7 @@ export function costume(g,[id,h,e,m,trait=0,iris=0,brow=0,shadow=0,blush=0],t){
   }
   if(k===0||k===3){g.font='bold 8px monospace';g.fillStyle=ink;g.fillText('z',21,-5-6*t);g.fillText('Z',26,-10-6*t)}
   if(k===11)for(const s of sides)oval(18*s,7,3+2*p,4,'#f37682')
-  if(k===12||k===16)oval(21,7*t-8,2,4,aqua)
+  if(k===12)oval(21,7*t-8,2,4,aqua)
   if(k===17){
    const r=2.5+3.5*p
    stroke(ink,1.6,[-2,2],[0,0],[3,2])
@@ -719,8 +673,10 @@ export function costume(g,[id,h,e,m,trait=0,iris=0,brow=0,shadow=0,blush=0],t){
   if(h<=31){
    const hair=[dark,'#82432e','#954b2e',dark,'#ae2550'][h-27]
    if(h===31){
-    for(let i=-3;i<=3;i++)path(hair,[i*5-4,-11],[i*7,-25+Math.abs(i)*3],[i*5+5,-12])
-    stroke('#f88576',2,[-9,-14],[2,-16],[10,-14])
+    for(const s of sides)for(let i=0;i<3;i++)stroke('#64516d',1.8,[s*13,-12+i*3],[s*18,-14+i*3])
+    path('#641131',[-8,-10],[-9,-22],[-5,-19],[-5,-27],[0,-23],[5,-29],[5,-21],[10,-24],[7,-10])
+    path('#ff4363',[-5,-11],[-6,-20],[-2,-17],[2,-25],[3,-17],[7,-20],[4,-11])
+    stroke('#ffac66',2,[0,-12],[1,-18])
    }else{
     path(hair,[-24,-4],[-21,-17],[-9,-24],[10,-24],[21,-17],[24,-4],[14,-13],[-14,-13])
     for(const s of sides){
@@ -731,7 +687,7 @@ export function costume(g,[id,h,e,m,trait=0,iris=0,brow=0,shadow=0,blush=0],t){
        stroke(hair,4,[x-8,-18],[x,-9],[x+1,4],[x-1,16-i%2*6])
        box(x-2,6-i%2*3,4,3,i%2?gold:aqua)
       }
-     }else if(h===28){
+   }else if(h===28){
       for(let i=0;i<8;i++){
        const a=i*.29
        oval(22*Math.sin(a),-18*Math.cos(a),4,4,hair)
@@ -787,21 +743,38 @@ export function costume(g,[id,h,e,m,trait=0,iris=0,brow=0,shadow=0,blush=0],t){
     g.restore()
    }
    oval(0,3,3.4,2.4,h===38?'#d33a6c':dark)
-  }else if(h===41||h===43){
+  }else if(h===41||h===43||h===44){
    for(const s of sides){
-    g.save();g.scale(s,1)
+    g.save();g.scale(s,1);g.translate(18,2);g.rotate(-.13*w)
     if(h===41){
-     path('#54baae',[18,4],[34,-15],[31,0],[25,6],[32,13],[22,12])
-     stroke(white,1.5,[21,4],[30,-7])
-    }else for(let i=0;i<3;i++)oval(24+i,4+i*4,10-i*2,3,white)
+     for(const a of [-.92,.76]){
+      g.save();g.rotate(a)
+      const r=a<0?13:9
+      oval(r-1,0,r,6,'#386594');oval(r-1,0,r-1,5,a<0?'#79ffe0':'#caa0ff')
+      stroke(white,1.4,[1,0],[r*1.6,-1]);oval(r*1.35,2,2,1,white)
+      g.restore()
+     }
+     stroke('#5c3479',1.6,[-12,-15],[-9,-21],[-4,-23]);oval(-4,-23,2,2,'#8c47ae')
+    }else if(h===43){
+     path('#7d9fc1',[0,1],[6,-8],[21,-15],[18,-4],[11,6],[4,10])
+     for(let i=0;i<4;i++){
+      const x=20-i*3,y=-13+5*i
+      stroke('#7395bd',5,[2,1+i*2],[x,y])
+      stroke(white,3.8,[2,i*2],[x,y-1])
+     }
+    }else{
+     path('#491d4c',[0,4],[5,-7],[20,-9],[16,-2],[20,8],[12,5],[9,12],[4,7],[0,10])
+     path('#b62655',[2,4],[6,-5],[16,-7],[12,2],[8,7],[5,4])
+     path('#620f39',[-13,-12],[-6,-16],[2,-25],[1,-15],[-3,-10])
+     stroke('#fb4357',3,[-9,-13],[-3,-16],[0,-21])
+    }
     g.restore()
    }
-   if(h===43){g.beginPath();g.ellipse(0,-18,15,4,0,0,7);g.strokeStyle='#b97c15';g.lineWidth=4;g.stroke();g.strokeStyle=gold;g.lineWidth=2;g.stroke()}
+   if(h===43){g.beginPath();g.ellipse(0,-20+w,14,4,0,0,7);g.strokeStyle='#ac6013';g.lineWidth=4;g.stroke();g.strokeStyle='#fff79c';g.lineWidth=2;g.stroke()}
+   if(h===44){stroke('#6b1239',2,[9,12],[15,17],[24,16],[28,10]);path(red,[23,10],[32,10],[28,4])}
   }else if(h===42){
    path('#50399a',[-17,-13],[-6,-26],[10,-24],[17,-18],[6,-20],[16,-11])
    box(-25,-14,50,5,'#322262',3);box(-5,-15,10,6,gold)
-  }else if(h===44){
-   for(const s of sides)path('#a22148',[s*8,-12],[s*19,-23],[s*22,-26],[s*22,-15],[s*18,-10])
   }
  }else if(h>=15){
   const [hair,light]=[
@@ -874,12 +847,17 @@ export function costume(g,[id,h,e,m,trait=0,iris=0,brow=0,shadow=0,blush=0],t){
   else if(e===5){box(x-8,-7,16,9,'#733696',4);stroke(white,1.5,[x-4,-2],[x,-5])}
   else if(e===6&&s===1){ring(x,-3,7,'#9c5a13');stroke('#a56d26',1,[x+7,-2],[x+9,12])}
   else if(e===7&&s===-1){stroke(dark,2,[-22,-11],[19,4]);oval(x,-3,7,6,dark)}
-  else if(e===8){ring(s*22,6,4,'#b87c19',2.7);ring(s*22,6,4,gold,1.6)}
-  else if(e===9){oval(s*22,4,2.7,2.7,white);oval(s*22,4,1.6,1.6,'#188ca8')}
+  else if(e===8||e===9){
+   oval(s*22,1,4.7,6,'#90464a');oval(s*22,1,3.6,5,'#ffbf96')
+   stroke('#b16659',1.3,[s*21,2],[s*23,-1],[s*24,0])
+   if(e===8){ring(s*22,10,5,'#94521a',3);ring(s*22,10,5,gold,1.7)}
+   else{oval(s*22,5,3,3,white);oval(s*22,5,2,2,'#1a7ab8');path('#207ca9',[s*22,7],[s*19,11],[s*22,15],[s*25,11])}
+  }
   if(m===1)stroke(white,1.5,[s*19,0],[s*10,6])
   else if(m===2)stroke(brown,4,[s,5],[s*5,4],[s*10,7],[s*14,5])
   else if(m===3){
-   for(const [u,v] of [[14,7],[12,10],[9,12],[5,14],[2,16],[6,18],[10,16],[14,13]])oval(s*u,v,1,1.25,dark)
+   for(const [u,v] of [[14,6],[12,9],[15,10],[10,12],[6,13],[3,15],[8,16],[12,14],[16,13],[1,18]])
+    stroke('#483441',1.3,[u*s,v],[(u+.7)*s,v+1.7])
   }
   else if(m===6)path('#275899',[0,15],[s*10,11],[s*10,19])
  }
@@ -919,12 +897,15 @@ export function costume(g,[id,h,e,m,trait=0,iris=0,brow=0,shadow=0,blush=0],t){
  if(m===7)oval(0,2,5,4,red)
  if(m===8){box(-20,13,40,6,'#da3855',3);box(9,13,5,8,white)}
  if(m===15){
-  stroke('#a36d14',2,[-16,11],[-9,15],[0,17],[9,15],[16,11])
-  stroke(gold,1,[-16,11],[-9,15],[0,17],[9,15],[16,11])
-  path('#167e92',[0,15],[4,18],[0,21],[-4,18])
+  for(const [c,width] of [['#794111',2.7],[gold,1.4]]){
+   g.beginPath();g.moveTo(-20,3);g.bezierCurveTo(-15,22,15,22,20,3)
+   g.lineWidth=width;g.strokeStyle=c;g.stroke()
+  }
+  path('#13698d',[0,15],[4,18],[0,22],[-4,18]);oval(-1,17,1,1,white)
  }
  if(e===3)oval(0,2,5,5,'#ea8555')
  g.restore()
+ overlay(g,fx,t)
 }
 
 
@@ -938,22 +919,22 @@ export function randomCostume(random=Math.random){
  const pick=list=>list[Math.floor(random()*list.length)]
  const style=random()<.5?0:1
  const exclude=styleParts[1-style]
- // Elder faces have built-in glasses. The last three also include a moustache.
- const face=Math.floor(random()*(style?69:72))
- const look=[style&&face>=21?face+3:face,0,0,0,Math.floor(random()*9),0,0,0,0]
+ const face=Math.floor(random()*66)
+ const look=[face>=18?face+6:face,0,0,0,Math.floor(random()*9),0,0,0,0,0,0]
  const r=random(),limit=r<.55?1:r<.90?2:r<.99?3:4
- const slots=[[1,46,44],[2,10,9],[3,11,14],[5,21,29],[6,5,6],[7,3,6],[8,4,5]]
- const elder=look[0]>=18&&look[0]<24
- const beard=()=>[2,3,8].includes(look[3])||look[0]>=21&&look[0]<24
+ const slots=[[1,46,44],[2,10,9],[3,11,14],[5,21,29],[6,5,6],[7,3,6],[8,4,5],[9,10,12],[10,18,4]]
+
+ const beard=()=>[2,3,8].includes(look[3])
  function compatible(slot,id){
+  if(slot===9&&(look[2]>0&&look[2]<8||look[5]))return false
+  if(look[9]&&(slot===2&&id<8||slot===5))return false
   if(exclude[slot]?.includes(id))return false
   if(slot===1){
    if(id===27&&beard())return false
-   if([33,35,36,37,38,39,40].includes(id)&&(elder||look[2]||look[3]||look[8]))return false
+   if([33,35,36,37,38,39,40].includes(id)&&(look[2]||look[3]||look[8]))return false
    if([10,15,16,17,18,19,20,22,27,28,29,30].includes(id)&&look[2]>=8)return false
   }
   if([33,35,36,37,38,39,40].includes(look[1])&&[2,3,8].includes(slot))return false
-  if(slot===2&&elder)return false
   if(slot===2&&id>=8&&[10,15,16,17,18,19,20,22,27,28,29,30].includes(look[1]))return false
   if(slot===3&&[2,3,8].includes(id)&&look[1]===27)return false
   if(slot===2&&id<8&&(look[5]||look[7]))return false
@@ -967,4 +948,41 @@ export function randomCostume(random=Math.random){
   if(choices.length){look[slot]=pick(choices);n++}
  }
  return look
+}
+
+// Each reward keeps its existing identifier and rarity.
+export const rewardHats=[5,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,31,32,33,34,35,36,37,38,39,40,41,42]
+export function rewardLook(id,side=0){
+ const n=Math.floor((id-1)/4)
+ return [[49,54,51,56,0,57,38,43][(n+side*3)%8],rewardHats[n],0,0,0,0,0,0,0,0,1+rarity(id)]
+}
+export const lenses=['','#452720','#bb6618','#408855','#328dbf','#88929c','#613bac','#12a8a4','#d23a7b','#c02b25','#ecae27','#2170bf','#91daad']
+function overlay(g,type,t){
+ if(!type)return
+ for(const s of [-1,1])for(let i=0;i<3;i++){
+  const a=(t+i/3+(s>0?.12:0))%1
+  const x=s*(26+6*Math.sin(a*7+i)),y=21-43*a
+  const size=Math.sin(Math.PI*a)
+  g.save();g.translate(x,y);g.scale(size,size)
+  if(type===1){
+   g.rotate(a*1.5)
+   g.beginPath()
+   for(let j=0;j<8;j++){
+    const r=j%2?2:7
+    g.lineTo(Math.cos(j*Math.PI/4)*r,Math.sin(j*Math.PI/4)*r)
+   }
+   g.closePath();g.strokeStyle='#c17b11';g.lineWidth=1.8;g.stroke();g.fillStyle=i===1?'white':'#ffeb48';g.fill()
+  }else if(type===2){
+   g.beginPath();g.moveTo(0,6);g.bezierCurveTo(-14,-3,-4,-9,0,-4);g.bezierCurveTo(4,-9,14,-3,0,6)
+   g.strokeStyle='white';g.lineWidth=2;g.stroke();g.fillStyle=i===1?'#ff6892':'#da1645';g.fill()
+  }else if(type===3){
+   for(const [j,c] of ['#ed415d','#ffb62d','#faf261','#39b986','#387be9'].entries()){
+    g.beginPath();g.arc(0,3,9-1.55*j,Math.PI,2*Math.PI);g.lineWidth=1.8;g.strokeStyle=c;g.stroke()
+   }
+  }else{
+   g.beginPath();g.arc(0,0,6,0,7);g.fillStyle='#75effe99';g.fill();g.strokeStyle='white';g.lineWidth=1.5;g.stroke()
+   g.fillStyle='white';g.fillRect(-3,-3,2,2)
+  }
+  g.restore()
+ }
 }
