@@ -370,6 +370,76 @@ export function costume(g,[id,h,e,m],t){
  g.save()
  if(h)g.translate(0,3)
  if(id<24)portrait(g,id,t,e,m)
+ // I–L: start with an everyday face and let the expression develop.
+ else if(id>=48){
+  const k=id-48
+  const beat=Math.sin(2*Math.PI*t)
+  const onset=clamp((t-.16)*5)*clamp((.96-t)*6)
+  const blink=t>.78&&t<.85
+  const focus=[16,18,19].includes(k)
+  const soft=[2,3,9,10,11,13].includes(k)
+  const tilt=[9,11,15,16,23].includes(k)
+  g.save()
+  if(tilt)g.rotate(.15*onset)
+  if(k===12)g.translate(0,3*Math.sin(Math.PI*onset))
+  if(k===6)g.translate(0,-Math.abs(beat)*3)
+  if(k===21)g.translate(-3*onset,1)
+  const gap=k===5||k===9?12:k===17||k===18?8:10
+  for(const s of sides){
+   const x=gap*s
+   const eye=(...pts)=>stroke(ink,2.2,...pts.map(([u,v])=>[x+u*s,v-3]))
+   const lid=k===22||k===23&&s===-1
+   const smile=[1,3,8,12,13].includes(k)
+   const closed=(smile||k===2||k===7)&&onset>.52
+   if(closed||blink&&k!==20){
+    const bend=closed?(smile?-3:2):0
+    eye([-4,0],[0,bend],[4,0])
+   }else{
+    let dx=0,dy=0
+    if(k===4)dx=3*beat
+    if(k===5)dy=-2*onset
+    if(k===9||k===14){dx=-3*onset;dy=2*onset}
+    if(k===11||k===15||k===23)dx=3*onset
+    if(k===16){dx=2.8*beat;dy=-2}
+    if(k===17)dy=t<.36?2:-2*onset
+    if(k===19)dx=-2*s*onset
+    if(k===21||k===22)dx=-3*onset
+    const radius=soft?3.6:k===20?4.5:2.8
+    if(dx||dy||k===20)oval(x,-3,6,5,white)
+    oval(x+dx,dy-3,radius,lid?1.6:radius+.6)
+    if(!lid)oval(x+dx-.7,dy-4.5,1,1.15,white)
+    if(lid)eye([-5,-2],[5,-2])
+   }
+   if(k===10||k===11||k===14)eye([-4,-9],[1,-7],[4,-7])
+   if(k===7||k===8||k===18||k===19)eye([-4,-5-onset],[4,-9])
+   if(k===16||k===23||k===21)eye([-4,-6],[4,-7-s*3*onset])
+   if(k===17||k===20||k===6)eye([-4,-8-onset*2],[0,-10-onset*2],[4,-9-onset*2])
+   if(soft||k===6||k===14)oval(15*s,4,3+onset,1.6,'#ed7890')
+   if(k===9||k===14)for(let n=0;n<3;n++)stroke('#ae425e',1,[s*(13+n*2),4],[s*(12+n*2),7])
+  }
+  const lip=(...pts)=>stroke(ink,2.3,...pts)
+  if(k===0)lip([-3,8],[3,8])
+  else if(k===2||k===11||k===15||k===20){
+   oval(0,8,k===2?1.8:3,k===20?3+3*onset:2+onset)
+   if(k===2)stroke(white,1.5,[5,9],[9+5*onset,11],[13+5*onset,9])
+  }else if(k===6||k===8||k===17&&onset>.6){
+   box(-6,5,12,4+5*onset,ink,3);box(-4,7+3*onset,8,2+onset,'#f57784',2)
+  }else if(k===7||k===23)lip([-5,8],[2,9],[6,8-4*onset])
+  else if(k===14||k===16||k===21)lip([-6,9],[0,7],[3,8+2*onset],[6,7])
+  else if(k===18||k===19||k===22)lip([-5,9],[0,8],[5,9])
+  else lip([-5,7],[0,8+(k===4?0:3*onset)],[5,7])
+  if(k===5||k===6||k===17)for(const s of sides){
+   stroke(white,2,[18*s,-6],[s*(18+5*onset),-6-3*onset])
+  }
+  if(k===13){
+   const y=8-5*onset
+   path('#db315f',[22,y+5],[17,y],[18,y-3],[20,y-3],[22,y-1],[24,y-3],[27,y-2],[27,y],[22,y+5])
+  }
+  if(k===18)box(-4,7,8,2,white)
+  if(k===21)stroke(ink,1.5,[-3,3],[0,1],[3,3])
+  if(k===22)stroke(ink,1.5,[15,1],[19,1])
+  g.restore()
+ }
  else{
   const k=id-24
   if(k===0)g.translate(0,1.6*w)

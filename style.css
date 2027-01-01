@@ -585,3 +585,4 @@ header [data-gain]::after{content:attr(data-gain);position:absolute;top:0;left:5
 #studio button[aria-pressed=true]{color:white;background:var(--ink);box-shadow:0 3px #102342}
 #samples button[aria-pressed=true]{outline:3px solid #ffac13;outline-offset:-4px}
 @media(max-height:520px){#studio{position:static}}
+#studio select{grid-column:1/-1;width:100%;font:inherit;font-size:14px;padding:4px 10px;border:2px solid var(--ink);border-radius:9px;color:var(--ink);background:#fffdf3}
