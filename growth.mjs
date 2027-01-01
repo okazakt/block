@@ -330,6 +330,7 @@ export function portrait(g,id,phase,eyes=0,mouth=0,customEye=null){
   if(row===0||kind===2||kind===5)rect(x+s*3-3,5,6,3,rose)
   if(row===1&&kind===2)for(let k=0;k<3;k++)rect(x+s*6+k*2-2,4,1,5,'#ab3c52')
  }
+ if(mouth===4||mouth>=10){g.restore();return}
  const m=row===0?10:8
  if(kind===1||kind===3&&row===0){
   const h=3+Math.round(pulse*4)
@@ -346,7 +347,9 @@ export function portrait(g,id,phase,eyes=0,mouth=0,customEye=null){
 
 // Preview wardrobe. Coordinates are relative to the centre of a 78 x 48 tile.
 export function costume(g,[id,h,e,m,trait=0,iris=0,brow=0,shadow=0,blush=0],t){
+ if(m>=5)m++ // Skip the retired mouth slot for freckles.
  t=t**[1,1.6,.68,1,1.15,.8,1.45,.76,1.24][trait]
+ const lipstick=m===4||m>=10
  const p=Math.sin(t*Math.PI),w=Math.sin(t*Math.PI*2),white='#fffdf3',red='#d72b55',aqua='#18a8d5',brown='#663931',dark='#25203b'
  const box=(x,y,width,height,c=ink,r=1)=>{
   g.fillStyle=c;g.beginPath();g.roundRect(x,y,width,height,r);g.fill()
@@ -401,6 +404,28 @@ export function costume(g,[id,h,e,m,trait=0,iris=0,brow=0,shadow=0,blush=0],t){
   if(trait===6)g.scale(1,.63)
   if(trait===2)g.scale(1,1.12)
   const u=Math.max(-3,Math.min(3,dx+gaze)),v=dy+lift
+  if(iris>=22){
+   if(iris===22||iris===23){
+    oval(0,0,5.8,6,white)
+    oval(u,v,4.5,5,iris===22?'#935532':s===1?'#13718d':'#946221')
+    oval(u,v,2.7,3.4,dark);oval(u-1.5,v-2,1.5,1.5,white)
+   }else if(iris===24){
+    stroke(ink,2.7,[-5,1],[0,-2],[5,1])
+   }else if(iris===25){
+    oval(0,0,6,6,'#fff6ca');ring(0,0,6,brown)
+    oval(u,v,3.5,4,dark);oval(u+1,v-2,1,1,white)
+   }else if(iris===26){
+    stroke(ink,2.2,[-4,0],[0,3],[4,0])
+    oval(4*s,5,1.7,2.2,aqua)
+   }else if(iris===27){
+    box(-6,-5,12,10,dark,3);box(-4,-1,8,2,'#54ffe0')
+   }else if(iris===28){
+    ring(0,0,6,ink);ring(0,0,3,ink,1.5);oval(0,0,1,1)
+   }else{
+    oval(0,0,6,5,ink);stroke(white,2,[-4,0],[0,-2],[4,0])
+   }
+   g.restore();return true
+  }
   if(iris>=12){
    // Mirror the upper lid and lashes together, keeping the gaze in screen coordinates.
    g.scale(s,1)
@@ -439,7 +464,7 @@ export function costume(g,[id,h,e,m,trait=0,iris=0,brow=0,shadow=0,blush=0],t){
   if(iris===6)oval(u,v,1.9,2.4)
   else if(iris===7)redHeart(0,0,5)
   else if(iris===8){
-   ring(0,0,5,ink);oval(u,v,1.5,1.5)
+   oval(0,0,6.8,6.8,'#fff');ring(0,0,6.8,ink,1.4)
   }else if(iris===9){
    box(-5,-1,10,4,white);box(u-2,-1,4,4);box(-6,-3,12,2)
   }else if(iris===10){
@@ -473,7 +498,6 @@ export function costume(g,[id,h,e,m,trait=0,iris=0,brow=0,shadow=0,blush=0],t){
   if(blush===2)for(let j=0;j<3;j++)stroke('#be3b54',1.5,[s*(13+j*3),3],[s*(12+j*3),7])
   if(blush===3)redHeart(s*17,6,3.5)
   if(blush===4)oval(15*s,5,5,3,'#ff863d')
-  if(blush===5)for(let j=0;j<4;j++)oval(s*(12+j*2.6),4+j%2*3,1,brown)
  }
  if(id<24)portrait(g,id,t,e,m,drawEye)
  // I–L: start with an everyday face and let the expression develop.
@@ -526,6 +550,7 @@ export function costume(g,[id,h,e,m,trait=0,iris=0,brow=0,shadow=0,blush=0],t){
    if(k===9||k===14)for(let n=0;n<3;n++)stroke('#ae425e',1,[s*(13+n*2),4],[s*(12+n*2),7])
   }
   const lip=(...pts)=>stroke(ink,2.3,...pts)
+  if(!lipstick){
   if(k===0)lip([-3,8],[3,8])
   else if(k===2){
    lip([-5,7],[0,9+p],[5,7])
@@ -549,6 +574,7 @@ export function costume(g,[id,h,e,m,trait=0,iris=0,brow=0,shadow=0,blush=0],t){
   else if(trait===2||trait===3){box(-6,6,12,6,ink,3);box(-4,6,8,3,white)}
   else if(trait===4||trait===5)lip([-5,8],[2,8],[6,5])
   else lip([-5,7],[0,8+(k===4?0:3*onset)],[5,7])
+  }
   if(k===5||k===17)for(const s of sides){
    stroke(white,2,[18*s,-6],[s*(18+5*onset),-6-3*onset])
   }
@@ -602,6 +628,7 @@ export function costume(g,[id,h,e,m,trait=0,iris=0,brow=0,shadow=0,blush=0],t){
    if([8,9,10,11].includes(k))eye([-5,-4],[5,-8])
   }
   const mouth=(...pts)=>stroke(ink,2.2,...pts)
+  if(!lipstick){
   if(k===17)mouth([-4,10],[0,11],[4,10])
   else if([0,1,4,12,16,23].includes(k)){
    oval(0,8,k===0?2:4+p*2,k===0?2+p:3+p*3)
@@ -616,6 +643,7 @@ export function costume(g,[id,h,e,m,trait=0,iris=0,brow=0,shadow=0,blush=0],t){
   }else{
    mouth([-6,6],[0,9+p],[6,6])
    if(k===19)box(-5,6,10,3,white)
+  }
   }
   if(k===0||k===3){g.font='bold 8px monospace';g.fillStyle=ink;g.fillText('z',21,-5-6*t);g.fillText('Z',26,-10-6*t)}
   if(k===11)for(const s of sides)oval(18*s,7,3+2*p,4,'#f37682')
@@ -687,10 +715,64 @@ export function costume(g,[id,h,e,m,trait=0,iris=0,brow=0,shadow=0,blush=0],t){
   path('#815bcb',[-24,-16],[22,-16],[23,-10],[-24,-10])
   path('#573798',[21,-13],[33,-22],[29,-13],[35,-6])
   for(let x=-16;x<=16;x+=8)path(white,[x,-15],[x+2,-13],[x,-11],[x-2,-13])
+ }else if(h>=15){
+  const [hair,light]=[
+   ['#382339','#75445c'],['#854630','#db9163'],['#422233','#a65a70'],
+   ['#733d27','#bc7c48'],['#363255','#8179aa'],['#a54753','#e08977'],
+   ['#543028','#bc7958'],['#3e2842','#835778'],['#5b3829','#a36a40'],
+   ['#272c46','#505978'],['#6c4357','#ba7a98'],['#383045','#856396']
+  ][h-15]
+  // Keep the eyes clear and use the space beside the cheeks for longer cuts.
+  for(const s of sides){
+   g.save();g.scale(s,1)
+   if(h===15||h===16||h===22){
+    const len=h===15?17:h===16?7:12
+    path(hair,[12,-20],[21,-17],[25,-8],[26,len],[17,len-2],[20,len-6],[19,-8])
+    stroke(light,1.6,[21,-11],[23,-5],[23,len-5])
+    if(h===22)for(let i=0;i<4;i++)oval(23+i%2*2,-5+6*i,5,5,hair)
+   }else if(h===17||h===18||h===19){
+    oval(23,-13,5,7,hair)
+    if(h===17){
+     oval(26,-16,9,8,hair)
+     stroke(light,2,[20,-20],[25,-22],[29,-20])
+    }else if(h===18){
+     g.translate(25,-10);g.rotate(-.12*w)
+     for(let i=0;i<5;i++){
+      oval(i%2*3,i*5,4,4,hair)
+      stroke(light,1.4,[i%2*3-1,i*5-1],[i%2*3+1,i*5+1])
+     }
+     box(-3,21,7,3,red);path(hair,[0,24],[-4,29],[4,29])
+    }else{
+     path(hair,[22,-16],[31,-14],[35,-5],[32,8],[36,14],[28,10],[26,-6],[22,-9])
+     stroke(light,2,[28,-11],[31,-6],[30,5])
+     box(21,-16,4,8,'#ec5479')
+    }
+   }else if(h===20){
+    oval(20,-8,5,10,hair)
+    stroke(hair,6,[22,-5],[22,4],[27,7],[31,4])
+    stroke(light,1.7,[21,-7],[21,3],[26,6])
+   }else if(h===21&&s===1){
+    path(hair,[14,-20],[25,-24],[34,-18],[33,0],[37,9],[29,6],[26,-9],[20,-13])
+    stroke(light,2,[24,-20],[30,-17],[31,-2]);box(18,-22,4,10,red)
+   }else if(h===23||h===25){
+    for(let i=0;i<5;i++)oval(19-i*4,-14-i%2*3,h===23?6:7,h===23?5:7,hair)
+    oval(21,-8,4,h===23?7:10,hair)
+   }else path(hair,[15,-17],[23,-13],[20,0],[17,-11])
+   g.restore()
+  }
+  path(hair,[-21,-9],[-21,-16],[-13,-23],[3,-25],[16,-22],[22,-14],[19,-8],[13,-14],[-12,-14])
+  if([15,17,19,26].includes(h)){
+   for(let j=-2;j<=2;j++)path(hair,[6*j-4,-18],[6*j+4,-18],[6*j+3,-11],[6*j-3,-10])
+  }else if(h===24){
+   for(const s of sides)path(hair,[0,-20],[s*18,-18],[s*16,-8],[s*5,-11])
+  }else path(hair,[-18,-12],[9,-21],[4,-13],[-12,-9])
+  if(h===26)oval(0,-21,9,5,hair)
+  stroke(light,2,[-14,-18],[-8,-21],[-3,-21])
  }
  const gap=[12,10,11,9][Math.floor(id/6)]||10
  for(const s of sides){
   const x=gap*s
+  if(blush===5)for(const [x,y] of [[9,5],[12,7],[15,4],[18,6],[15,9]])oval(s*x,y,1.1,1.1,brown)
   if([1,2,3,4].includes(e))box(-4,-5,8,2,dark)
   if(brow){
    const outer=[0,-10,-12,-8,-11,-7,-13][brow]
@@ -704,17 +786,14 @@ export function costume(g,[id,h,e,m,trait=0,iris=0,brow=0,shadow=0,blush=0],t){
   else if(e===5){box(x-8,-7,16,9,'#733696',4);stroke(white,1.5,[x-4,-2],[x,-5])}
   else if(e===6&&s===1){ring(x,-3,7,'#9c5a13');stroke('#a56d26',1,[x+7,-2],[x+9,12])}
   else if(e===7&&s===-1){stroke(dark,2,[-22,-11],[19,4]);oval(x,-3,7,6,dark)}
-  else if(e===8)oval(x+s*6,5,4,2,'#e45278')
   if(m===1)stroke(white,1.5,[s*19,0],[s*10,6])
   else if(m===2)stroke(brown,4,[s,5],[s*5,4],[s*10,7],[s*14,5])
   else if(m===3){
    for(const [u,v] of [[14,7],[12,10],[9,12],[5,14],[2,16],[6,18],[10,16],[14,13]])oval(s*u,v,1,1.25,dark)
   }
-  else if(m===5)for(let j=0;j<3;j++)oval(s*(10+j*3),4+j%2*2,1,1,brown)
   else if(m===6)path('#275899',[0,15],[s*10,11],[s*10,19])
  }
  if(m===1){box(-12,2,24,12,white,3);for(const y of [5,9])box(-9,y,18,1,'#a9cfea')}
- if(m===4){oval(0,9,6,3,red);for(const s of sides)oval(s*2,7,3,2,red);box(-3,8,6,1,white)}
  if(m===9){
   for(const s of sides){
    path('#bdcfdf',[s*15,4],[s*8,12],[0,13],[0,31],[s*10,24])
@@ -723,11 +802,30 @@ export function costume(g,[id,h,e,m,trait=0,iris=0,brow=0,shadow=0,blush=0],t){
    stroke(white,3.4,[s,5],[s*6,4],[s*12,9],[s*19,11])
   }
  }
- if(m===10){oval(0,9,8,4,'#ce3168');oval(0,7,7,2,'#ff94b5');oval(-2,10,3,1,white)}
- if(m===11){path('#982048',[-10,6],[-3,7],[0,6],[3,7],[10,6],[4,11],[0,12],[-5,10]);stroke(white,1,[-5,8],[5,8])}
- if(m===12){oval(0,9,6,4,'#e35b3e');stroke('#ffab78',3,[-6,7],[0,9],[6,7])}
- if(m===13){redHeart(0,9,5);stroke('#892543',1,[-3,9],[3,9])}
- if(m===14){box(-7,6,14,6,'#863c79',3);box(-5,8,10,1,white)}
+ if(lipstick){
+  const [color,width,depth]={
+   4:['#cd264b',6,3],10:['#df6280',6,2.5],11:['#922346',7,2.2],
+   12:['#e05e43',5.5,2.1],13:['#b73059',4.4,3.4],14:['#913970',6.5,2.6]
+  }[m]
+  const happy=[38,43,49,51,54,56,60,61].includes(id)
+  const sad=[26,28,30,31,32,34,35,59].includes(id)
+  const open=[1,5,7,11,13,17,19,23,25,28,36,40,47,54,56,65,68].includes(id)
+  const edge=sad?2:happy?-1.8:-.6
+  g.save();g.translate(0,8.5)
+  g.beginPath();g.moveTo(-width,edge)
+  g.bezierCurveTo(-width*.45,0,-width*.45,-depth*1.45,0,-depth*.65)
+  g.bezierCurveTo(width*.45,-depth*1.45,width*.45,0,width,edge)
+  g.bezierCurveTo(width*.5,depth*1.35,-width*.5,depth*1.35,-width,edge)
+  g.fillStyle=color;g.fill()
+  if(open)oval(0,.2,width*.56,.7+p, '#63233c')
+  else{
+   g.beginPath();g.moveTo(-width,edge)
+   g.quadraticCurveTo(0,-edge*.65,width,edge)
+   g.strokeStyle='#77223c';g.lineWidth=.8;g.stroke()
+  }
+  if(m===10||m===12)oval(-1,1.4,1.6,.5,'#ffd3be')
+  g.restore()
+ }
  if(m===7)oval(0,2,5,4,red)
  if(m===8){box(-20,13,40,6,'#da3855',3);box(9,13,5,8,white)}
  if(e===3)oval(0,2,5,5,'#ea8555')
