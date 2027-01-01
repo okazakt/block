@@ -32,7 +32,7 @@ import * as KO from './ko.mjs'
 import {installGuide} from './install.mjs'
 import * as EN from './en.mjs'
 import {languageFor,adultCourses,childCourses,showReadings,reading,guides,labels as childLabels} from './kids.mjs'
-import {englishKorean,kidsKorean,englishKidsKorean,isKoreanPicture,firstCorrect,progressResult,courses,koreanCourses,studyAdvice,buildCourse,japaneseDisplay} from './courses.mjs'
+import {autoGroups,autoPaths,autoDefaults,autoPool,autoProfile,englishKorean,kidsKorean,englishKidsKorean,isKoreanPicture,firstCorrect,progressResult,courses,koreanCourses,studyAdvice,buildCourse,japaneseDisplay} from './courses.mjs'
 import {loadProgress,progressWriter,exportProgress,parseBackup,restoreProgress} from './progress.mjs'
 import {analytics,analysisView,numberText,answerColors} from './analytics.mjs'
 let statsStore,scored=false
@@ -42,7 +42,7 @@ const $=id=>document.getElementById(id)
 const modal=$('modal'),field=$('field')
 // Storage stays independent of the service worker's release-specific caches.
 const storageKey=storagePrefix+'drop1'
-const data={history:{},level:1,faceToFace:false,difficulty:'easy',...decodeProgress(localStorage.getItem(storageKey))}
+const data={history:{},level:null,faceToFace:false,difficulty:'beginner',duration:0,...decodeProgress(localStorage.getItem(storageKey))}
 if(!Object.hasOwn(difficulties,data.difficulty))data.difficulty='easy'
 delete data.restrict
 delete data.fall
@@ -81,6 +81,7 @@ data.duelMode??='fixed'
 data.language=languageFor(data.language,navigator.languages?.length?navigator.languages:[navigator.language||'ja'])
 import {telemetry} from './telemetry.mjs'
 const usage=telemetry(data.language)
+data.level??=autoDefaults[data.language]
 const child=data.language==='JPこども'
 const koKids=data.language==='KO-kids'
 const ko=koKids||data.language==='KO'
@@ -112,14 +113,45 @@ const target=()=>targetOf(data.level)
 const primary=ko?(koKids?KO.kidsJapanese:KO.japanese):enKids?EN.kidsCourses:en?EN.englishCourses:child?childCourses(courses):adultCourses(courses)
 const secondary=ko?(koKids?KO.kidsEnglish:KO.english):enKids?englishKidsKorean:en?englishKorean:child?kidsKorean:koreanCourses
 const groupsByLanguage=ko?{ja:primary,english:secondary,...(koKids?{hangul:KO.hangul}:{})}:{en:primary,ko:secondary}
+const autoCourses=new Map()
+const autoLabel=ko?'맞춤 학습':en?'Auto':'おまかせ'
+for(const [scope,list] of Object.entries(groupsByLanguage)){
+ const id=autoGroups[data.language][scope]
+ const path=autoPaths[id].map(n=>list.find(r=>r[0]===n))
+ const row=[id,autoLabel,path.map(r=>r[2]).join(' ')]
+ autoCourses.set(id,{path,row})
+ groupsByLanguage[scope]=[row,...list]
+}
+const automatic=()=>autoCourses.has(data.level)
+// A pair shared by multiple courses (e.g. P1 and J1) counts only at its first stage.
+function autoStages(id){
+ const route=autoCourses.get(id)
+ if(!route.stages){
+  const seen=new Set()
+  route.stages=route.path.map(row=>progressKeys[row[2]].filter(key=>{
+   if(seen.has(key))return false
+   seen.add(key)
+   return true
+  }))
+ }
+ return route.stages
+}
+function estimate(id){
+ const path=autoCourses.get(id).path
+ const result=autoProfile(autoStages(id),data.practice,data.history,kidsLanguage(data.language))
+ const {index,percent}=result
+ const name=path[index][1]
+ return {...result,name,description:name+(index===path.length-1?'':' · '+wording(child?'つぎまでの しんちょく ':'進み具合 ','Progress ','진행률 ')+percent+'%')}
+}
+let autoIndex=0
 if(custom.visible)groupsByLanguage.custom=customNames()
 const ranges=Object.values(groupsByLanguage).flat()
 const customPrefix=()=>ko?"맞춤: ":en?"Custom: ":"カスタム: "
-const rangeName=()=>(isCustom(data.level)?customPrefix():"")+(ranges.find(([id])=>id===data.level)??courses.find(([id])=>id===data.level))[1]
+const rangeName=()=>automatic()?autoPrefix()+autoLabel:(isCustom(data.level)?customPrefix():"")+(ranges.find(([id])=>id===data.level)??courses.find(([id])=>id===data.level))[1]
 const ui=text=>ko?KO.labels[text]??text:en?EN.labels[text]??text:child?childLabels[text]??text:text
-const kanaGame=()=>[15,16,103,104,105,403,404,501].includes(data.level)
-const courseById=id=>[...customNames(),...KO.courses,...courses,...koreanCourses,...englishKorean,...kidsKorean,...englishKidsKorean,...EN.englishCourses,...EN.kidsOnly].find(([key])=>key===id)
-const columns=()=>isCustom(data.level)?customColumns:ko?KO.columns(data.level):target()==='ko'?(en?['Korean',isKoreanPicture(data.level)?'Picture':'English']:[child?'かんこくご':'韓国語',isKoreanPicture(data.level)?(child?'え':'絵・読み'):child?'ひらがな':'日本語']):en?(kanaGame()?['Picture','Name']:EN.guidedKana(data.level)?['Picture','Kana']:EN.isKanji(data.level)?['Kanji','Reading']:['English','Japanese']):kanaGame()?['え','なまえ']:child?['えいご','にほんご']:['英単語','和訳']
+const kanaGame=(level=data.level)=>[15,16,103,104,105,403,404,501].includes(level)
+const courseById=id=>autoCourses.get(id)?.row??[...customNames(),...KO.courses,...courses,...koreanCourses,...englishKorean,...kidsKorean,...englishKidsKorean,...EN.englishCourses,...EN.kidsOnly].find(([key])=>key===id)
+const columns=()=>automatic()?wording(['おもて','うら'],['Front','Back'],['앞면','뒷면']):isCustom(data.level)?customColumns:ko?KO.columns(data.level):target()==='ko'?(en?['Korean',isKoreanPicture(data.level)?'Picture':'English']:[child?'かんこくご':'韓国語',isKoreanPicture(data.level)?(child?'え':'絵・読み'):child?'ひらがな':'日本語']):en?(kanaGame()?['Picture','Name']:EN.guidedKana(data.level)?['Picture','Kana']:EN.isKanji(data.level)?['Kanji','Reading']:['English','Japanese']):kanaGame()?['え','なまえ']:child?['えいご','にほんご']:['英単語','和訳']
 let readings
 $('language').textContent='🌐 '+data.language
 $('language').onclick=()=>openLanguage()
@@ -135,9 +167,9 @@ function openLanguage(back=()=>modal.close()){
    data.levels[data.language]=data.level
    data.difficultyByLanguage[data.language]=data.difficulty
    const saved=data.difficultyByLanguage[id]
-   data.difficulty=Object.hasOwn(difficulties,saved)?saved:kidsLanguage(id)?'beginner':'easy'
+   data.difficulty=Object.hasOwn(difficulties,saved)?saved:'beginner'
    data.language=id
-   data.level=data.levels[id]??(id==='KO'?401:id==='KO-kids'?601:id==='EN-kids'?105:id==='EN'?101:id==='JP'?31:15)
+   data.level=data.levels[id]??autoDefaults[id]
    save()
    if(kidsLanguage(id)&&usage.eligible){
     for(const button of $('options').children)button.disabled=true
@@ -210,10 +242,15 @@ function languageTabs(anchor,current,select,all=false){
  }
  anchor.after(tabs)
 }
+function autoPrefix(){
+ if(ko)return {ja:'일본어',english:'영어',hangul:'한글'}[target()]+' / '
+ if(target()==='ko')return en?'KO / ':child?'かんこくご／':'韓国語／'
+ return en?(enKids?'EN & JP / ':'JP / '):child?'かな・えいご／':'英語／'
+}
 function bindChoice(button,key,back=()=>modal.close()){
  const [title,options]=choices[key]
  button.setAttribute('aria-haspopup','dialog')
- const prefix=key==='level'&&isCustom(data.level)?customPrefix():key==='level'&&en&&target()==='ko'&&!/^(Hangul|Korean|All Korean)/.test(rangeName())?'KO / ':key==='level'&&jp?(target()==='ko'?(data.level>=206&&data.level<=211?'韓国語／':''):'英語／'):''
+ const prefix=key==='level'&&automatic()?autoPrefix():key==='level'&&isCustom(data.level)?customPrefix():key==='level'&&en&&target()==='ko'&&!/^(Hangul|Korean|All Korean)/.test(rangeName())?'KO / ':key==='level'&&jp?(target()==='ko'?(data.level>=206&&data.level<=211?'韓国語／':''):'英語／'):''
  const valueLabel=options.find(([v])=>v===data[key])[1]
  button.innerHTML='<span></span><span class="value"></span>'
  button.firstChild.textContent=ui(title)
@@ -226,7 +263,7 @@ function bindChoice(button,key,back=()=>modal.close()){
     data.targets??={}
     data.targets[data.language+target()]=data.level
     const last=data.targets[data.language+to]??(jp?data.targets[to]:null)
-    data.level=ranges.some(([id])=>id===last&&targetOf(id)===to)?last:jp&&to==='en'?31:groupsByLanguage[to][0][0]
+    data.level=ranges.some(([id])=>id===last&&targetOf(id)===to)?last:groupsByLanguage[to][0][0]
     save()
     bindChoice(button,key,back)
     button.click()
@@ -255,7 +292,13 @@ function bindChoice(button,key,back=()=>modal.close()){
     option.append(desc)
    }
    if(key==='level'&&value===44)option.className='fullHighSchool'
-   if(key==='level'&&packCounts){
+   if(key==='level'&&autoCourses.has(value)&&progressKeys){
+    option.className='fullHighSchool autoCourse'
+    const desc=document.createElement('small')
+    desc.textContent=versus?wording('対戦は学習履歴を使わずに出題','Matches do not use study history','대전에서는 학습 기록을 사용하지 않아요'):estimate(value).description
+    option.textContent='⭐ '+label+' · '+wording(child?'じどうで えらぶよ':'習熟度に合わせて出題','Adapts to your progress','실력에 맞춰 출제')
+    option.append(desc)
+   }else if(key==='level'&&packCounts){
     const desc=document.createElement('small')
     const parts=courseById(value)[2].split(' ')
     desc.textContent=parts.reduce((sum,k)=>sum+packCounts[k],0).toLocaleString('ja-JP')+(en?(ko?'쌍':' pairs'):child?' くみ':' 組')
@@ -969,7 +1012,7 @@ function verbLayout(el,meaning,suffix){
  return {w:Math.ceil(wrap?Math.max(mainWidth,noteWidth):mainWidth+noteWidth)+16,h:wrap?maxTileHeight:46}
 }
 function standardLayout(el,v){
- if(kanaGame()&&!v.lang){
+ if(kanaGame(v.sourceCourse)&&!v.lang){
   el.textContent=v.label
   el.style.fontSize='28px'
   el.style.lineHeight='34px'
@@ -1008,7 +1051,8 @@ function tileLayout(el,v){
   if(width>155)el.style.fontSize=Math.floor(16*155/width)+'px'
   return {w:Math.ceil(Math.max(36,Math.min(width,155)))+20,h:lines.length===1?46:maxTileHeight}
  }
- if(!v.lang&&EN.guidedKana(ko?data.level-300:data.level)&&v.label.includes(' ')){
+ const source=v.sourceCourse??data.level
+ if(!v.lang&&EN.guidedKana(ko?source-300:source)&&v.label.includes(' ')){
   const [picture,sound]=v.label.split(' ')
   const note=document.createElement('small')
   note.textContent=sound
@@ -1021,7 +1065,7 @@ function tileLayout(el,v){
   const textWidth=Math.ceil(ctx.measureText(sound).width)
   return {w:(stacked?Math.max(iconWidth,textWidth):iconWidth+textWidth+4)+18,h:stacked?maxTileHeight:46}
  }
- if((isKoreanPicture(data.level)||data.level===601)&&v.lang){
+ if((isKoreanPicture(source)||source===601)&&v.lang){
   const [picture,hint]=v.label.split(' ')
   el.textContent=picture
   el.style.fontSize='26px'
@@ -1068,6 +1112,12 @@ function learn(v,result){
  if(firstCorrect(data.history,data.practice,key,result))sessionStudy.firstSolved=(sessionStudy.firstSolved??0)+1
  if(result!=='ng')sessionStudy[result]++
  notePractice(data.practice,v,result)
+ if(automatic()){
+  const recent=sessionStudy.autoRecent??=[]
+  recent.push(result!=='ng'&&result!=='expired')
+  if(recent.length>6)recent.shift()
+  if(v.band>=autoIndex||result==='ng'||result==='expired')autoIndex=estimate(data.level).index
+ }
  scheduleWord(v)
  if(beginnerState&&beginnerState.memory[v.sense])data.practice[key].mastered=beginnerState.memory[v.sense].mastered
  writer.mark(v,true)
@@ -1132,7 +1182,7 @@ function adviceCard(){
   beginner()&&beginnerState?.expanded&&ok>=15&&ok/attempts>=.85?
   (en?(ko?'잘했어요! 쉬움에서 더 많은 낱말을 만나 봐요.':'Great work! Try Easy to practice more words.'):child?'いいね！「かんたん」にも ちょうせんしてみよう！':'いい調子です！イージーで、もっとたくさんの単語に挑戦してみましょう！'):
   beginner()?(ko?'같은 범위에서 각 짝을 떨어지기 전에 여러 번 맞혀 봐요.':en?'Stay on this course and try matching each pair several times before it lands.':child?'おなじ くみを なんども おちるまえに そろえてみよう！':'この範囲で繰り返し練習しましょう。どのペアも着地前に何度も消せるようになるのが目標です。'):''
- const message=tip||(ko?KO.advice(ok,ng,hinted,expired,improved):en?EN.advice(ok,ng,hinted,expired,improved):child?(ok?'よくできたね！ こたえあわせも してみよう。':'こたえあわせで ペアを みてみよう！'):studyAdvice({level:data.level,difficulty:data.difficulty,ok,ng,expired,hinted,quick,seen,total,independent}))
+ const message=automatic()?wording(child?'いまの れんしゅう：':'現在の出題の中心：','Current focus: ','현재 학습 단계: ')+estimate(data.level).description:tip||(ko?KO.advice(ok,ng,hinted,expired,improved):en?EN.advice(ok,ng,hinted,expired,improved):child?(ok?'よくできたね！ こたえあわせも してみよう。':'こたえあわせで ペアを みてみよう！'):studyAdvice({level:data.level,difficulty:data.difficulty,ok,ng,expired,hinted,quick,seen,total,independent}))
  const progress=improved?'前回苦戦した'+numberText(improved)+'組に、今回はヒントなしで正解！ ':
   first?'新しく'+numberText(first)+'組に挑戦しました！ ':''
  return '<aside class="advice"><b>★ '+(en?(ko?'학습 도움말':'Study tip'):child?'ひとこと': '学習アドバイス')+'</b><div class="adviceLine">'+(child||en?'':progress)+message+'</div>'+rangeSummary(counts,total)+'</aside>'
@@ -1292,11 +1342,15 @@ function scheduleWord(v){
  const key='0'+v.sense
  schedule.set(v.sense,nextReview(data.history[key],data.practice[key],customRules().early))
 }
-const chooseStudy=options=>practice?practice.choose(studyPool(options,schedule,Date.now(),data.preset),sequence):duelPick(options)
+function studyOptions(options){
+ if(!automatic())return studyPool(options,schedule,Date.now(),data.preset)
+ return autoPool(options,autoIndex,schedule,data.practice,sessionStudy.autoRecent||[],data.preset,kidsLanguage(data.language))
+}
+const chooseStudy=options=>battle?duelPick(options):practice?practice.choose(studyOptions(options),sequence):duelPick(studyOptions(options))
 const chooseBeginner=(options,preferNew=false)=>{
  if(battle)return duelPick(options)
  if(data.preset==='custom')return chooseStudy(options)
- options=studyPool(options,schedule,Date.now(),data.preset)
+ options=studyOptions(options)
  const result=v=>progressResult(data.practice,'0'+v.sense)
  if(preferNew){
   const fresh=options.filter(v=>!result(v))
@@ -1493,7 +1547,7 @@ function focusLesson(kind,tiles,text){
  document.body.classList.add('teaching')
  field.classList.add('teaching')
  for(const b of tiles)b.el.classList.add('focusTile')
- if(isCustom(data.level)&&kind==='basic')text=ko?'짝이 되는 블록을 눌러 보세요!':en?'Tap the matching pair!':'ペアになるブロックをタップしよう！'
+ if((automatic()||isCustom(data.level))&&kind==='basic')text=ko?'짝이 되는 블록을 눌러 보세요!':en?'Tap the matching pair!':'ペアになるブロックをタップしよう！'
  else if(ko)text=kind==='basic'?KO.hint(data.level):KO.guides[kind]??text
  else if(target()==='ko'&&kind==='basic')text=en?(isKoreanPicture(data.level)?'Match the Korean word to its picture!':'Match Korean and English words!'):child?(isKoreanPicture(data.level)?'えと かんこくごを あわせよう！':'かんこくごと ひらがなを あわせよう！'):isKoreanPicture(data.level)?'絵に合う韓国語をタップしよう！':'韓国語と日本語のペアをタップしよう！'
  else if(en)text=kind==='basic'?EN.courseHint(data.level):EN.guides[kind]??text
@@ -1521,6 +1575,7 @@ function endLesson(){
 }
 const introGuides=['basic','early']
 function lessonKey(){
+ if(automatic())return 'auto'+data.level
  if(isCustom(data.level))return 'custom'
  if(ko)return 'koUI'+(kanaGame()||data.level===601?'Picture':data.level<405?'Kana':data.level<=418?'Kanji':target())
  if(target()==='ko')return isKoreanPicture(data.level)?'koPicture':'koWords'
@@ -2317,15 +2372,15 @@ async function loadGame(saved){
   popup('教材を準備中','<p id="loadingPack">'+(en?(ko?'잠시만 기다려 주세요…':'One moment…'):child?'ちょっと まってね':'しばらくお待ちください')+'</p>',{'タイトルへ':cancel})
   const token=$('loadingPack')
   try{
-   const needsReading=KO.needsReading(level)
+   const needsReading=KO.needsReading(level)||autoPaths[level]?.some(KO.needsReading)
    const readings=needsReading?await fetch('packs/ko-ja-readings.json').then(r=>r.json()):null
-   const packs=await Promise.all(parts.map(async key=>{
+   const packs=await Promise.all(parts.map(async (key,index)=>{
     if(isCustom(level))return custom.items.find(x=>x.id===level).rows
     const response=await fetch('packs/'+key+'.json')
     if(!response.ok)throw Error()
     const pack=await response.json()
     if(pack.length!==packCounts[key])throw Error()
-    if(level>=400)return KO.localizePack(pack,readings)
+    if(level>=400)return KO.localizePack(pack,KO.needsReading(autoCourses.get(level)?.path[index][0]??level)?readings:null)
     return pack
    }))
    if(!modal.open||$('loadingPack')!==token)return
@@ -2830,6 +2885,16 @@ let conflicts,senses
 function makeDeck(){
  if(isCustom(data.level))return customDeck(custom.items.find(x=>x.id===data.level))
  const deck=buildCourse(data.level,loaded.packs,conflicts,senses)
+ if(automatic()){
+  const path=autoCourses.get(data.level).path
+  const bands=new Map()
+  autoStages(data.level).forEach((keys,i)=>{for(const key of keys)bands.set(key,i)})
+  for(const face of deck)for(const v of face){
+   v.band=bands.get('0'+v.sense)
+   v.sourceCourse=path[v.band][0]
+  }
+  autoIndex=versus?0:estimate(data.level).index
+ }
  return child&&target()!=='ko'?showReadings(deck,readings):deck
 }
 $('level').disabled=true
