@@ -77,7 +77,7 @@ export function drawGrowth(g,pair,step,ms,colors){
   if(progress>from)box(width*(progress/100-.5)-2,5,3,8,1,'white')
  }else{
   const id=j&&step.partner||step.effect
-  const look=step.look||(id?rewardLook(id,j):[j?0:5,0,0,0])
+  const look=step.looks?.[j]||step.look||(id?rewardLook(id,j):[j?0:5,0,0,0])
   const scale=Math.min(.86,(w+5)/78)
   g.scale(scale,scale)
   costume(g,look,(t-.74)*2)
@@ -202,24 +202,6 @@ export function rewardState(history,previous=[],legacy=0){
 const bonus=i=>[0,0,1,2,3,4,0][i]
 export const rarities=['NORMAL','RARE','SUPER RARE','EPIC']
 export const rarity=id=>(id-1)%4
-export function drawEffect(owned,axis,random=Math.random){
- const pools=rarities.map(()=>[])
- for(let id=1;id<=144;id++)if(!owned.includes(id))pools[rarity(id)].push(id)
- const b=bonus(axis)
- const weights=[55-10*b,30,12+6*b,3+4*b].map((w,i)=>pools[i].length?w:0)
- let r=random()*weights.reduce((a,b)=>a+b,0)
- const pool=pools[weights.findIndex(w=>(r-=w)<0)]
- return pool?.[Math.floor(random()*pool.length)]
-}
-
-// Each family shares the same base face, with different decorations.
-export function effectPool(owned,settings){
- if(!settings?.custom)return owned
- return owned.filter(id=>{
-  const family=settings.groups?.[rarity(id)]
-  return !family?.limited||family.picks.slice(0,10).includes(id)
- })
-}
 
 // Small facial gestures in a 54 x 38 box. No particles or tile movement.
 export function portrait(g,id,phase,eyes=0,mouth=0,customEye=null){
@@ -902,18 +884,19 @@ const styleParts=[
  {1:[2,3,23,31],3:[2,3,5,8],5:[17,18,19,20,21],6:[2,6]},
  {1:[9,13,15,16,17,18,19,20,21,22,26,28,30,32],2:[4,8,9],3:[4,9,10,11,12,13,14],5:[1,12,13,14,15,16],6:[4],7:[1,2,3,4,5,6],8:[1,3,4]}
 ]
-export function randomCostume(random=Math.random){
+export function randomCostume(random=Math.random,owned){
  const pick=list=>list[Math.floor(random()*list.length)]
  const style=random()<.5?0:1
  const exclude=styleParts[1-style]
- const face=Math.floor(random()*66)
- const look=[face>=18?face+6:face,0,0,0,Math.floor(random()*9),0,0,0,0,0,0]
+ const allowed=(slot,id)=>!owned||ownsPart(owned,slot,id)
+ const face=pick(faceIds.filter(i=>allowed(0,i)))
+ const look=[face,0,0,0,pick([0,1,2,3,4,5,6,7,8].filter(i=>allowed(4,i))),0,0,0,0,0,0]
  const r=random(),limit=r<.55?1:r<.90?2:r<.99?3:4
  const slots=[[1,46,44],[2,10,7],[3,11,13],[5,21,29],[6,5,6],[7,3,6],[8,4,5],[9,10,12],[10,18,4]]
 
  const beard=()=>[2,3,8].includes(look[3])
  function compatible(slot,id){
-  if(slot===10&&id===3)return false // Retired overlay ID
+  if(!allowed(slot,id)||slot===10&&id===3)return false // Retired overlay ID
   if(slot===9&&(look[2]>0&&look[2]<8||look[5]))return false
   if(look[9]&&(slot===2&&id<8||slot===5))return false
   if(exclude[slot]?.includes(id))return false
@@ -969,4 +952,65 @@ function overlay(g,type,t){
   }
   g.restore()
  }
+}
+
+// Stable category/value keys keep the collection independent of display order.
+const faceIds=Array.from({length:66},(_,i)=>i<18?i:i+6)
+const catalog=[0,44,7,13,8,29,6,6,5,12,4].flatMap((max,k)=>
+ (k===0?faceIds:k===10?[1,2,4]:Array.from({length:max},(_,i)=>i+1)).map(i=>k*100+i))
+export const ownsPart=(parts,k,i)=>k!==0&&!i||parts.includes(k*100+i)
+export const baseLook=()=>[49,0,0,0,0,0,0,0,0,0,0]
+const starter=[
+ [49,48,50,51,52,53,38,43,54,55,56,0,1,2,3,4,5,24,25,32,39,47],
+ [1,3,5,7,8,9,15,16,23,24],[1,2],[1,2,4],[1,2,3],
+ [1,2,3,4,6,9,12,17],[1,2],[1,2],[1,2],[1,2,3,4,5],[1]
+].flatMap((ids,k)=>ids.map(i=>k*100+i))
+const upgrades=[1,2,1,2,1]
+export function wardrobe(data){
+ if(data.wardrobe)return data.wardrobe
+ const legacy=data.effectIds||[],fixed=data.studioLook
+ const slots=[fixed?.slice()||'random',null,null]
+ const parts=new Set([49,0,5])
+ function keep(look){
+  look.forEach((v,k)=>{if(catalog.includes(k*100+v))parts.add(k*100+v)})
+ }
+ if(fixed)keep(fixed)
+ for(const id of legacy){keep(rewardLook(id));keep(rewardLook(id,1))}
+ // Preserve previous outfits; count old draws toward the same total.
+ const expanded=Math.min(5,Math.floor(legacy.length/12))
+ for(const n of upgrades.slice(0,expanded))slots.push(...Array(n).fill(null))
+ for(const key of [...starter,...catalog]){
+  if(parts.size>=60+legacy.length-expanded)break
+  parts.add(key)
+ }
+ return data.wardrobe={slots,parts:[...parts],expanded}
+}
+export function drawPart(w,axis,random=Math.random){
+ const n=w.parts.length-60+w.expanded
+ const missing=catalog.filter(key=>!w.parts.includes(key))
+ // Guarantee one expansion in each successive 12-draw window.
+ if(w.expanded<5&&(!missing.length||random()<1/((w.expanded+1)*12-n))){
+  const plus=upgrades[w.expanded++]
+  w.slots.push(...Array(plus).fill(null))
+  return {plus}
+ }
+ if(!missing.length)return
+ const b=bonus(axis)
+ const pools=rarities.map((_,i)=>missing.filter(key=>key%4===i))
+ const weights=[55-10*b,30,12+6*b,3+4*b].map((v,i)=>pools[i].length?v:0)
+ let roll=random()*weights.reduce((a,v)=>a+v,0)
+ const rank=weights.findIndex(v=>(roll-=v)<0)
+ const pool=pools[rank],key=pool[Math.floor(random()*pool.length)]
+ w.parts.push(key)
+ return {rank,slot:Math.floor(key/100),id:key%100}
+}
+export function pairLooks(w,random=Math.random){
+ const choices=w.slots.filter(Boolean)
+ if(!choices.length)choices.push('random')
+ function pick(){
+  const index=Math.floor(random()*choices.length)
+  const value=choices.length>1?choices.splice(index,1)[0]:choices[0]
+  return value==='random'?randomCostume(random,w.parts):value.slice()
+ }
+ return [pick(),pick()]
 }

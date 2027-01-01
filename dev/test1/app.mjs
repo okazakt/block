@@ -1,4 +1,4 @@
-import {rewardHats,randomCostume,costume,effectPool,drawEffect,goals,rarity,rarities,rewardState,bestLevel,courseBadge,memoryState,memoryList,studyPool,nextReview,flagMiss,dueWord,recallWeight,growthStep,growthTime,drawGrowth} from './growth.mjs'
+import {wardrobe,drawPart,ownsPart,baseLook,pairLooks,randomCostume,costume,goals,rarities,rewardState,bestLevel,courseBadge,memoryState,memoryList,studyPool,nextReview,flagMiss,dueWord,recallWeight,growthStep,growthTime,drawGrowth} from './growth.mjs'
 import {fireTime,fireworks} from './fireworks.mjs'
 import {preview as testEnvironment,storagePrefix} from './environment.mjs'
 import {appearance,appearancePanel,paintTheme} from './appearance.mjs'
@@ -1815,13 +1815,7 @@ function select(b,event){
   recallWeight(a,b,preview?[...blocks,preview]:blocks,data.history,answeredAt,stage)):null
  if(growth&&sessionStudy){
   // Store the chosen animation on the replay event, not in a global renderer.
-  const pool=sessionStudy.pool??=effectPool(data.effectIds,data.effectSettings)
-  if(data.studioLook)growth.look=data.studioLook.slice()
-  else if(pool.length){
-   const first=Math.floor(Math.random()*pool.length)
-   growth.effect=pool[first]
-   if(pool.length>1)growth.partner=pool[(first+1+Math.floor(Math.random()*(pool.length-1)))%pool.length]
-  }
+  growth.looks=pairLooks(wardrobe(data))
   growth.distinct=true
  }
  if(growth&&!retry){
@@ -2367,7 +2361,7 @@ function begin(saved=null){
  $('playDifficulty').textContent=' / '+ui(difficulties[data.difficulty].label)
  scored=false
  if(!versus)syncEffects()
- sessionStudy=versus?null:{pool:effectPool(data.effectIds,data.effectSettings),before:new Map(),firstSolved:0,quick:0,answered:0,hinted:0,expired:0}
+ sessionStudy=versus?null:{before:new Map(),firstSolved:0,quick:0,answered:0,hinted:0,expired:0}
  statsStore.start(versus?null:data.duration,data.difficulty,data.level)
  durationLimit=!versus&&[5,10].includes(data.duration)?data.duration*60000:Infinity
  lockPortrait()
@@ -2532,89 +2526,6 @@ function reportPlay(outcome){
 }
 const hairNames=()=>wording('なし|金髪|リーゼント|七三分け|アフロ|キャップ|中折れ帽|ニット帽|猫耳|リボン|ヘッドホン|コック帽|はちまき|ティアラ|バンダナ|ロング|ボブ|お団子|三つ編み|ツインテール|外ハネ|ポニーテール|ウェーブ|ベリーショート|センター分け|カーリー|まとめ髪|ドレッド|編み込み|パーマ|姫カット|モヒカン|花飾り|探偵|画家|研究者|スポーツ選手|犬|うさぎ|キツネ|パンダ|妖精|魔法使い|天使|悪魔','None|Blond|Pompadour|Side part|Afro|Cap|Fedora|Beanie|Cat ears|Bow|Headset|Chef|Headband|Tiara|Bandana|Long|Bob|Double buns|Braids|Pigtails|Flipped ends|Ponytail|Waves|Crop|Center part|Curly|Updo|Locs|Crown braid|Perm|Hime cut|Mohawk|Flowers|Detective|Artist|Scientist|Athlete|Dog|Rabbit|Fox|Panda|Fairy|Wizard|Angel|Devil','없음|금발|리젠트|가르마|아프로|야구모자|중절모|비니|고양이 귀|리본|헤드폰|요리사|머리띠|티아라|반다나|긴 생머리|단발|양갈래 번|땋은 머리|트윈테일|바깥 컬|포니테일|웨이브|짧은 머리|가르마|곱슬|올림머리|드레드|땋은 왕관|펌|히메컷|모히칸|꽃장식|탐정|화가|과학자|운동선수|강아지|토끼|여우|판다|요정|마법사|천사|악마').split('|')
 const effectNames=()=>wording(['きらめく星','ハート','演出なし','シャボン玉'],['Twinkling stars','Hearts','No overlay','Bubbles'],['반짝이는 별','하트','연출 없음','비눗방울'])
-const effectLabel=id=>hairNames()[rewardHats[Math.floor((id-1)/4)]]
-function effectSettings(root,active){
- const t=wording
- const prefs=data.effectSettings??={custom:false,groups:{}}
- function add(parent,tag,label=''){
-  const node=document.createElement(tag)
-  node.textContent=label;parent.append(node)
-  return node
- }
- function choice(parent,labels,value,change){
-  const select=add(parent,'select')
-  for(const label of labels)add(select,'option',label)
-  select.selectedIndex=Number(value)
-  select.onchange=()=>{change(!!select.selectedIndex);save();update()}
-  return select
- }
- const use=add(root,'button',t('この組み合わせでプレイ','Use this look','이 조합으로 플레이'))
- const random=add(root,'button',t('獲得済みからランダム','Shuffle unlocked looks','획득한 조합 무작위'))
- const current=add(root,'small')
- function status(){
-  current.textContent=data.studioLook?t('保存した組み合わせを使用中','Saved look active','저장한 조합 사용 중'):t('ランダムを使用中','Shuffle active','무작위 사용 중')
-  use.setAttribute('aria-pressed',!!data.studioLook)
-  random.setAttribute('aria-pressed',!data.studioLook)
- }
- use.onclick=()=>{data.studioLook=active.slice();save();status();update()}
- random.onclick=()=>{delete data.studioLook;save();status();update()}
- status()
- const all=t('全体ランダム','Random from all','전체 무작위')
- const mode=choice(root,[all,t('カテゴリ別','By category','카테고리별')],prefs.custom,v=>prefs.custom=v)
- mode.setAttribute('aria-label',t('表示方法','Selection mode','표시 방식'))
- const count=add(root,'small')
- const groups=add(root,'div')
- add(groups,'small',t('各カテゴリで最大10個。選択が0個なら、そのカテゴリは出ません。','Pick up to 10 per category. Pick none to exclude that category.','카테고리마다 최대 10개까지 선택하세요. 0개면 해당 카테고리는 나오지 않아요.'))
- const colors=appearance(child||enKids).colors
- for(const [i,name] of effectNames().entries()){
-  const ids=data.effectIds.filter(id=>rarity(id)===i)
-  if(!ids.length)continue
-  const group=prefs.groups[i]??={limited:false,picks:[]}
-  const section=add(groups,'div');section.className='fxCategory'
-  add(section,'b',name+' · '+rarities[i])
-  const filter=choice(section,[all,t('選んだ演出のみ','Selected only','선택한 연출만')],group.limited,v=>group.limited=v)
-  filter.setAttribute('aria-label',name)
-  const list=add(section,'div')
-  const status=add(list,'small')
-  const grid=add(list,'div')
-  grid.className='fxGrid'
-  const items=ids.map(effect=>{
-   const btn=add(grid,'button')
-   const canvas=add(btn,'canvas')
-   canvas.width=156;canvas.height=96
-   const ctx=canvas.getContext('2d')
-   ctx.scale(2,2)
-   drawGrowth(ctx,[{x:0,y:0,w:78,h:48,side:i%2}],{effect,lv:1,from:0,to:100},1000,colors)
-   const label=effectLabel(effect)
-   add(btn,'span',label)
-   btn.setAttribute('aria-label',name+' · '+label)
-   btn.onclick=()=>{
-    if(group.picks.includes(effect))group.picks=group.picks.filter(x=>x!==effect)
-    else if(group.picks.length<10)group.picks.push(effect)
-    save();update()
-   }
-   return btn
-  })
-  section.refresh=()=>{
-   list.hidden=!group.limited
-   status.textContent=group.picks.length+' / 10'
-   items.forEach((btn,j)=>{
-    const active=group.picks.includes(ids[j])
-    btn.setAttribute('aria-pressed',active)
-    btn.disabled=!active&&group.picks.length>=10
-   })
-  }
- }
- function update(){
-  mode.hidden=count.hidden=!!data.studioLook
-  groups.hidden=!!data.studioLook||!prefs.custom||!data.effectIds.length
-  const n=effectPool(data.effectIds,prefs).length
-  count.textContent=!data.effectIds.length?t('ガチャで演出を獲得すると選べます','Unlock effects to choose them.','연출을 획득하면 선택할 수 있어요.'):n?t(n+'個からランダム','Random from '+n,n+'개 중 무작위'):t('通常の消去演出のみ','Base effect only','기본 연출만')
-  for(const section of groups.querySelectorAll('.fxCategory'))section.refresh()
- }
- update()
-}
-
 const giftTitle=wording('プレゼント','Gifts','선물')
 $('gift').onclick=gifts
 function giftBadge(){
@@ -2629,7 +2540,7 @@ function gifts(){
   const el=document.createElement('button')
   el.textContent=title;el.onclick=action;hub.append(el)
  }
- button(wording('🎁 演出ガチャ','🎁 Effect draw','🎁 연출 뽑기')+' × '+data.drawQueue.length,()=>{
+ button(wording('🎁 パーツガチャ','🎁 Part draw','🎁 파츠 뽑기')+' × '+data.drawQueue.length,()=>{
   popup(giftTitle,'<div id="drawScreen"></div>',{'戻る':gifts})
   $('drawScreen').append(effectReward())
  })
@@ -2644,6 +2555,7 @@ function cleanRetiredParts(look){
 function syncEffects(){
  if(data.studioLook)cleanRetiredParts(data.studioLook)
  data.effectIds??=[]
+ wardrobe(data)
  const state=rewardState(data.history,data.effectProgress,data.effectProgress?0:data.effectIds.length)
  data.effectProgress=state.earned
  data.drawQueue??=[]
@@ -2656,7 +2568,8 @@ function effectReward(){
  save()
  const t=wording
  const labels=t(['最高レベル','語彙の拡大','短期記憶','中期記憶','長期記憶','記憶の定着','総合育成'],['Top level','Vocabulary','Short-term','Mid-term','Long-term','Retention','Total levels'],['최고 레벨','어휘 확장','단기 기억','중기 기억','장기 기억','기억 정착','레벨 합계'])
- const names=effectNames()
+ const {label:partName,tabs}=partLabels()
+ const w=wardrobe(data)
  const panel=document.createElement('div')
  panel.className='effectReward'
  function add(parent,tag,text=''){
@@ -2664,12 +2577,13 @@ function effectReward(){
   el.textContent=text;parent.append(el)
   return el
  }
- add(panel,'b',t('🎁 演出ガチャ','🎁 Effect draw','🎁 연출 뽑기'))
+ add(panel,'b',t('🎁 パーツガチャ','🎁 Part draw','🎁 파츠 뽑기'))
  const actions=add(panel,'div'),prizes=add(panel,'div')
  prizes.setAttribute('aria-live','polite')
  function controls(){
   actions.replaceChildren()
   const n=data.drawQueue.length
+  add(actions,'small',t('パーツ','Parts','파츠')+' '+w.parts.length+'/199 · '+tabs[11]+' '+w.slots.length+'/10')
   if(!n)return
   add(actions,'strong',t('あと'+n+'回引けます','Draws left · '+n,'남은 횟수 '+n))
   const buttons=add(actions,'div')
@@ -2679,16 +2593,23 @@ function effectReward(){
    btn.onclick=()=>{
     const ids=[]
     while(ids.length<count&&data.drawQueue.length){
-     const id=drawEffect(data.effectIds,data.drawQueue[0])
+     const id=drawPart(w,data.drawQueue[0])
      if(!id)break
-     data.effectIds.push(id);data.drawQueue.shift();ids.push(id)
+     data.drawQueue.shift();ids.push(id)
     }
     save();giftBadge();controls();prizes.replaceChildren()
     const colors=appearance(child||enKids).colors
     for(const effect of ids){
      const card=add(prizes,'div')
      card.className='drawPrize'
-     add(card,'strong',rarities[rarity(effect)]+' · '+names[rarity(effect)]+ ' · '+effectLabel(effect))
+     if(effect.plus){
+      add(card,'strong',t('お気に入り枠','Favorite slots','즐겨찾기 슬롯')+' +'+effect.plus)
+      continue
+     }
+     const {rank,slot,id}=effect,look=baseLook()
+     look[slot]=id
+     if([2,5,6,7,9].includes(slot))look[0]=48
+     add(card,'strong',rarities[rank]+' · '+tabs[slot]+' · '+partName(slot,id))
      const canvas=add(card,'canvas')
      canvas.width=368;canvas.height=104
      const g=canvas.getContext('2d')
@@ -2698,12 +2619,12 @@ function effectReward(){
       if(!canvas.isConnected)return
       const time=(now-start)/2
       g.clearRect(0,0,184,52)
-      drawGrowth(g,[0,1].map(side=>({side,x:side*94,y:1,w:90,h:50})),{effect,lv:1,from:0,to:100,level:2},740+Math.min(310,time),colors)
+      drawGrowth(g,[0,1].map(side=>({side,x:side*94,y:1,w:90,h:50})),{look,lv:1,from:0,to:100,level:2},740+Math.min(310,time),colors)
       if(time<310)requestAnimationFrame(paint)
      }
      requestAnimationFrame(paint)
     }
-    add(prizes,'small',t('次のプレイから登場します','Appears from your next game.','다음 게임부터 등장해요.'))
+    add(prizes,'small',t('表情と着せ替えで使えます','Available in Face studio','표정과 꾸미기에서 사용할 수 있어요'))
    }
   }
   button(t('1回引く','Draw one','한 번 뽑기'),1)
@@ -2961,10 +2882,8 @@ Promise.all(['conflicts.json','senses.json','packs/counts.json','packs/progress.
  }
 }).catch(()=>popup('教材を読み込めません',(en?(ko?'인터넷 연결을 확인하고 새로고침해 주세요.':'Check your internet connection and reload.'):'通信を確認し、再読み込みしてください。')))
 
-function samples(){
+function partLabels(){
  const t=wording
- popup(t('表情と着せ替え','Face studio','표정과 꾸미기'),'<div id="studio"></div><div id="samples"></div>',{'戻る':gifts})
- const root=$('samples'),studio=$('studio')
  const words=(ja,en,ko)=>t(ja,en,ko).split('|')
  const names=[
  words('ウインク|右上を見る|横目|眠そう|得意げ|大笑い','Wink|Look up|Glance|Sleepy|Smirk|Laugh','윙크|위 보기|곁눈질|졸림|으쓱|웃음'),
@@ -2979,7 +2898,7 @@ function samples(){
  words('なし|ライラック|ローズ|ブルー|ブラウン|スモーキー|ミント','None|Lilac|Rose|Blue|Brown|Smoky|Mint','없음|라일락|로즈|파랑|갈색|스모키|민트'),
  words('なし|ふんわり|照れ線|ハート|オレンジ|そばかす','None|Soft pink|Blush lines|Hearts|Orange|Freckles','없음|연분홍|빗금|하트|주황|주근깨'))
  names.push(words('標準|ダークブラウン|ヘーゼル|グリーン|ブルー|グレー|バイオレット|ターコイズ|ピンク|ルビー|琥珀|オッドアイ|アイスブルー','Default|Brown|Hazel|Green|Blue|Gray|Violet|Turquoise|Pink|Ruby|Amber|Two-tone|Ice blue','기본|갈색|헤이즐|초록|파랑|회색|보라|청록|분홍|루비|호박색|오드아이|하늘색'),[t('なし','None','없음'),...effectNames()])
- const tabs=words('表情|髪・帽子|眼鏡など|口元|性格|瞳|眉毛|シャドウ|チーク|瞳の色|消去演出|プレイ設定','Face|Hair|Glasses|Mouth|Personality|Eyes|Brows|Shadow|Blush|Eye color|Effects|Play','표정|머리|안경 등|입|성격|눈|눈썹|섀도|볼터치|눈 색|연출|플레이')
+ const tabs=words('表情|髪・帽子|眼鏡など|口元|性格|瞳|眉毛|シャドウ|チーク|瞳の色|消去演出|お気に入り','Face|Hair|Glasses|Mouth|Personality|Eyes|Brows|Shadow|Blush|Eye color|Effects|Favorites','표정|머리|안경 등|입|성격|눈|눈썹|섀도|볼터치|눈 색|연출|즐겨찾기')
  const groups=words('いつもの顔|喜びと達成感|思いやりと照れ|好奇心と思考|不満と反発|悲しみと不安|驚きと遊び心|休息と体調|幼い・素直|元気・照れ屋|大人・クール','Everyday|Joy & achievement|Connection|Curiosity & thought|Frustration|Sadness & worry|Surprise & play|Rest & health|Little ones|Lively|Cool','일상|기쁨과 성취|교감|호기심과 생각|불만과 반발|슬픔과 불안|놀람과 장난|휴식과 컨디션|어린아이|장난꾸러기|차분한 어른')
  const extra=words('すまし顔|ほほえみ|ほっと一息|満ち足りた顔|きょろきょろ|わくわく|大はしゃぎ|誇らしい|やった！|はにかみ|見守る|気づかう|ありがとう|大好き|気まずい|なになに？|迷い中|ひらめき|負けない|集中|見とれる|苦手！|うんざり|本当かな？','Calm|Smile|Relief|Content|Looking|Eager|Excited|Proud|Victory|Shy|Caring|Concern|Thanks|Love|Awkward|Curious|Unsure|Idea|Grit|Focused|Awe|Disgust|Fed up|Doubt','담담|미소|안도|만족|두리번|기대|신남|뿌듯|해냈다|수줍음|다정함|걱정|고마움|사랑|어색함|호기심|망설임|번뜩임|투지|집중|감탄|질색|지루함|의심')
  // Keep the existing codes stable independently of presentation order.
@@ -2988,8 +2907,15 @@ function samples(){
   [35,32,30,69,70,71],[31,26,28,36,33,34],[47,39,37,42,44,45],[46,25,27,24,41,40],
   ...Array.from({length:3},(_,r)=>Array.from({length:6},(_,i)=>6*r+i))
  ]
- if(data.studioLook)cleanRetiredParts(data.studioLook)
- const active=data.studioLook?.slice()??tabs.slice(0,11).map((_,i)=>i?0:49),tiles=[]
+ const faceName=id=>id<24?names[0][id%6]:id<48?names[1][id-24]:extra[id-48]
+ return {names,tabs,groups,sections,label:(k,i)=>k?names[k+1][i]:faceName(i),faceName}
+}
+function samples(){
+ const t=wording
+ popup(t('表情と着せ替え','Face studio','표정과 꾸미기'),'<div id="studio"></div><div id="samples"></div>',{'戻る':gifts})
+ const root=$('samples'),studio=$('studio')
+ const {names,tabs,groups,sections,faceName}=partLabels()
+ const w=wardrobe(data),active=w.slots.find(Array.isArray)?.slice()||baseLook(),tiles=[]
  const add=(parent,tag,text='')=>{const el=document.createElement(tag);el.textContent=text;parent.append(el);return el}
  function canvas(parent){
   const c=add(parent,'canvas')
@@ -3000,33 +2926,70 @@ function samples(){
  const hero=canvas(studio),tools=add(studio,'div'),code=add(tools,'small')
  const shuffle=add(tools,'button',t('おまかせ','Shuffle','랜덤'))
  const reset=add(tools,'button',t('外す','Clear','해제'))
+ const shortcut=add(tools,'button',t('お気に入りに登録','Save to favorites','즐겨찾기에 등록'))
+ shortcut.className='toSlots'
+ shortcut.onclick=()=>show(11)
  const nav=add(studio,'nav')
  const category=add(studio,'select')
  category.setAttribute('aria-label',t('表情の種類','Face category','표정 종류'))
  for(const label of [t('すべての表情','All faces','모든 표정'),...groups])category.add(new Option(label))
  category.onchange=()=>show(0)
  let tab=0,start=performance.now()
- const faceName=id=>id<24?names[0][id%6]:id<48?names[1][id-24]:extra[id-48]
+
  function update(){
   start=performance.now()
   code.textContent=tab===11?tabs[11]:tab?names[tab+1][active[tab]]:faceName(active[0])
   for(const item of tiles)item.card.setAttribute('aria-pressed',active[tab]===item.i)
  }
+ function favorites(panel){
+  const random=t('ランダム','Random','랜덤'),empty=t('空き','Empty','빈칸')
+  const note=add(panel,'small',t('登録した枠から抽選。ランダム枠は所持パーツを毎回組み合わせます。全枠が空ならランダムです。','Each filled slot gets an equal chance. Random mixes owned parts each time. All empty defaults to random.','등록한 슬롯에서 추첨해요. 랜덤은 보유 파츠를 매번 조합해요. 모두 비우면 랜덤이에요.'))
+  add(panel,'b',t('所持パーツ','Parts','보유 파츠')+' '+w.parts.length+'/199 · '+tabs[11]+' '+w.slots.length+'/10')
+  const status=add(panel,'small',t('ガチャで最大10枠まで拡張','Unlock up to 10 slots in draws','뽑기로 최대 10칸까지 확장'))
+  status.setAttribute('aria-live','polite')
+  w.slots.forEach((value,index)=>{
+   const row=add(panel,'div')
+   function render(){
+    row.replaceChildren()
+    const item=w.slots[index],preview=add(row,'button')
+    preview.disabled=!Array.isArray(item)
+    if(Array.isArray(item)){
+     costume(canvas(preview),item,.45)
+     preview.onclick=()=>{active.splice(0,11,...item);category.selectedIndex=0;show(0)}
+    }
+    preview.append((index+1)+' · '+(item==='random'?random:item?t('編集','Edit','편집'):empty))
+    function action(title,value){
+     const btn=add(row,'button',title)
+     btn.onclick=()=>{
+      w.slots[index]=value
+      save();render()
+      status.textContent=(index+1)+' · '+t('保存しました','Saved','저장 완료')
+     }
+    }
+    action(item?t('上書き','Replace','덮어쓰기'):t('登録','Save','등록'),active.slice())
+    action(random,'random')
+    action(t('空にする','Clear','비우기'),null)
+   }
+   render()
+  })
+ }
  function show(i){
-  tab=i;category.hidden=tab!==0;root.replaceChildren();tiles.length=0
+  tab=i;shortcut.hidden=i===11;category.hidden=tab!==0;root.replaceChildren();tiles.length=0
   Array.from(nav.children).forEach((btn,j)=>btn.setAttribute('aria-pressed',tabs[i]===btn.textContent))
   function grid(options,ids){
    const list=add(root,'div')
    options.forEach((text,k)=>{
     const i=ids?ids[k]:k,card=add(list,'button'),g=canvas(card)
-    card.append(text)
+    const owned=ownsPart(w.parts,tab,i)
+    card.disabled=!owned
+    card.append((owned?'':'🔒 ')+text)
     card.onclick=()=>{active[tab]=i;update()}
     tiles.push({g,i,card})
    })
   }
   if(tab===11){
    const settings=add(root,'article');settings.id='fxPicker'
-   effectSettings(settings,active)
+   favorites(settings)
   }else if(tab===5||tab===3||tab===1){
    const sets=tab===5?[
     [t('形と色','Shape & color','모양과 색'),[0,22,2,3,4,23]],
@@ -3057,7 +3020,7 @@ function samples(){
   update();root.parentElement.scrollTop=0
  }
  for(const i of [0,4,5,9,6,7,8,1,2,3,10,11])add(nav,'button',tabs[i]).onclick=()=>show(i)
- shuffle.onclick=()=>{active.splice(0,active.length,...randomCostume());category.selectedIndex=0;show(tab)}
+ shuffle.onclick=()=>{active.splice(0,active.length,...randomCostume(Math.random,w.parts));category.selectedIndex=0;show(tab)}
  reset.onclick=()=>{active.fill(0,1);show(tab)}
  show(0)
  let last=0

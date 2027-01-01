@@ -602,3 +602,11 @@ header [data-gain]::after{content:attr(data-gain);position:absolute;top:0;left:5
 #samples #fxPicker>button[aria-pressed=true]{background:#234480;color:white;outline:none}
 #fxPicker small{margin:9px 0}
 #fxPicker [hidden]{display:none!important}
+#studio>div .toSlots{width:100%;background:#ffe668}
+#samples button:disabled{opacity:.55}
+#samples #fxPicker>div{display:grid;grid-template-columns:34% 1fr 1fr;gap:8px 4px;padding:9px 0;border-top:1px solid #a9c6de}
+#samples #fxPicker>div button{background:#fffdf3;padding:6px 1px 9px;border-width:2px;font-size:12px}
+#samples #fxPicker>div button:first-child{grid-row:span 2;background:#93dafa;opacity:1}
+#samples #fxPicker>div button:nth-child(2){grid-column:span 2;background:#ffe668}
+#samples #fxPicker small{display:block;margin:6px 0}
+#studio:has(.toSlots[hidden]){position:static}
