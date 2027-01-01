@@ -1,4 +1,4 @@
-import {studyPool,nextReview,flagMiss,dueWord,recallWeight,growthStep,growthTime,drawGrowth} from './growth.mjs'
+import {memoryState,memoryList,studyPool,nextReview,flagMiss,dueWord,recallWeight,growthStep,growthTime,drawGrowth} from './growth.mjs'
 import {fireTime,fireworks} from './fireworks.mjs'
 import {preview as testEnvironment,storagePrefix} from './environment.mjs'
 import {appearance,appearancePanel,paintTheme} from './appearance.mjs'
@@ -633,7 +633,7 @@ const historyViews=[
  ['ng','誤答',(en?(ko?'오답 · 어려운 순':'Recent mistakes · hardest first'):'直近で間違えた単語・苦手順')],
  ['hinted','ヒント後',(en?(ko?'힌트 후 정답 · 어려운 순':'Matched after a hint · hardest first'):'直近で点滅後に正解した単語・苦手順')]
 ]
-function historyDetail({labels,stats,result}){
+function historyDetail({labels,stats,result,due,ready}){
  const detail=document.createElement('details')
  const summary=document.createElement('summary')
  for(const text of [labels[0],viewing==='custom'?labels[1]:child?reading(...labels,readings):japaneseDisplay(labels[1])]){
@@ -641,14 +641,20 @@ function historyDetail({labels,stats,result}){
   cell.textContent=text
   summary.append(cell)
  }
+ const badge=document.createElement('b')
+ badge.className='memoryBadge'
+ summary.append(badge)
  detail.append(summary)
  const status=document.createElement('small')
  const latest={answered:'通常正解',quick:'即答',hinted:'ヒント後',expired:'時間切れ',ng:'誤答'}[result]||'未回答'
  status.textContent=en?(ko?'최근 결과 · ':'Latest · ')+ui(latest):(child?'さいごの けっか　':stats.some(s=>s.legacy)?'旧版の合算記録　':'直近の結果　')+ui(latest)
  const progress=stats.find(s=>Number.isInteger(s.level)&&s.level>0&&s.level<=15)
  const level=progress?.level??(stats.some(s=>s.ok)?1:0)
+ badge.textContent='Lv.'+level
+ if(ready)badge.classList.add('ready')
  status.textContent+=' · Lv.'+level+(level===15?' 👑':' · '+(progress?.percent||0)+'%')
  if(stats.some(s=>s.checkAt>0))status.textContent+=' · '+(ko?'복습 예정':en?'Review pending':child?'もういちど':'再確認待ち')
+ if(due)status.textContent+='\n'+wording(child?'おさらい':'復習予定','Review','복습 예정')+' '+date(due)
  detail.append(status)
  for(const s of stats){
   const info=document.createElement('small')
@@ -690,9 +696,42 @@ function openAnalysis(){
  modal.classList.add('history')
  analysisView(modal,statsStore,[
   ['全モード',choices.duration[1]],['全難易度',choices.difficulty[1]],['全学習範囲',levels]
- ].map(([name,values])=>[ui(name),values.map(([k,v])=>[k,isCustom(k)?customPrefix()+v:ui(v)])]),openHistory,{high:data.bests,maxCombo:data.comboBests},ui,en,scope,ko)
+ ].map(([name,values])=>[ui(name),values.map(([k,v])=>[k,isCustom(k)?customPrefix()+v:ui(v)])]),openHistory,{high:data.bests,maxCombo:data.comboBests,distribution},ui,en,scope,ko)
  languageTabs(modal.querySelector('.historyTop'),scope,to=>{viewing=to;openAnalysis()},true)
  showStudy()
+}
+function memoryRows(scope,course='*'){
+ const keys=course!=='*'?new Set(courseById(Number(course))[2].split(' ').flatMap(k=>progressKeys[k])):null
+ const visible=scope!=='all'&&(ko||scope==='ko')?new Set(groupsByLanguage[scope].flatMap(([, ,packs])=>packs.split(' ').flatMap(k=>progressKeys[k]))):null
+ const scoped=Object.fromEntries(Object.entries(data.history).filter(([id])=>{
+  const key='0'+id.slice(1)
+  if(keys)return keys.has(key)
+  if(scope==='all')return true
+  if(id.slice(1).startsWith('custom/')!==(scope==='custom'))return false
+  return !visible||visible.has(key)
+ }))
+ const now=Date.now()
+ return studyRows(scoped).filter(row=>keys||scope!=='en'||!/[가-힣]/.test(row.labels[0])).map(row=>
+  Object.assign(row,memoryState(row.stats,data.practice['0'+row.sense],now)))
+}
+function distribution(panel,course){
+ const rows=memoryRows(viewing,course),counts=Array(16).fill(0)
+ for(const row of rows)counts[row.level]++
+ const title=document.createElement('strong'),note=document.createElement('small')
+ title.textContent=wording('現在の記憶レベル','Current memory levels','현재 기억 레벨')+' · '+numberText(rows.length)+wording('組',' pairs','쌍')
+ note.textContent=wording('履歴にある組が対象です。期間・モード・難易度はグラフにのみ適用されます。','Recorded pairs only. Period, mode and difficulty apply to the graph only.','학습 기록에 있는 쌍 기준입니다. 기간, 모드, 난이도는 그래프에만 적용됩니다.')
+ const grid=document.createElement('div')
+ grid.className='memoryGrid'
+ counts.forEach((n,i)=>{
+  const cell=document.createElement('div'),label=document.createElement('small'),count=document.createElement('b')
+  label.textContent='Lv.'+i
+  count.textContent=numberText(n)
+  const pct=rows.length?100*n/rows.length:0
+  cell.append(label,count,document.createTextNode(n&&pct<1?'<1%':Math.round(pct)+'%'))
+  if(n)cell.className='filled'
+  grid.append(cell)
+ })
+ panel.replaceChildren(title,grid,note)
 }
 function openHistory(){
  if(!viewing||viewing==='all'||!modal.classList.contains('history'))viewing=target()
@@ -719,11 +758,37 @@ function openHistory(){
   else if(ko)modal.querySelector('.columns').innerHTML='<span>문제</span><span>짝</span>'
   else if(viewing==='ko')modal.querySelector('.columns').innerHTML=en?'<span>Korean</span><span>Match</span>':child?'<span>かんこくご</span><span>こたえ</span>':'<span>韓国語</span><span>絵・読み・和訳</span>'
  }
- const visiblePairs=ko||viewing==='ko'?new Set(groupsByLanguage[viewing].flatMap(([, ,packs])=>packs.split(' ').flatMap(k=>progressKeys[k]))):null
- const scoped=Object.fromEntries(Object.entries(data.history).filter(([id])=>id.slice(1).startsWith('custom/')===(viewing==='custom')))
- const history=studyRows(scoped).filter(row=>viewing==='custom'||(visiblePairs?visiblePairs.has('0'+JSON.stringify(row.labels)):!/[가-힣]/.test(row.labels[0])))
+ const history=memoryRows(viewing)
+ const controls=document.createElement('div')
+ controls.id='memoryControls'
+ const picker=(title,choices)=>{
+  const el=document.createElement('select')
+  el.setAttribute('aria-label',title)
+  for(const [value,text] of choices)el.add(new Option(text,value))
+  controls.append(el)
+  return el
+ }
+ const dueLabel=wording(child?'おさらい':'復習時期','Due now','복습할 때')
+ const filter=picker(wording('記憶レベル','Memory level','기억 레벨'),[
+  ['all',wording(child?'ぜんぶ':'全レベル','All levels','전체 레벨')],
+  ['due',dueLabel+' ('+history.filter(r=>r.ready).length+')'],
+  ...Array.from({length:16},(_,i)=>[i,'Lv.'+i+' ('+history.filter(row=>row.level===i).length+')'])
+ ])
+ const order=picker(wording('並び順','Sort order','정렬'),[
+  ['default',wording(child?'いつものじゅん':'標準の順序','Default order','기본순')],
+  ['low',wording('Lv. 低い順','Level ↑','낮은 레벨순')],
+  ['high',wording('Lv. 高い順','Level ↓','높은 레벨순')],
+  ['due',wording('復習が早い順','Review date ↑','복습일순')]
+ ])
+ $('filters').after(controls)
+ const levelHeading=document.createElement('span')
+ levelHeading.textContent='Lv.'
+ modal.querySelector('.columns').append(levelHeading)
+ function redraw(){
+ $('filters').replaceChildren()
+ const filtered=memoryList(history,filter.value,'default')
  for(const [key,label,note] of historyViews){
-  const items=reviewList(history,key)
+  const items=memoryList(reviewList(filtered,key),"all",order.value)
   const button=document.createElement('button')
   button.dataset.view=key
   button.textContent=ui(label)
@@ -734,6 +799,8 @@ function openHistory(){
   button.onclick=()=>{
    for(const btn of $('filters').children)btn.setAttribute('aria-pressed',String(btn===button))
    $('historyNote').textContent=child?(key==='all'?'あたらしい じゅん':'にがてな じゅん'):note
+   if(filter.value!=='all'||order.value!=='default')$('historyNote').textContent=wording('該当','Matches','결과')+' '+numberText(items.length)+' · '+wording('緑は復習時期','Green = due','초록색은 복습할 때')
+   list.onscroll=null
    list.replaceChildren()
    list.scrollTop=0
    let cursor=0
@@ -748,12 +815,20 @@ function openHistory(){
     if(list.scrollTop+list.clientHeight>=list.scrollHeight-300)appendPage()
    }
    if(items.length)appendPage()
-   else list.textContent=key==='all'?(en?(ko?'게임을 하면 학습 기록이 여기에 나와요.':'Play a game to see your history here.'):'プレイするとここに記録されます。'):en?(ko?'해당 기록이 없어요.':'No matching records.'):label+'の記録はありません。'
+   else list.textContent=filter.value!=='all'?wording('該当する記録はありません。','No matching records.','해당 기록이 없어요.'):key==='all'?(en?(ko?'게임을 하면 학습 기록이 여기에 나와요.':'Play a game to see your history here.'):'プレイするとここに記録されます。'):en?(ko?'해당 기록이 없어요.':'No matching records.'):label+'の記録はありません。'
    if(data.historyView!==key){data.historyView=key;save()}
   }
  }
  const buttons=[...$('filters').children]
  ;(buttons.find(btn=>btn.dataset.view===data.historyView)||buttons[0]).click()
+ }
+ filter.onchange=()=>{
+  data.historyView='all'
+  if(filter.value==='due')order.value='due'
+  redraw()
+ }
+ order.onchange=redraw
+ redraw()
  showStudy()
 }
 let screenLock=null,requesting=false
@@ -959,6 +1034,8 @@ function rangeSummary(counts,total){
  const n=sessionStudy.firstSolved??0
  const title=ko?'이번 첫 정답':en?'First solves this game':child?'こんかい はじめてとけた':'今回初めて解けた組'
  const unit=ko?'쌍':en?'':child?'くみ':'組'
+ const raised=Object.keys(sessionStudy.raised||{}).length
+ rows='<li class="firstSolved" style="--tone:transparent"><span>'+wording(child?'レベルが あがった':'今回昇格した組','Pairs leveled up','이번에 레벨 업')+'</span><b>'+numberText(raised)+unit+'</b></li>'+rows
  // First solves overlap the status categories, so exclude them from percentages.
  rows='<li class="firstSolved" style="--tone:transparent"><span>'+title+'</span><b>'+numberText(n)+unit+'</b></li>'+rows
  const summary='<footer class="rangeSummary"><b>'+label
@@ -1676,6 +1753,11 @@ function select(b,event){
  const growth=good&&!battle?growthStep({...row,lastWrong:Math.max(a.s.lastWrong||0,b.s.lastWrong||0)},answeredAt,retry,
   recallWeight(a,b,preview?[...blocks,preview]:blocks,data.history,answeredAt,stage)):null
  if(growth&&!retry){
+  if(growth.level>growth.lv){
+   statsStore.growth('promoted')
+   sessionStudy.raised??={}
+   sessionStudy.raised[a.v.sense]=true
+  }
   row.level=growth.level;row.percent=growth.percent
   const check=checks.get(a.v.sense)
   if(check&&Math.max(a.shown||0,b.shown||0)>=check.record.checkAt){
@@ -1774,7 +1856,9 @@ function select(b,event){
    const word=prompt.v,id=word.sense
    const check=checks.get(id)??{word,record:prompt.s}
    const front=word.lang?[...word.links][0]:word
+   const prior=data.history['0'+id]?.level
    flagMiss(check.record,data.history['0'+id],answeredAt,prompt.shown)
+   if(data.history['0'+id]?.level<prior)statsStore.growth('demoted')
    checks.set(id,check)
    writer.mark(check.word)
    if(data.history['0'+id])writer.mark(front)

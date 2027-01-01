@@ -152,3 +152,22 @@ export function studyPool(options,schedule,now,style,random=Math.random){
  if(!due.length)return fresh
  return random()<freshShare[style]?fresh:due
 }
+
+// Each row groups both sides of a pair. Only the front owns level progress.
+export function memoryState(stats,record,now){
+ const progress=stats.find(s=>Number.isInteger(s.level)&&s.level>0&&s.level<=15)
+ const level=progress?.level??(stats.some(s=>s.ok)?1:0)
+ const success=Math.max(...stats.map(s=>s.success||0))
+ const check=Math.max(...stats.map(s=>s.checkAt||0))
+ const due=check||nextReview({level,success,lastWrong:Math.max(...stats.map(s=>s.lastWrong||0)),
+  lastExpired:Math.max(...stats.map(s=>s.lastExpired||0))},record)
+ return {level,percent:level===15?100:progress?.percent||0,due,ready:due>0&&due<=now}
+}
+export function memoryList(rows,filter,order){
+ const items=rows.filter(r=>filter==='all'||(filter==='due'?r.ready:r.level===Number(filter)))
+ if(order==='low'||order==='high'){
+  const sign=order==='low'?1:-1
+  items.sort((a,b)=>sign*(a.level-b.level||a.percent-b.percent))
+ }else if(order==='due')items.sort((a,b)=>(a.due||Infinity)-(b.due||Infinity))
+ return items
+}

@@ -225,8 +225,8 @@ export function studyRows(history){
  const pairs=new Map()
  for(const [id,s] of Object.entries(history)){
   const labels=id.startsWith('0')?[s.label,s.answers]:[s.answers,s.label]
-  const pair=JSON.stringify(labels)
-  if(!pairs.has(pair))pairs.set(pair,{labels,stats:[],time:0,resultTime:0,result:'',priority:0})
+  const pair=id.slice(1).startsWith("custom/")?id.slice(1):JSON.stringify(labels)
+  if(!pairs.has(pair))pairs.set(pair,{sense:id.slice(1),labels,stats:[],time:0,resultTime:0,result:'',priority:0})
   const row=pairs.get(pair)
   row.stats.push(s)
   row.time=Math.max(row.time,s.last||0)
