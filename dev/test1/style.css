@@ -516,3 +516,8 @@ html:is([lang=en],[lang=ko]) #seating label{justify-content:start;gap:8px}
 #movie.pointerInput button:focus{outline:none}
 header [data-gain]{position:relative}
 header [data-gain]::after{content:attr(data-gain);position:absolute;top:0;left:50%;transform:translateX(-50%);background:var(--ink);color:#ffdf47;border-radius:5px;min-width:100%;padding:0 4px;font:bold 12px/15px monospace;pointer-events:none}
+#home:has(#preset:not([hidden])) .menu{gap:clamp(8px,1.25vh,12px)}
+#home:has(#preset:not([hidden])) #logo{max-width:calc(27 * var(--vh))}
+#options.presets button{padding-inline:24px}
+#options.presets button small,#presetHint{display:block;font-size:12px;line-height:1.45;margin-top:4px}
+.resultPreset{display:block;text-align:center;color:#224480;font-size:14px;margin:9px 0}

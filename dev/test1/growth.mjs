@@ -131,3 +131,24 @@ export function dueWord(queue,tiles,now){
  }
  return pick
 }
+
+// Priorities apply only to eligible prompts. Matching partners bypass this filter.
+export const freshShare={balanced:.5,newWords:.8,review:.2}
+export function nextReview(row,record){
+ if(!record&&!row?.success)return 0
+ const level=Number.isInteger(row?.level)&&row.level>0&&row.level<=15?row.level:1
+ const delay=['ng','expired'].includes(record?.result)?retryDelay:intervals[Math.min(level,intervals.length-1)]*1000
+ return Math.max(record?.time||0,row?.success||0,row?.lastWrong||0,row?.lastExpired||0)+delay
+}
+export function studyPool(options,schedule,now,style,random=Math.random){
+ const fresh=[],due=[]
+ for(const v of options){
+  const time=schedule.get(v.sense)
+  if(!time)fresh.push(v)
+  else if(time<=now)due.push(v)
+ }
+ if(style==='custom')return fresh.length||due.length?fresh.concat(due):options
+ if(!fresh.length)return due.length?due:options
+ if(!due.length)return fresh
+ return random()<freshShare[style]?fresh:due
+}
