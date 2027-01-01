@@ -1,3 +1,4 @@
+import {drawsLeft,wardrobe,drawPart,ownsPart,baseLook,pairLooks,randomCostume,costume,goals,rarities,rewardState,bestLevel,courseBadge,memoryState,memoryList,studyPool,nextReview,flagMiss,dueWord,recallWeight,growthStep,growthTime,drawGrowth} from './growth.mjs'
 import {fireTime,fireworks} from './fireworks.mjs'
 import {preview as testEnvironment,storagePrefix} from './environment.mjs'
 import {appearance,appearancePanel,paintTheme} from './appearance.mjs'
@@ -31,17 +32,17 @@ import * as KO from './ko.mjs'
 import {installGuide} from './install.mjs'
 import * as EN from './en.mjs'
 import {languageFor,adultCourses,childCourses,showReadings,reading,guides,labels as childLabels} from './kids.mjs'
-import {englishKorean,kidsKorean,englishKidsKorean,isKoreanPicture,firstCorrect,progressResult,courses,koreanCourses,studyAdvice,buildCourse,japaneseDisplay} from './courses.mjs'
+import {autoGroups,autoPaths,autoDefaults,autoPool,autoProfile,englishKorean,kidsKorean,englishKidsKorean,isKoreanPicture,firstCorrect,progressResult,courses,koreanCourses,studyAdvice,buildCourse,japaneseDisplay} from './courses.mjs'
 import {loadProgress,progressWriter,exportProgress,parseBackup,restoreProgress} from './progress.mjs'
 import {analytics,analysisView,numberText,answerColors} from './analytics.mjs'
 let statsStore,scored=false
-import {beginnerPressure,beginnerSkip,clearBeginnerSkip,beginnerPick,linkCopies,beginnerDraw,beginnerPool,beginnerStart,beginnerAttempt,manualPaces,duelPick,assistedTap,decodeProgress,defaultMix,nearestGlass,warningPeriod,previousPractice,notePractice,soloPicker,config as C,initial,draw,step,match,W,H,line,maxTileHeight,priorityPartner,rescueWord,landing,pairPhase,excludeRecent,retirePair,difficulties,setDifficulty,splitDeck,pairAge,advancePair,pace,pairScore,crowdFactor,studyRows,reviewList} from './engine.mjs'
+import {practiceDefaults,practiceRules,beginnerPressure,beginnerSkip,clearBeginnerSkip,beginnerPick,linkCopies,beginnerDraw,beginnerPool,beginnerStart,beginnerAttempt,manualPaces,duelPick,assistedTap,decodeProgress,defaultMix,nearestGlass,warningPeriod,previousPractice,notePractice,soloPicker,config as C,initial,draw,step,match,W,H,line,maxTileHeight,priorityPartner,rescueWord,landing,pairPhase,excludeRecent,retirePair,difficulties,setDifficulty,splitDeck,pairAge,advancePair,pace,pairScore,crowdFactor,studyRows,reviewList} from './engine.mjs'
 const silverRate=0.01
 const $=id=>document.getElementById(id)
 const modal=$('modal'),field=$('field')
 // Storage stays independent of the service worker's release-specific caches.
 const storageKey=storagePrefix+'drop1'
-const data={history:{},level:1,faceToFace:false,difficulty:'easy',...decodeProgress(localStorage.getItem(storageKey))}
+const data={history:{},level:null,faceToFace:false,difficulty:'beginner',duration:0,...decodeProgress(localStorage.getItem(storageKey))}
 if(!Object.hasOwn(difficulties,data.difficulty))data.difficulty='easy'
 delete data.restrict
 delete data.fall
@@ -80,6 +81,7 @@ data.duelMode??='fixed'
 data.language=languageFor(data.language,navigator.languages?.length?navigator.languages:[navigator.language||'ja'])
 import {telemetry} from './telemetry.mjs'
 const usage=telemetry(data.language)
+data.level??=autoDefaults[data.language]
 const child=data.language==='JPこども'
 const koKids=data.language==='KO-kids'
 const ko=koKids||data.language==='KO'
@@ -111,14 +113,46 @@ const target=()=>targetOf(data.level)
 const primary=ko?(koKids?KO.kidsJapanese:KO.japanese):enKids?EN.kidsCourses:en?EN.englishCourses:child?childCourses(courses):adultCourses(courses)
 const secondary=ko?(koKids?KO.kidsEnglish:KO.english):enKids?englishKidsKorean:en?englishKorean:child?kidsKorean:koreanCourses
 const groupsByLanguage=ko?{ja:primary,english:secondary,...(koKids?{hangul:KO.hangul}:{})}:{en:primary,ko:secondary}
+const autoCourses=new Map()
+const autoLabel=ko?'맞춤 학습':en?'Auto':'おまかせ'
+for(const [scope,list] of Object.entries(groupsByLanguage)){
+ const id=autoGroups[data.language][scope]
+ const path=autoPaths[id].map(n=>list.find(r=>r[0]===n))
+ const row=[id,autoLabel,path.map(r=>r[2]).join(' ')]
+ autoCourses.set(id,{path,row})
+ groupsByLanguage[scope]=[row,...list]
+}
+const automatic=()=>autoCourses.has(data.level)
+// A pair shared by multiple courses (e.g. P1 and J1) counts only at its first stage.
+function autoStages(id){
+ const route=autoCourses.get(id)
+ if(!route.stages){
+  const seen=new Set()
+  route.stages=route.path.map(row=>progressKeys[row[2]].filter(key=>{
+   if(seen.has(key))return false
+   seen.add(key)
+   return true
+  }))
+ }
+ return route.stages
+}
+function estimate(id){
+ const path=autoCourses.get(id).path
+ const result=autoProfile(autoStages(id),data.practice,data.history,kidsLanguage(data.language))
+ const {index}=result
+ const name=path[index][1]
+ const description=wording(child?'いまは「'+name+'」が ちゅうしん':'現在：'+name+'が中心','Current focus: '+name,'현재 학습 중심: '+name)
+ return {...result,name,description}
+}
+let autoIndex=0
 if(custom.visible)groupsByLanguage.custom=customNames()
 const ranges=Object.values(groupsByLanguage).flat()
 const customPrefix=()=>ko?"맞춤: ":en?"Custom: ":"カスタム: "
-const rangeName=()=>(isCustom(data.level)?customPrefix():"")+(ranges.find(([id])=>id===data.level)??courses.find(([id])=>id===data.level))[1]
+const rangeName=()=>automatic()?autoPrefix()+autoLabel:(isCustom(data.level)?customPrefix():"")+(ranges.find(([id])=>id===data.level)??courses.find(([id])=>id===data.level))[1]
 const ui=text=>ko?KO.labels[text]??text:en?EN.labels[text]??text:child?childLabels[text]??text:text
-const kanaGame=()=>[15,16,103,104,105,403,404,501].includes(data.level)
-const courseById=id=>[...customNames(),...KO.courses,...courses,...koreanCourses,...englishKorean,...kidsKorean,...englishKidsKorean,...EN.englishCourses,...EN.kidsOnly].find(([key])=>key===id)
-const columns=()=>isCustom(data.level)?customColumns:ko?KO.columns(data.level):target()==='ko'?(en?['Korean',isKoreanPicture(data.level)?'Picture':'English']:[child?'かんこくご':'韓国語',isKoreanPicture(data.level)?(child?'え':'絵・読み'):child?'ひらがな':'日本語']):en?(kanaGame()?['Picture','Name']:EN.guidedKana(data.level)?['Picture','Kana']:EN.isKanji(data.level)?['Kanji','Reading']:['English','Japanese']):kanaGame()?['え','なまえ']:child?['えいご','にほんご']:['英単語','和訳']
+const kanaGame=(level=data.level)=>[15,16,103,104,105,403,404,501].includes(level)
+const courseById=id=>autoCourses.get(id)?.row??[...customNames(),...KO.courses,...courses,...koreanCourses,...englishKorean,...kidsKorean,...englishKidsKorean,...EN.englishCourses,...EN.kidsOnly].find(([key])=>key===id)
+const columns=()=>automatic()?wording(['おもて','うら'],['Front','Back'],['앞면','뒷면']):isCustom(data.level)?customColumns:ko?KO.columns(data.level):target()==='ko'?(en?['Korean',isKoreanPicture(data.level)?'Picture':'English']:[child?'かんこくご':'韓国語',isKoreanPicture(data.level)?(child?'え':'絵・読み'):child?'ひらがな':'日本語']):en?(kanaGame()?['Picture','Name']:EN.guidedKana(data.level)?['Picture','Kana']:EN.isKanji(data.level)?['Kanji','Reading']:['English','Japanese']):kanaGame()?['え','なまえ']:child?['えいご','にほんご']:['英単語','和訳']
 let readings
 $('language').textContent='🌐 '+data.language
 $('language').onclick=()=>openLanguage()
@@ -134,9 +168,9 @@ function openLanguage(back=()=>modal.close()){
    data.levels[data.language]=data.level
    data.difficultyByLanguage[data.language]=data.difficulty
    const saved=data.difficultyByLanguage[id]
-   data.difficulty=Object.hasOwn(difficulties,saved)?saved:kidsLanguage(id)?'beginner':'easy'
+   data.difficulty=Object.hasOwn(difficulties,saved)?saved:'beginner'
    data.language=id
-   data.level=data.levels[id]??(id==='KO'?401:id==='KO-kids'?601:id==='EN-kids'?105:id==='EN'?101:id==='JP'?31:15)
+   data.level=data.levels[id]??autoDefaults[id]
    save()
    if(kidsLanguage(id)&&usage.eligible){
     for(const button of $('options').children)button.disabled=true
@@ -209,10 +243,15 @@ function languageTabs(anchor,current,select,all=false){
  }
  anchor.after(tabs)
 }
+function autoPrefix(){
+ if(ko)return {ja:'일본어',english:'영어',hangul:'한글'}[target()]+' / '
+ if(target()==='ko')return en?'KO / ':child?'かんこくご／':'韓国語／'
+ return en?(enKids?'EN & JP / ':'JP / '):child?'かな・えいご／':'英語／'
+}
 function bindChoice(button,key,back=()=>modal.close()){
  const [title,options]=choices[key]
  button.setAttribute('aria-haspopup','dialog')
- const prefix=key==='level'&&isCustom(data.level)?customPrefix():key==='level'&&en&&target()==='ko'&&!/^(Hangul|Korean|All Korean)/.test(rangeName())?'KO / ':key==='level'&&jp?(target()==='ko'?(data.level>=206&&data.level<=211?'韓国語／':''):'英語／'):''
+ const prefix=key==='level'&&automatic()?autoPrefix():key==='level'&&isCustom(data.level)?customPrefix():key==='level'&&en&&target()==='ko'&&!/^(Hangul|Korean|All Korean)/.test(rangeName())?'KO / ':key==='level'&&jp?(target()==='ko'?(data.level>=206&&data.level<=211?'韓国語／':''):'英語／'):''
  const valueLabel=options.find(([v])=>v===data[key])[1]
  button.innerHTML='<span></span><span class="value"></span>'
  button.firstChild.textContent=ui(title)
@@ -225,7 +264,7 @@ function bindChoice(button,key,back=()=>modal.close()){
     data.targets??={}
     data.targets[data.language+target()]=data.level
     const last=data.targets[data.language+to]??(jp?data.targets[to]:null)
-    data.level=ranges.some(([id])=>id===last&&targetOf(id)===to)?last:jp&&to==='en'?31:groupsByLanguage[to][0][0]
+    data.level=ranges.some(([id])=>id===last&&targetOf(id)===to)?last:groupsByLanguage[to][0][0]
     save()
     bindChoice(button,key,back)
     button.click()
@@ -254,7 +293,13 @@ function bindChoice(button,key,back=()=>modal.close()){
     option.append(desc)
    }
    if(key==='level'&&value===44)option.className='fullHighSchool'
-   if(key==='level'&&packCounts){
+   if(key==='level'&&autoCourses.has(value)&&progressKeys){
+    option.className='fullHighSchool autoCourse'
+    const desc=document.createElement('small')
+    desc.textContent=versus?wording('対戦は学習履歴を使わずに出題','Matches do not use study history','대전에서는 학습 기록을 사용하지 않아요'):estimate(value).description
+    option.textContent='⭐ '+label+(en?' · ':'・')+wording(child?'じどうで えらぶよ':'習熟度に合わせて出題','Adapts to your progress','실력에 맞춰 출제')
+    option.append(desc)
+   }else if(key==='level'&&packCounts){
     const desc=document.createElement('small')
     const parts=courseById(value)[2].split(' ')
     desc.textContent=parts.reduce((sum,k)=>sum+packCounts[k],0).toLocaleString('ja-JP')+(en?(ko?'쌍':' pairs'):child?' くみ':' 組')
@@ -267,6 +312,15 @@ function bindChoice(button,key,back=()=>modal.close()){
      bar.setAttribute('role','img')
      bar.setAttribute('aria-label',entries.map(([k,name])=>ui(name)+' '+counts[k]+(en?(ko?'쌍':' pairs'):'組')).join('、'))
      option.append(bar)
+     const {rank,missing}=courseBadge(parts.flatMap(k=>progressKeys[k]),data.history)
+     if(rank){
+      const badge=document.createElement('span')
+      badge.className='courseBadge rank'+rank
+      const name=wording(['','ブロンズ','シルバー','ゴールド','マスター'],['','Bronze','Silver','Gold','Master'],['','브론즈','실버','골드','마스터'])[rank]
+      badge.textContent=['','🥉','🥈','🥇','👑'][rank]+name
+      if(missing)badge.textContent+=' · Lv.'+[0,1,2,4,6][rank]+wording('未達',' ',' 미달 ')+numberText(missing)+wording('組',' left','쌍')
+      option.append(badge)
+     }
     }
    }
    option.setAttribute('aria-pressed',value===data[key])
@@ -370,9 +424,41 @@ $('help').addEventListener('click',()=>{
  modal.querySelector('.popupBody').append(guide)
 })
 data.mix??={...defaultMix}
+data.rules=practiceRules(data.rules??{})
+const customRules=()=>data.preset==='custom'?data.rules:practiceDefaults
+function staged(){
+ const group=battle?'difficulty':customRules().group
+ return group==='difficulty'?beginner():group==='on'
+}
 const mixNames={fresh:'新規単語',quick:'即答',answered:'通常正解',expired:'時間切れ',ng:'誤答',hinted:'ヒント後正解'}
 const installation=installGuide({modal,popup,settings,en,child,ko})
 const wording=(ja,eng,kr)=>ko?kr:en?eng:ja
+const presetTitle=wording(child?'だしかた':'出題方針','Practice','출제 방식')
+const presets={
+ balanced:[wording('バランス','Balanced','균형'),wording(child?'あたらしい ことばと おさらいを はんぶんずつ':'新しい単語と復習を半分ずつ','Mix new pairs and reviews equally.','새 단어와 복습을 반반씩 섞어요.')],
+ newWords:[wording(child?'あたらしく':'新出優先','New first','새 단어 우선'),wording(child?'あたらしい ことばを たくさん':'新しい単語を約8割に','Aim for 80% new pairs.','새 단어를 약 80% 출제해요.')],
+ review:[wording(child?'おさらい':'定着優先','Review first','복습 우선'),wording(child?'おぼえた ことばを もういちど':'復習時期を迎えた単語を約8割に','Aim for 80% reviews when due.','복습할 때가 된 단어를 약 80% 출제해요.')],
+ custom:[wording('カスタム','Custom','맞춤'),wording('出題優先度と練習方法を調整','Tune priorities and practice rules','출제 비중과 연습 방식 조절')]
+}
+if(!Object.hasOwn(presets,data.preset))data.preset=Object.keys(defaultMix).some(k=>data.mix[k]!==defaultMix[k])?'custom':'balanced'
+function usePreset(id){
+ data.preset=id
+ $('preset').firstChild.textContent=presetTitle
+ $('preset').lastChild.textContent=presets[id][0]
+}
+usePreset(data.preset)
+$('preset').onclick=()=>{
+ popup(presetTitle,'<div id="options" class="presets"></div><small id="presetHint"></small>',{'戻る':()=>modal.close()})
+ for(const [id,[name,note]] of Object.entries(presets)){
+  const button=document.createElement('button'),desc=document.createElement('small')
+  button.setAttribute('aria-pressed',id===data.preset)
+  desc.textContent=note
+  button.append(name,desc)
+  button.onclick=()=>{usePreset(id);save();if(id==='custom')customPractice();else modal.close()}
+  $('options').append(button)
+ }
+ $('presetHint').textContent=wording(child?'ことばが すくないときは ほかの ことばも でるよ。':'割合は両方の候補があるときの目安です。ビギナーでは練習する単語を選ぶときに使います。','Ratios apply when both groups are available. In Beginner, this guides the choice of practice words.','두 종류가 모두 있을 때의 비율이에요. 첫걸음에서는 연습 단어를 고를 때 적용해요.')
+}
 const friendButton=()=>copyButton(wording(child?'ともだちに おしえる（URLをコピー）':'友達へ紹介する（URLをコピー）','Invite a friend (copy URL)','친구에게 소개하기 (URL 복사)'),'https://pairwords.xyz/')
 const tagButton=(label,tag)=>copyButton(label+' '+tag,tag)
 function copyButton(title,value){
@@ -397,8 +483,76 @@ function copyButton(title,value){
  }
  return button
 }
+function ruleControls(){
+ const panel=document.createElement('div')
+ panel.id='practiceRules'
+ const t=wording
+ const title=document.createElement('h3')
+ title.textContent=t(child?'れんしゅうの しかた':'カスタムの練習設定','Custom practice','맞춤 연습 설정')
+ panel.append(title)
+ const controls={}
+ function add(key,label,items){
+  const line=document.createElement('label'),select=document.createElement('select')
+  controls[key]=select
+  select.dataset.rule=key
+  for(const [value,text] of items)select.add(new Option(text,value))
+  select.onchange=()=>{
+   data.rules[key]=items[select.selectedIndex][0]
+   if(['copies','width','adaptive','pace'].includes(key))data.rules.group='on'
+   usePreset('custom');refresh();save()
+  }
+  line.append(label,select);panel.append(line)
+ }
+ add('early',t('復習の前倒し','Early review','복습 앞당기기'),[[0,t('原則なし','Avoid','기본 시점')],[25,'25%'],[50,'50%']])
+ const earlyNote=document.createElement('small')
+ earlyNote.textContent=t('前倒しは出題だけに適用。履歴の復習予定と昇格基準は変わりません。','Early review changes when pairs can appear. Review dates and level requirements stay the same.','앞당기기는 출제에만 적용돼요. 복습 예정일과 승급 기준은 유지돼요.')
+ panel.append(earlyNote)
+ add('group',t(child?'すこしずつ':'段階練習','Small groups','단계별 연습'),[['difficulty',t('難易度に従う','By difficulty','난이도에 따라')],['on','ON'],['off','OFF']])
+ const help=document.createElement('small')
+ help.textContent=t(child?'オンにすると すこしずつ おぼえるよ。':'通常はビギナーで段階練習を使います。以下の変更で、どの難易度でも空の盤面から段階練習を始めます。','By default only Beginner uses small groups. Editing the options below enables them at any difficulty, starting with an empty board.','기본은 첫걸음에서만 단계별로 연습해요. 아래 항목을 바꾸면 모든 난이도에서 빈 보드로 단계별 연습을 시작해요.')
+ panel.append(help)
+ const counts=Array.from({length:6},(_,i)=>[i+1,String(i+1)])
+ add('copies',t(child?'おなじ ブロック':'同じブロックの上限','Copies per side','같은 블록 최대'),[[1,t('重複なし','No duplicates','중복 없음')],...counts.slice(1)])
+ add('adaptive',t('語数の自動調整','Adapt group size','단어 수 조절'),[[true,'ON'],[false,'OFF']])
+ add('width',t('練習語数','Group size','연습 단어 수'),counts)
+ add('pace',t('新出ペース','New word pace','새 단어 속도'),[['slow',t('ゆっくり','Slow','느리게')],['normal',t('標準','Standard','보통')],['fast',t('速め','Fast','빠르게')]])
+ const hint=document.createElement('small')
+ panel.append(hint)
+ function refresh(){
+  for(const [key,select] of Object.entries(controls))select.value=String(data.rules[key])
+  hint.textContent=data.rules.adaptive?t('練習語数を上限に、1種類から調整します。','Start with one word and grow up to the group size.','한 단어부터 설정한 수까지 조절해요.'):t('練習語数を固定します。復習語は別枠です。','Fixed group size. Reviews are extra.','연습 단어 수는 고정되며 복습은 별도예요.')
+ }
+ refresh()
+ $('priority').append(panel)
+ return refresh
+}
+function customPractice(){
+ popup(presets.custom[0],'<div id="priority"><h3>'+(en?(ko?'출제 비중｜혼자 하기':'Solo priorities'):child?'でやすさ｜ひとりのとき':'出題優先度｜ひとり用')+'</h3><div id="mix"></div><small id="mixNote"></small></div>',{'戻る':()=>$('preset').onclick()})
+ const sliders=[]
+ function refresh(){
+  const total=Object.values(data.mix).reduce((sum,w)=>sum+w,0)
+  for(const [key,input,output] of sliders){
+   input.value=data.mix[key]
+   output.textContent=input.value+'　'+(total?(100*input.value/total).toFixed(1)+'%':'—')
+  }
+  $('mixNote').textContent=en?(ko?'숫자가 클수록 자주 나와요. 모두 0이면 기본값을 사용해요. 내려앉기 전에 맞히면 즉답이에요.':'Higher values make these pairs appear more often. Set all to zero to use the defaults. Early means matched before landing.'):child?'すうじが おおきいほど よく でるよ。':(total?'重み 0〜10 と配分の目安。':'全項目が0のため標準配分を使います。')+'直近の結果で分類します。即答は着地前、通常正解は着地後からヒント前です。出せる分類に配分し、候補がなければ他の単語で補います。ペアの補充と同じゲーム内の再出題は別枠です。'
+ }
+ for(const [key,name] of Object.entries(mixNames)){
+  const label=document.createElement('label'),input=document.createElement('input'),output=document.createElement('output')
+  input.type='range';input.min=0;input.max=10;input.step=1;input.setAttribute('aria-label',ui(name))
+  input.oninput=()=>{data.mix[key]=Number(input.value);usePreset('custom');refresh();save()}
+  sliders.push([key,input,output])
+  label.append(ui(name),input,output);$('mix').append(label)
+ }
+ refresh()
+ const refreshRules=ruleControls()
+ const defaults=document.createElement('button')
+ defaults.textContent=child?'もとに もどす':(en?(ko?'출제 비중 초기화':'Reset priorities'):'出題優先度を初期値に戻す')
+ defaults.onclick=()=>{data.mix={...defaultMix};data.rules={...practiceDefaults};refreshRules();usePreset('custom');refresh();save()}
+ $('priority').append(defaults)
+}
 function settings(){
- popup('設定','<button id="settingsLanguage"></button><div id="priority"><h3>'+(en?(ko?'출제 비중｜혼자 하기':'Solo priorities'):child?'でやすさ｜ひとりのとき':'出題優先度｜ひとり用')+'</h3><div id="mix"></div><small id="mixNote"></small></div><div id="sourceRow"></div>')
+ popup('設定','<button id="settingsLanguage"></button><div id="sourceRow"></div>')
  $('settingsLanguage').textContent='🌐 '+(en?(ko?'언어':'Language'):child?'ことば':'言語')+'　'+data.language
  $('settingsLanguage').onclick=()=>openLanguage(settings)
  installation.addSettings($('settingsLanguage'))
@@ -427,29 +581,6 @@ function settings(){
   stop=soundPanel($('audioPanel'),sound,ko?2:en?1:0,child||enKids)
   modal.addEventListener('close',stop,{once:true})
  }
- const sliders=[]
- function refresh(){
-  const total=Object.values(data.mix).reduce((sum,w)=>sum+w,0)
-  for(const [key,input,output] of sliders){
-   input.value=data.mix[key]
-   output.textContent=input.value+'　'+(total?(100*input.value/total).toFixed(1)+'%':'—')
-  }
-  $('mixNote').textContent=en?(ko?'숫자가 클수록 자주 나와요. 모두 0이면 기본값을 사용해요. 내려앉기 전에 맞히면 즉답이에요.':'Higher values make these pairs appear more often. Set all to zero to use the defaults. Early means matched before landing.'):child?'すうじが おおきいほど よく でるよ。':(total?'重み 0〜10 と配分の目安。':'全項目が0のため標準配分を使います。')+'直近の結果で分類します。即答は着地前、通常正解は着地後からヒント前です。出せる分類に配分し、候補がなければ他の単語で補います。ペアの補充と同じゲーム内の再出題は別枠です。'
- }
- for(const [key,name] of Object.entries(mixNames)){
-  const label=document.createElement('label'),input=document.createElement('input'),output=document.createElement('output')
-  input.type='range';input.min=0;input.max=10;input.step=1;input.setAttribute('aria-label',ui(name))
-  input.oninput=()=>{data.mix[key]=Number(input.value);refresh();save()}
-  sliders.push([key,input,output])
-  label.append(ui(name),input,output);$('mix').append(label)
- }
- refresh()
- const defaults=document.createElement('button')
- defaults.textContent=child?'もとに もどす':(en?(ko?'출제 비중 초기화':'Reset priorities'):'出題優先度を初期値に戻す')
- defaults.onclick=()=>{data.mix={...defaultMix};refresh();save()}
- const exception=document.createElement('small')
- exception.textContent=wording(child?'（はじめて は べつの ルールだよ）':'（ビギナーモードは別ルールが適用されます）','Beginner uses separate rules.','첫걸음에는 별도 규칙이 적용됩니다.')
- $('priority').append(exception,defaults)
  const sourceButton=document.createElement('button')
  sourceButton.textContent=(child?'きょうざいについて':(en?(ko?'학습 자료 출처 및 이용 조건':'Sources & licenses'):'教材の出典・ライセンス'))
  sourceButton.onclick=showSources
@@ -606,7 +737,7 @@ const historyViews=[
  ['ng','誤答',(en?(ko?'오답 · 어려운 순':'Recent mistakes · hardest first'):'直近で間違えた単語・苦手順')],
  ['hinted','ヒント後',(en?(ko?'힌트 후 정답 · 어려운 순':'Matched after a hint · hardest first'):'直近で点滅後に正解した単語・苦手順')]
 ]
-function historyDetail({labels,stats,result}){
+function historyDetail({labels,stats,result,due,ready}){
  const detail=document.createElement('details')
  const summary=document.createElement('summary')
  for(const text of [labels[0],viewing==='custom'?labels[1]:child?reading(...labels,readings):japaneseDisplay(labels[1])]){
@@ -614,10 +745,20 @@ function historyDetail({labels,stats,result}){
   cell.textContent=text
   summary.append(cell)
  }
+ const badge=document.createElement('b')
+ badge.className='memoryBadge'
+ summary.append(badge)
  detail.append(summary)
  const status=document.createElement('small')
  const latest={answered:'通常正解',quick:'即答',hinted:'ヒント後',expired:'時間切れ',ng:'誤答'}[result]||'未回答'
  status.textContent=en?(ko?'최근 결과 · ':'Latest · ')+ui(latest):(child?'さいごの けっか　':stats.some(s=>s.legacy)?'旧版の合算記録　':'直近の結果　')+ui(latest)
+ const progress=stats.find(s=>Number.isInteger(s.level)&&s.level>0&&s.level<=15)
+ const level=progress?.level??(stats.some(s=>s.ok)?1:0)
+ badge.textContent='Lv.'+level
+ if(ready)badge.classList.add('ready')
+ status.textContent+=' · Lv.'+level+(level===15?' 👑':' · '+(progress?.percent||0)+'%')
+ if(stats.some(s=>s.checkAt>0))status.textContent+=' · '+(ko?'복습 예정':en?'Review pending':child?'もういちど':'再確認待ち')
+ if(due)status.textContent+='\n'+wording(child?'おさらい':'復習予定','Review','복습 예정')+' '+date(due)
  detail.append(status)
  for(const s of stats){
   const info=document.createElement('small')
@@ -659,9 +800,42 @@ function openAnalysis(){
  modal.classList.add('history')
  analysisView(modal,statsStore,[
   ['全モード',choices.duration[1]],['全難易度',choices.difficulty[1]],['全学習範囲',levels]
- ].map(([name,values])=>[ui(name),values.map(([k,v])=>[k,isCustom(k)?customPrefix()+v:ui(v)])]),openHistory,{high:data.bests,maxCombo:data.comboBests},ui,en,scope,ko)
+ ].map(([name,values])=>[ui(name),values.map(([k,v])=>[k,isCustom(k)?customPrefix()+v:ui(v)])]),openHistory,{high:data.bests,maxCombo:data.comboBests,distribution},ui,en,scope,ko)
  languageTabs(modal.querySelector('.historyTop'),scope,to=>{viewing=to;openAnalysis()},true)
  showStudy()
+}
+function memoryRows(scope,course='*'){
+ const keys=course!=='*'?new Set(courseById(Number(course))[2].split(' ').flatMap(k=>progressKeys[k])):null
+ const visible=scope!=='all'&&(ko||scope==='ko')?new Set(groupsByLanguage[scope].flatMap(([, ,packs])=>packs.split(' ').flatMap(k=>progressKeys[k]))):null
+ const scoped=Object.fromEntries(Object.entries(data.history).filter(([id])=>{
+  const key='0'+id.slice(1)
+  if(keys)return keys.has(key)
+  if(scope==='all')return true
+  if(id.slice(1).startsWith('custom/')!==(scope==='custom'))return false
+  return !visible||visible.has(key)
+ }))
+ const now=Date.now()
+ return studyRows(scoped).filter(row=>keys||scope!=='en'||!/[가-힣]/.test(row.labels[0])).map(row=>
+  Object.assign(row,memoryState(row.stats,data.practice['0'+row.sense],now)))
+}
+function distribution(panel,course){
+ const rows=memoryRows(viewing,course),counts=Array(16).fill(0)
+ for(const row of rows)counts[row.level]++
+ const title=document.createElement('strong'),note=document.createElement('small')
+ title.textContent=wording('現在の記憶レベル','Current memory levels','현재 기억 레벨')+' · '+numberText(rows.length)+wording('組',' pairs','쌍')
+ note.textContent=wording('履歴にある組が対象です。期間・モード・難易度はグラフにのみ適用されます。','Recorded pairs only. Period, mode and difficulty apply to the graph only.','학습 기록에 있는 쌍 기준입니다. 기간, 모드, 난이도는 그래프에만 적용됩니다.')
+ const grid=document.createElement('div')
+ grid.className='memoryGrid'
+ counts.forEach((n,i)=>{
+  const cell=document.createElement('div'),label=document.createElement('small'),count=document.createElement('b')
+  label.textContent='Lv.'+i
+  count.textContent=numberText(n)
+  const pct=rows.length?100*n/rows.length:0
+  cell.append(label,count,document.createTextNode(n&&pct<1?'<1%':Math.round(pct)+'%'))
+  if(n)cell.className='filled'
+  grid.append(cell)
+ })
+ panel.replaceChildren(title,grid,note)
 }
 function openHistory(){
  if(!viewing||viewing==='all'||!modal.classList.contains('history'))viewing=target()
@@ -688,11 +862,37 @@ function openHistory(){
   else if(ko)modal.querySelector('.columns').innerHTML='<span>문제</span><span>짝</span>'
   else if(viewing==='ko')modal.querySelector('.columns').innerHTML=en?'<span>Korean</span><span>Match</span>':child?'<span>かんこくご</span><span>こたえ</span>':'<span>韓国語</span><span>絵・読み・和訳</span>'
  }
- const visiblePairs=ko||viewing==='ko'?new Set(groupsByLanguage[viewing].flatMap(([, ,packs])=>packs.split(' ').flatMap(k=>progressKeys[k]))):null
- const scoped=Object.fromEntries(Object.entries(data.history).filter(([id])=>id.slice(1).startsWith('custom/')===(viewing==='custom')))
- const history=studyRows(scoped).filter(row=>viewing==='custom'||(visiblePairs?visiblePairs.has('0'+JSON.stringify(row.labels)):!/[가-힣]/.test(row.labels[0])))
+ const history=memoryRows(viewing)
+ const controls=document.createElement('div')
+ controls.id='memoryControls'
+ const picker=(title,choices)=>{
+  const el=document.createElement('select')
+  el.setAttribute('aria-label',title)
+  for(const [value,text] of choices)el.add(new Option(text,value))
+  controls.append(el)
+  return el
+ }
+ const dueLabel=wording(child?'おさらい':'復習時期','Due now','복습할 때')
+ const filter=picker(wording('記憶レベル','Memory level','기억 레벨'),[
+  ['all',wording(child?'ぜんぶ':'全レベル','All levels','전체 레벨')],
+  ['due',dueLabel+' ('+history.filter(r=>r.ready).length+')'],
+  ...Array.from({length:16},(_,i)=>[i,'Lv.'+i+' ('+history.filter(row=>row.level===i).length+')'])
+ ])
+ const order=picker(wording('並び順','Sort order','정렬'),[
+  ['default',wording(child?'いつものじゅん':'標準の順序','Default order','기본순')],
+  ['low',wording('Lv. 低い順','Level ↑','낮은 레벨순')],
+  ['high',wording('Lv. 高い順','Level ↓','높은 레벨순')],
+  ['due',wording('復習が早い順','Review date ↑','복습일순')]
+ ])
+ $('filters').after(controls)
+ const levelHeading=document.createElement('span')
+ levelHeading.textContent='Lv.'
+ modal.querySelector('.columns').append(levelHeading)
+ function redraw(){
+ $('filters').replaceChildren()
+ const filtered=memoryList(history,filter.value,'default')
  for(const [key,label,note] of historyViews){
-  const items=reviewList(history,key)
+  const items=memoryList(reviewList(filtered,key),"all",order.value)
   const button=document.createElement('button')
   button.dataset.view=key
   button.textContent=ui(label)
@@ -703,6 +903,8 @@ function openHistory(){
   button.onclick=()=>{
    for(const btn of $('filters').children)btn.setAttribute('aria-pressed',String(btn===button))
    $('historyNote').textContent=child?(key==='all'?'あたらしい じゅん':'にがてな じゅん'):note
+   if(filter.value!=='all'||order.value!=='default')$('historyNote').textContent=wording('該当','Matches','결과')+' '+numberText(items.length)+' · '+wording('緑は復習時期','Green = due','초록색은 복습할 때')
+   list.onscroll=null
    list.replaceChildren()
    list.scrollTop=0
    let cursor=0
@@ -717,12 +919,21 @@ function openHistory(){
     if(list.scrollTop+list.clientHeight>=list.scrollHeight-300)appendPage()
    }
    if(items.length)appendPage()
-   else list.textContent=key==='all'?(en?(ko?'게임을 하면 학습 기록이 여기에 나와요.':'Play a game to see your history here.'):'プレイするとここに記録されます。'):en?(ko?'해당 기록이 없어요.':'No matching records.'):label+'の記録はありません。'
+   else list.textContent=filter.value!=='all'?wording('該当する記録はありません。','No matching records.','해당 기록이 없어요.'):key==='all'?(en?(ko?'게임을 하면 학습 기록이 여기에 나와요.':'Play a game to see your history here.'):'プレイするとここに記録されます。'):en?(ko?'해당 기록이 없어요.':'No matching records.'):label+'の記録はありません。'
    if(data.historyView!==key){data.historyView=key;save()}
   }
  }
  const buttons=[...$('filters').children]
  ;(buttons.find(btn=>btn.dataset.view===data.historyView)||buttons[0]).click()
+ }
+ filter.onchange=()=>{
+  data.historyView='all'
+  if(filter.value==='due')order.value='due'
+  redraw()
+ }
+ if(['low','high','due'].includes(data.historyOrder))order.value=data.historyOrder
+ order.onchange=()=>{data.historyOrder=order.value;save();redraw()}
+ redraw()
  showStudy()
 }
 let screenLock=null,requesting=false
@@ -802,7 +1013,7 @@ function verbLayout(el,meaning,suffix){
  return {w:Math.ceil(wrap?Math.max(mainWidth,noteWidth):mainWidth+noteWidth)+16,h:wrap?maxTileHeight:46}
 }
 function standardLayout(el,v){
- if(kanaGame()&&!v.lang){
+ if(kanaGame(v.sourceCourse)&&!v.lang){
   el.textContent=v.label
   el.style.fontSize='28px'
   el.style.lineHeight='34px'
@@ -841,7 +1052,8 @@ function tileLayout(el,v){
   if(width>155)el.style.fontSize=Math.floor(16*155/width)+'px'
   return {w:Math.ceil(Math.max(36,Math.min(width,155)))+20,h:lines.length===1?46:maxTileHeight}
  }
- if(!v.lang&&EN.guidedKana(ko?data.level-300:data.level)&&v.label.includes(' ')){
+ const source=v.sourceCourse??data.level
+ if(!v.lang&&EN.guidedKana(ko?source-300:source)&&v.label.includes(' ')){
   const [picture,sound]=v.label.split(' ')
   const note=document.createElement('small')
   note.textContent=sound
@@ -854,7 +1066,7 @@ function tileLayout(el,v){
   const textWidth=Math.ceil(ctx.measureText(sound).width)
   return {w:(stacked?Math.max(iconWidth,textWidth):iconWidth+textWidth+4)+18,h:stacked?maxTileHeight:46}
  }
- if((isKoreanPicture(data.level)||data.level===601)&&v.lang){
+ if((isKoreanPicture(source)||source===601)&&v.lang){
   const [picture,hint]=v.label.split(' ')
   el.textContent=picture
   el.style.fontSize='26px'
@@ -886,7 +1098,7 @@ function make(v){
  el.className='tile'+(v.lang?' jp':'')
  const {w,h}=tileLayout(el,v)
  el.style.width=w-2+'px';el.style.height=h-2+'px'
- const b={el,v,w,h,y:0,rest:false,mistakes:0}
+ const b={el,v,w,h,y:0,rest:false,mistakes:0,shown:Date.now()}
  el.onpointerdown=e=>{if(e.isPrimary&&e.button===0){e.stopPropagation();select(b,e)}}
  el.onclick=e=>{e.stopPropagation();if(e.detail===0)select(b)}
  return b
@@ -901,6 +1113,13 @@ function learn(v,result){
  if(firstCorrect(data.history,data.practice,key,result))sessionStudy.firstSolved=(sessionStudy.firstSolved??0)+1
  if(result!=='ng')sessionStudy[result]++
  notePractice(data.practice,v,result)
+ if(automatic()){
+  const recent=sessionStudy.autoRecent??=[]
+  recent.push(result!=='ng'&&result!=='expired')
+  if(recent.length>6)recent.shift()
+  if(v.band>=autoIndex||result==='ng'||result==='expired')autoIndex=estimate(data.level).index
+ }
+ scheduleWord(v)
  if(beginnerState&&beginnerState.memory[v.sense])data.practice[key].mastered=beginnerState.memory[v.sense].mastered
  writer.mark(v,true)
 }
@@ -927,6 +1146,8 @@ function rangeSummary(counts,total){
  const n=sessionStudy.firstSolved??0
  const title=ko?'이번 첫 정답':en?'First solves this game':child?'こんかい はじめてとけた':'今回初めて解けた組'
  const unit=ko?'쌍':en?'':child?'くみ':'組'
+ const raised=Object.keys(sessionStudy.raised||{}).length
+ rows='<li class="firstSolved" style="--tone:transparent"><span>'+wording(child?'レベルが あがった':'今回昇格した組','Pairs leveled up','이번에 레벨 업')+'</span><b>'+numberText(raised)+unit+'</b></li>'+rows
  // First solves overlap the status categories, so exclude them from percentages.
  rows='<li class="firstSolved" style="--tone:transparent"><span>'+title+'</span><b>'+numberText(n)+unit+'</b></li>'+rows
  const summary='<footer class="rangeSummary"><b>'+label
@@ -962,7 +1183,7 @@ function adviceCard(){
   beginner()&&beginnerState?.expanded&&ok>=15&&ok/attempts>=.85?
   (en?(ko?'잘했어요! 쉬움에서 더 많은 낱말을 만나 봐요.':'Great work! Try Easy to practice more words.'):child?'いいね！「かんたん」にも ちょうせんしてみよう！':'いい調子です！イージーで、もっとたくさんの単語に挑戦してみましょう！'):
   beginner()?(ko?'같은 범위에서 각 짝을 떨어지기 전에 여러 번 맞혀 봐요.':en?'Stay on this course and try matching each pair several times before it lands.':child?'おなじ くみを なんども おちるまえに そろえてみよう！':'この範囲で繰り返し練習しましょう。どのペアも着地前に何度も消せるようになるのが目標です。'):''
- const message=tip||(ko?KO.advice(ok,ng,hinted,expired,improved):en?EN.advice(ok,ng,hinted,expired,improved):child?(ok?'よくできたね！ こたえあわせも してみよう。':'こたえあわせで ペアを みてみよう！'):studyAdvice({level:data.level,difficulty:data.difficulty,ok,ng,expired,hinted,quick,seen,total,independent}))
+ const message=automatic()?estimate(data.level).description:tip||(ko?KO.advice(ok,ng,hinted,expired,improved):en?EN.advice(ok,ng,hinted,expired,improved):child?(ok?'よくできたね！ こたえあわせも してみよう。':'こたえあわせで ペアを みてみよう！'):studyAdvice({level:data.level,difficulty:data.difficulty,ok,ng,expired,hinted,quick,seen,total,independent}))
  const progress=improved?'前回苦戦した'+numberText(improved)+'組に、今回はヒントなしで正解！ ':
   first?'新しく'+numberText(first)+'組に挑戦しました！ ':''
  return '<aside class="advice"><b>★ '+(en?(ko?'학습 도움말':'Study tip'):child?'ひとこと': '学習アドバイス')+'</b><div class="adviceLine">'+(child||en?'':progress)+message+'</div>'+rangeSummary(counts,total)+'</aside>'
@@ -1095,7 +1316,7 @@ function updateDanger(over){
 function aim(){
  dangerDirty=true
  if(!preview)return
- const pos=landing(preview.w,preview.h,blocks)
+ const pos=landing(preview.w,preview.h,blocks,null,supports)
  preview.entryCount=entryCount(preview.h)
  preview.pos=pos
  preview.x=pos?.x??preview.x??0
@@ -1104,9 +1325,33 @@ function aim(){
  rail.classList.toggle('right',preview.x+preview.w/2>W/2)
 }
 let currentLook,beginnerState=null
-const chooseStudy=options=>practice?practice.choose(options,sequence):duelPick(options)
+const schedule=new Map(),retiredReviews=new Map()
+function reopenPair(word){
+ const mate=[...word.links][0]
+ for(const v of [word,mate]){
+  v.solved.clear()
+  if(!deck[v.lang].includes(v))deck[v.lang].push(v)
+ }
+ retiredReviews.delete(word.sense)
+}
+function releaseReviews(now){
+ for(const [sense,word] of retiredReviews){
+  if(schedule.get(sense)<=now&&!checks.has(sense))reopenPair(word)
+ }
+}
+function scheduleWord(v){
+ const key='0'+v.sense
+ schedule.set(v.sense,nextReview(data.history[key],data.practice[key],customRules().early))
+}
+function studyOptions(options){
+ if(!automatic())return studyPool(options,schedule,Date.now(),data.preset)
+ return autoPool(options,autoIndex,schedule,data.practice,sessionStudy.autoRecent||[],data.preset,kidsLanguage(data.language))
+}
+const chooseStudy=options=>battle?duelPick(options):practice?practice.choose(studyOptions(options),sequence):duelPick(studyOptions(options))
 const chooseBeginner=(options,preferNew=false)=>{
  if(battle)return duelPick(options)
+ if(data.preset==='custom')return chooseStudy(options)
+ options=studyOptions(options)
  const result=v=>progressResult(data.practice,'0'+v.sense)
  if(preferNew){
   const fresh=options.filter(v=>!result(v))
@@ -1132,22 +1377,46 @@ function refreshCopies(){
   t.phase=null;t.period=null;t.el.classList.remove('warning')
  }
 }
+const checks=new Map()
+function checkPrompt(){
+ if(battle||!checks.size)return null
+ const tiles=wordTiles()
+ // Complete the pending question before introducing any other review.
+ const waiting=tiles.find(t=>t.checkPrompt&&!t.frozen&&!tiles.some(u=>match(t.v,u.v)))
+ if(waiting)return {word:[...waiting.v.links][0]}
+ if(danger()||unpairedDrops>=2||tiles.some(t=>t.checkPrompt&&!t.frozen))return null
+ const word=dueWord(checks,tiles,Date.now())
+ if(!word)return null
+ // Reopen only this pair if the cycle already retired it.
+ if(!beginnerState&&word.solved.size)reopenPair(word)
+ return {word,checkPrompt:true}
+}
 function beginCycle(pool){
+ checks.clear()
+ schedule.clear()
+ retiredReviews.clear()
+ if(!battle)for(const word of pool[0])scheduleWord(word)
+ if(!battle)for(const face of pool)for(const word of face){
+  const record=data.history[word.lang+word.sense]
+  if(record?.checkAt>0)checks.set(word.sense,{word,record})
+ }
  // Reuse the original objects so words still on the board retain their
  // translations, exclusions and duel ownership across the cycle boundary.
  fullDeck=pool
  deck=beginnerState?beginnerPool(pool,beginnerState):pool
  for(const face of deck)for(const word of face)word.solved.clear()
- practice=battle||beginner()?null:soloPicker(pool,data.practice,Date.now(),Math.random,Object.values(data.mix).some(Boolean)?data.mix:defaultMix,true)
+ const mix=data.preset==='custom'&&Object.values(data.mix).some(Boolean)?data.mix:defaultMix
+ practice=battle||beginner()&&data.preset!=='custom'?null:soloPicker(pool,data.practice,Date.now(),Math.random,mix,true)
 }
 function reserve(){
  if(preview===chosen&&chosen)clear()
  preview?.el.remove()
- let result
- if(beginnerState){
+ if(!battle&&!beginnerState)releaseReviews(Date.now())
+ let result=checkPrompt()
+ if(!result&&beginnerState){
   beginnerPressure(beginnerState,1-freeBoard())
   result={word:beginnerDraw(deck,wordTiles(),beginnerState,next,Math.random,fullDeck,unpairedDrops)}
- }else{
+ }else if(!result){
   const board=boardWords()
   const rescue=priorityPartner(deck,board,next,ages(),excluded,unpairedDrops,danger())
   const drawNext=lang=>draw(deck[lang],board,false,ages(),excluded,chooseStudy)
@@ -1168,6 +1437,7 @@ function reserve(){
  const word=result.word
  preview=word?make(word):null
  if(!preview){generation.held++;return}
+ preview.checkPrompt=!!result.checkPrompt
  preview.fallback=result.fallback
  if((!beginnerState||sequence>1)&&Math.random()<silverRate){
   if(active)sound.cue('rare')
@@ -1213,7 +1483,7 @@ function spawn(skipped=false){
  b.el.classList.remove('waitingWord')
  b.y=0
  place(b,b.pos)
- step(blocks,0)
+ step(blocks,0,0,supports)
  if(b.fallback)generation.fallback++
  if(skipped&&beginnerState&&!lesson)beginnerSkip(beginnerState,elapsed)
  next=1-b.v.lang;reserve();save();return true
@@ -1235,7 +1505,7 @@ function penalize(tile,count){
 }
 function dropPenalties(){
  while(pending.length){
-  const {w,h}=pending[0],pos=landing(w,h,blocks)
+  const {w,h}=pending[0],pos=landing(w,h,blocks,null,supports)
   if(!pos||pos.y<0)return
   pending.shift()
   glassBlock({w,h,x:pos.x,y:Math.min(0,pos.y)})
@@ -1278,7 +1548,7 @@ function focusLesson(kind,tiles,text){
  document.body.classList.add('teaching')
  field.classList.add('teaching')
  for(const b of tiles)b.el.classList.add('focusTile')
- if(isCustom(data.level)&&kind==='basic')text=ko?'짝이 되는 블록을 눌러 보세요!':en?'Tap the matching pair!':'ペアになるブロックをタップしよう！'
+ if((automatic()||isCustom(data.level))&&kind==='basic')text=ko?'짝이 되는 블록을 눌러 보세요!':en?'Tap the matching pair!':'ペアになるブロックをタップしよう！'
  else if(ko)text=kind==='basic'?KO.hint(data.level):KO.guides[kind]??text
  else if(target()==='ko'&&kind==='basic')text=en?(isKoreanPicture(data.level)?'Match the Korean word to its picture!':'Match Korean and English words!'):child?(isKoreanPicture(data.level)?'えと かんこくごを あわせよう！':'かんこくごと ひらがなを あわせよう！'):isKoreanPicture(data.level)?'絵に合う韓国語をタップしよう！':'韓国語と日本語のペアをタップしよう！'
  else if(en)text=kind==='basic'?EN.courseHint(data.level):EN.guides[kind]??text
@@ -1306,6 +1576,7 @@ function endLesson(){
 }
 const introGuides=['basic','early']
 function lessonKey(){
+ if(automatic())return 'auto'+data.level
  if(isCustom(data.level))return 'custom'
  if(ko)return 'koUI'+(kanaGame()||data.level===601?'Picture':data.level<405?'Kana':data.level<=418?'Kanji':target())
  if(target()==='ko')return isKoreanPicture(data.level)?'koPicture':'koWords'
@@ -1593,17 +1864,53 @@ function select(b,event){
  sound.cue(!good?'miss':combo%5===0?'combo':a.phase==='warning'||b.phase==='warning'?'hinted':stage?'quick':'correct')
  points+=gained
  const celebrate=good&&!reducedMotion.matches
- replay?.outcome(elapsed,a,b,good,gained,celebrate?combo:0)
+ const answeredAt=Date.now()
+ const retry=a.mistakes>0||b.mistakes>0
+ const row=(a.v.lang?b:a).s
+ const growth=good&&!battle?growthStep({...row,lastWrong:Math.max(a.s.lastWrong||0,b.s.lastWrong||0)},answeredAt,retry,
+  recallWeight(a,b,preview?[...blocks,preview]:blocks,data.history,answeredAt,stage)):null
+ if(growth&&sessionStudy){
+  // Store the chosen animation on the replay event, not in a global renderer.
+  growth.looks=pairLooks(wardrobe(data))
+  growth.distinct=true
+ }
+ if(growth&&!retry){
+  row.peakLevel=Math.max(bestLevel(row),growth.level)
+  if(growth.level>growth.lv){
+   statsStore.growth('promoted')
+   sessionStudy.raised??={}
+   sessionStudy.raised[a.v.sense]=true
+  }
+  row.level=growth.level;row.percent=growth.percent;row.carry=growth.carry
+  const check=checks.get(a.v.sense)
+  if(check&&Math.max(a.shown||0,b.shown||0)>=check.record.checkAt){
+   delete check.record.checkAt
+   delete check.record.confirmed
+   checks.delete(a.v.sense)
+   writer.mark(check.word)
+  }
+ }
+ replay?.outcome(elapsed,a,b,good,gained,celebrate?combo:0,celebrate?growth:null)
  if(celebrate){
   if(!sparks.isConnected){bursts=[];field.append(sparks)}
-  const rect=({x,y,w,h})=>({x,y,w,h})
-  bursts.push({pair:[rect(a),rect(b)],combo,start:elapsed})
+  const rect=({x,y,w,h,v,rare})=>({x,y,w,h,side:v.lang,rare})
+  if(growth&&!meters.isConnected)rail.after(meters)
+  const pair=[rect(a),rect(b)]
+  bursts.push({growth,pair,combo,start:elapsed})
+  if(growth)for(const tile of pair)if(tile.y>=0)supports.push({...tile,until:elapsed+growthTime})
   if(bursts.length>6)bursts.shift()
  }
  const msg=document.createElement('div')
  msg.className='pop';msg.textContent=good?'+'+numberText(gained):child?'× とうめい＋1':en?(ko?'× 유리 +1':'× Glass +1'):'× 透明＋1'
  msg.style.left=Math.min(b.x,235)+'px';msg.style.top=Math.max(50,b.y)+'px'
- field.append(msg);setTimeout(()=>msg.remove(),660)
+ if(growth&&celebrate){
+  const label=$('score').parentElement
+  label.dataset.gain=msg.textContent
+  clearTimeout(gainTimer)
+  gainTimer=setTimeout(()=>delete label.dataset.gain,600)
+  msg.textContent=''
+ }else field.append(msg)
+ setTimeout(()=>msg.remove(),660)
  if(good){
   const slow=lesson?.kind==='glass'
   if(!a.rare&&!b.rare){data.lessons.basic=true;if(en||target()==='ko')data.lessons[lessonKey()]=true;if(kanaGame())data.lessons.kana=true}
@@ -1632,19 +1939,21 @@ function select(b,event){
    msg.textContent+=en?(ko?' 속도 증가!':' Faster!'):'　速度UP'
    msg.style.left=Math.min(b.x,158)+'px'
   }
-  const answeredAt=Date.now()
+  if(msg.textContent&&!msg.isConnected)field.append(msg)
   const hinted=a.phase==='warning'||b.phase==='warning'
   const result=hinted?'hinted':stage?'quick':'answered'
   statsStore.event(result,a.v.sense)
   // Scoring and analytics count taps. Practice keeps the mistake until a fresh draw.
-  const retry=a.mistakes>0||b.mistakes>0
   if(!retry){
    // Hinted matches count as normal successes, including for mastery.
    trackAttempt(a.v.sense,result==='quick')
    learn(a.v.lang?b.v:a.v,result)
    record(hinted?groups.slow:groups[result],a,b)
   }
-  if(!beginnerState)deck=retirePair(deck,a.v,b.v)
+  if(!beginnerState){
+   deck=retirePair(deck,a.v,b.v)
+   if(!battle)retiredReviews.set(a.v.sense,a.v)
+  }
   blocks=blocks.filter(t=>t!==a&&t!==b)
   for(const t of [a,b]){
    t.el.remove()
@@ -1657,13 +1966,26 @@ function select(b,event){
    t.s.ok++;t.s.answerKind=result;t.s.success=answeredAt;t.s.ms+=early?0:elapsed-t.since
   }
   if(beginnerState)refreshCopies()
-  step(blocks,0)
+  step(blocks,0,0,supports)
   if(!preview||(!beginnerState&&!deck[preview.v.lang].includes(preview.v)))reserve()
   else aim()
  }else{
   ng++
   trackAttempt(null,false,[a.v.sense,b.v.sense])
   statsStore.event('wrong',a.v.sense,b.v.sense)
+  const prompt=b.phase==='warning'?b:a
+  if(!battle&&!prompt.frozen&&!prompt.mistakes&&
+     [...blocks,preview].some(t=>t&&!t.glass&&!t.frozen&&match(prompt.v,t.v))){
+   const word=prompt.v,id=word.sense
+   const check=checks.get(id)??{word,record:prompt.s}
+   const front=word.lang?[...word.links][0]:word
+   const prior=data.history['0'+id]?.level
+   flagMiss(check.record,data.history['0'+id],answeredAt,prompt.shown)
+   if(data.history['0'+id]?.level<prior)statsStore.growth('demoted')
+   checks.set(id,check)
+   writer.mark(check.word)
+   if(data.history['0'+id])writer.mark(front)
+  }
   for(const t of [a,b]){
    if(t.frozen)continue // Review cannot replace a timeout.
    learn(t.v,'ng')
@@ -1790,10 +2112,19 @@ const sparks=document.createElement('canvas')
 sparks.width=W*2;sparks.height=(H+78)*2
 sparks.style.cssText='position:absolute;pointer-events:none;left:0;top:-78px;width:360px;height:728px;z-index:3'
 sparks.setAttribute('aria-hidden','true')
-let bursts=[]
+const meters=sparks.cloneNode()
+meters.style.zIndex='auto'
+let gainTimer,bursts=[],supports=[]
 function render(){
  if(bursts.length){
-  bursts=bursts.filter(e=>sparks.isConnected&&elapsed>=e.start&&elapsed-e.start<fireTime(e.combo))
+  bursts=bursts.filter(e=>sparks.isConnected&&elapsed>=e.start&&elapsed-e.start<Math.max(e.growth?growthTime:0,fireTime(e.combo)))
+  if(meters.isConnected){
+   const g=meters.getContext('2d')
+   g.setTransform(2,0,0,2,0,156)
+   g.clearRect(0,-78,W,H+78)
+   for(const e of bursts)drawGrowth(g,e.pair,e.growth,elapsed-e.start,currentLook.colors)
+   if(!bursts.length)meters.remove()
+  }
   const ctx=sparks.getContext('2d')
   ctx.setTransform(2,0,0,2,0,156)
   ctx.clearRect(0,-78,W,H+78)
@@ -1840,9 +2171,11 @@ function advance(now){
  last=now
  // Substep long frames without letting the outgoing player exceed the turn limit.
  while(active&&!lesson&&elapsed<until){
-  const dt=Math.min(100,until-elapsed)
+  // End the physics slice exactly at a face reveal's expiry, even on slow frames.
+  const end=Math.min(elapsed+100,until,supports[0]?.until??Infinity)
+  const dt=end-elapsed
   statsStore.time(dt)
-  elapsed=Math.min(until,elapsed+dt)
+  elapsed=end
   if(!battle&&elapsed>=limit){
    render();finish(en?data.duration+(ko?'분 성공!':' minutes cleared!'):data.duration+'分間クリア！');return
   }
@@ -1862,14 +2195,18 @@ function simulate(dt){
   if(!preview&&!beginnerState)reserve()
   const moving=blocks.some(b=>!b.rest)
   // A stationary stack only changes on placement or removal (step(...,0)).
-  const over=moving?step(blocks,dt/1000,currentPace().speed):blocks.some(b=>b.y<line)
+  const over=moving?step(blocks,dt/1000,currentPace().speed,supports):blocks.some(b=>b.y<line)
   if(moving&&sound.config.choices.land!=='-'){
    for(const tile of blocks)if(tile.rest&&!tile.soundLanded){
     tile.soundLanded=true
     if(tile.landed)sound.cue('land')
    }
   }
-  if(moving&&preview&&(entryCount(preview.h)!==preview.entryCount||blocks.every(b=>b.rest)))aim()
+  if(supports.length&&supports[0].until<=elapsed){
+   while(supports.length&&supports[0].until<=elapsed)supports.shift()
+   aim()
+   recordFrame(true)
+  }else if(moving&&preview&&(entryCount(preview.h)!==preview.entryCount||blocks.every(b=>b.rest)))aim()
   if(moving&&over&&blocks.every(t=>t.rest))dangerDirty=true
   updateDanger(over)
   // Extra words use the normal deck and entry checks, with a separate timer.
@@ -1890,6 +2227,7 @@ const labels=en?['P1','P2']:['先攻','後攻']
 let battle=null,versus=false,waiting=false,remainingWait=0
 function mode(value){
  versus=value
+ $('preset').hidden=value
  $('duration').hidden=value
  $('duelMode').hidden=!value
  $('solo').setAttribute('aria-pressed',String(!value))
@@ -2006,6 +2344,7 @@ function recoverPause(saved,all){
   beginCycle(all)
   sessionStudy={...saved.study,before:new Map(saved.study.before)}
   restore(unpackBoard(saved.board,all))
+  if(!beginnerState)for(const v of all[0])if(v.solved.size)retiredReviews.set(v.sense,v)
  }
  syncScreen()
  pauseMenu()
@@ -2034,15 +2373,15 @@ async function loadGame(saved){
   popup('教材を準備中','<p id="loadingPack">'+(en?(ko?'잠시만 기다려 주세요…':'One moment…'):child?'ちょっと まってね':'しばらくお待ちください')+'</p>',{'タイトルへ':cancel})
   const token=$('loadingPack')
   try{
-   const needsReading=KO.needsReading(level)
+   const needsReading=KO.needsReading(level)||autoPaths[level]?.some(KO.needsReading)
    const readings=needsReading?await fetch('packs/ko-ja-readings.json').then(r=>r.json()):null
-   const packs=await Promise.all(parts.map(async key=>{
+   const packs=await Promise.all(parts.map(async (key,index)=>{
     if(isCustom(level))return custom.items.find(x=>x.id===level).rows
     const response=await fetch('packs/'+key+'.json')
     if(!response.ok)throw Error()
     const pack=await response.json()
     if(pack.length!==packCounts[key])throw Error()
-    if(level>=400)return KO.localizePack(pack,readings)
+    if(level>=400)return KO.localizePack(pack,KO.needsReading(autoCourses.get(level)?.path[index][0]??level)?readings:null)
     return pack
    }))
    if(!modal.open||$('loadingPack')!==token)return
@@ -2077,6 +2416,7 @@ function begin(saved=null){
  $('playRange').textContent=rangeName()
  $('playDifficulty').textContent=' / '+ui(difficulties[data.difficulty].label)
  scored=false
+ if(!versus)syncEffects()
  sessionStudy=versus?null:{before:new Map(),firstSolved:0,quick:0,answered:0,hinted:0,expired:0}
  statsStore.start(versus?null:data.duration,data.difficulty,data.level)
  durationLimit=!versus&&[5,10].includes(data.duration)?data.duration*60000:Infinity
@@ -2099,18 +2439,19 @@ function begin(saved=null){
  else{newBoard(all);recordFrame(true);resume()}
 }
 function newBoard(pool){
+ supports=[];bursts=[]
  guideAfter=0
  chosen=answer=null;rail.classList.remove('critical')
  field.replaceChildren(rail);preview=null;blocks=[];groups=Object.fromEntries(Object.keys(categories).map(key=>[key,new Map()]))
  pending=[];unpairedDrops=sequence=elapsed=next=ok=ng=points=combo=maxCombo=locked=0;due=currentPace().interval
  beginnerState=null
  beginCycle(pool)
- if(beginner()){
-  beginnerState=beginnerStart(pool,chooseBeginner,beginnerKnown)
+ if(staged()){
+  beginnerState=beginnerStart(pool,chooseBeginner,beginnerKnown,battle?practiceDefaults:customRules())
   deck=beginnerPool(pool,beginnerState)
   excluded=null
  }
- const opening=beginner()?[]:initial(deck,deck[0].length<40,practice?.choose??duelPick)
+ const opening=beginnerState?[]:initial(deck,deck[0].length<40,chooseStudy)
  if(isCustom(data.level)&&opening.length>6)opening.splice(6)
  const easy=data.difficulty==='easy'
  if(easy){
@@ -2239,6 +2580,145 @@ function reportPlay(outcome){
   quick_count:sessionStudy.quick,recovered_count:improved,new_count:first,
   seen_pct:Math.round(100*seen/total),independent_pct:Math.round(100*independent/total)})
 }
+const hairNames=()=>wording('なし|金髪|リーゼント|七三分け|アフロ|キャップ|中折れ帽|ニット帽|猫耳|リボン|ヘッドホン|コック帽|はちまき|ティアラ|バンダナ|ロング|ボブ|お団子|三つ編み|ツインテール|外ハネ|ポニーテール|ウェーブ|ベリーショート|センター分け|カーリー|まとめ髪|ドレッド|編み込み|パーマ|姫カット|モヒカン|花飾り|探偵|画家|研究者|スポーツ選手|犬|うさぎ|キツネ|パンダ|妖精|魔法使い|天使|悪魔','None|Blond|Pompadour|Side part|Afro|Cap|Fedora|Beanie|Cat ears|Bow|Headset|Chef|Headband|Tiara|Bandana|Long|Bob|Double buns|Braids|Pigtails|Flipped ends|Ponytail|Waves|Crop|Center part|Curly|Updo|Locs|Crown braid|Perm|Hime cut|Mohawk|Flowers|Detective|Artist|Scientist|Athlete|Dog|Rabbit|Fox|Panda|Fairy|Wizard|Angel|Devil','없음|금발|리젠트|가르마|아프로|야구모자|중절모|비니|고양이 귀|리본|헤드폰|요리사|머리띠|티아라|반다나|긴 생머리|단발|양갈래 번|땋은 머리|트윈테일|바깥 컬|포니테일|웨이브|짧은 머리|가르마|곱슬|올림머리|드레드|땋은 왕관|펌|히메컷|모히칸|꽃장식|탐정|화가|과학자|운동선수|강아지|토끼|여우|판다|요정|마법사|천사|악마').split('|')
+const effectNames=()=>wording(['きらめく星','ハート','演出なし','シャボン玉','桜吹雪'],['Twinkling stars','Hearts','No overlay','Bubbles','Cherry blossoms'],['반짝이는 별','하트','연출 없음','비눗방울','벚꽃비'])
+const giftTitle=wording('プレゼント','Gifts','선물')
+$('gift').onclick=gifts
+function giftBadge(){
+ const n=data.drawQueue.length
+ $('gift').classList.toggle('pending',n>0)
+ $('gift').setAttribute('aria-label',giftTitle+' · '+n)
+}
+function drawTutorial(parent){
+ if(!data.drawQueue.length||data.lessons.gift)return
+ const tip=document.createElement('div')
+ tip.className='movieTip'
+ tip.setAttribute('role','status')
+ tip.textContent=wording(
+  '🎁 学習目標を達成するとガチャが引けます。タイトル右上の🎁から「パーツガチャ」を開こう！ 表情や髪型、お気に入り枠が当たります。あとで引いても大丈夫です。',
+  '🎁 Reach learning goals to earn draws. Open the gift at the top right of the title screen and choose Part draw for faces, hairstyles or favorite slots. You can draw later, too!',
+  '🎁 학습 목표를 달성하면 뽑기 기회가 생겨요. 타이틀 오른쪽 위 🎁에서 파츠 뽑기를 열어 표정, 머리 모양, 즐겨찾기 슬롯을 얻으세요. 나중에 뽑아도 돼요!')
+ parent.append(tip)
+ data.lessons.gift=true
+ save()
+}
+function gifts(){
+ popup(giftTitle,'<div id="giftHub"></div>')
+ const hub=$('giftHub')
+ drawTutorial(hub)
+ function button(title,action){
+  const el=document.createElement('button')
+  el.textContent=title;el.onclick=action;hub.append(el)
+ }
+ button(wording('🎁 パーツガチャ','🎁 Part draw','🎁 파츠 뽑기')+' × '+data.drawQueue.length,()=>{
+  popup(giftTitle,'<div id="drawScreen"></div>',{'戻る':gifts})
+  $('drawScreen').append(effectReward())
+ })
+ button(wording('表情と着せ替え','Face studio','표정과 꾸미기'),samples)
+ const hint=document.createElement('small')
+ hint.textContent=wording('正解したときのブロックの表情をアレンジできるよ！','Customize the faces blocks show when you match them!','정답을 맞혔을 때 나오는 블록의 표정을 꾸며 보세요!')
+ hub.lastElementChild.append(hint)
+}
+
+function cleanRetiredParts(look){
+ if(look[2]>=8)look[2]=0
+ if(look[3]===14)look[3]=0
+ if(look[10]===3)look[10]=0
+}
+function syncEffects(){
+ if(data.studioLook)cleanRetiredParts(data.studioLook)
+ data.effectIds??=[]
+ const w=wardrobe(data)
+ const state=rewardState(data.history,data.effectProgress,data.effectProgress?0:data.effectIds.length)
+ data.effectProgress=state.earned
+ data.drawQueue??=[]
+ data.drawQueue.length=Math.min(data.drawQueue.length,drawsLeft(w))
+ state.tickets=state.tickets.slice(0,drawsLeft(w)-data.drawQueue.length)
+ data.drawQueue.push(...state.tickets)
+ giftBadge()
+ return state
+}
+function effectReward(){
+ const {values,earned}=syncEffects()
+ save()
+ const t=wording
+ const labels=t(['最高レベル','語彙の拡大','短期記憶','中期記憶','長期記憶','記憶の定着','総合育成'],['Top level','Vocabulary','Short-term','Mid-term','Long-term','Retention','Total levels'],['최고 레벨','어휘 확장','단기 기억','중기 기억','장기 기억','기억 정착','레벨 합계'])
+ const {label:partName,tabs}=partLabels()
+ const w=wardrobe(data)
+ const panel=document.createElement('div')
+ panel.className='effectReward'
+ function add(parent,tag,text=''){
+  const el=document.createElement(tag)
+  el.textContent=text;parent.append(el)
+  return el
+ }
+ add(panel,'b',t('🎁 パーツガチャ','🎁 Part draw','🎁 파츠 뽑기'))
+ const actions=add(panel,'div'),prizes=add(panel,'div')
+ prizes.setAttribute('aria-live','polite')
+ function controls(){
+  actions.replaceChildren()
+  const n=data.drawQueue.length
+  add(actions,'small',t('パーツ','Parts','파츠')+' '+w.parts.length+'/200 · '+tabs[11]+' '+w.slots.length+'/20')
+  if(!n)return
+  add(actions,'strong',t('あと'+n+'回引けます','Draws left · '+n,'남은 횟수 '+n))
+  const buttons=add(actions,'div')
+  buttons.className='drawActions'
+  function button(label,count){
+   const btn=add(buttons,'button',label)
+   btn.onclick=()=>{
+    const ids=[]
+    while(ids.length<count&&data.drawQueue.length){
+     const id=drawPart(w,data.drawQueue[0])
+     if(!id)break
+     data.drawQueue.shift();ids.push(id)
+    }
+    save();giftBadge();controls();prizes.replaceChildren()
+    const colors=appearance(child||enKids).colors
+    for(const effect of ids){
+     const card=add(prizes,'div')
+     card.className='drawPrize'
+     if(effect.plus){
+      add(card,'strong',t('お気に入り枠','Favorite slots','즐겨찾기 슬롯')+' +'+effect.plus)
+      continue
+     }
+     const {rank,slot,id}=effect,look=baseLook()
+     look[slot]=id
+
+     add(card,'strong',rarities[rank]+' · '+tabs[slot]+' · '+partName(slot,id))
+     const canvas=add(card,'canvas')
+     canvas.width=368;canvas.height=104
+     const g=canvas.getContext('2d')
+     g.scale(2,2)
+     const start=performance.now()
+     function paint(now){
+      if(!canvas.isConnected)return
+      const time=(now-start)/2
+      g.clearRect(0,0,184,52)
+      drawGrowth(g,[0,1].map(side=>({side,x:side*94,y:1,w:90,h:50})),{look,lv:1,from:0,to:100,level:2},740+Math.min(310,time),colors)
+      if(time<310)requestAnimationFrame(paint)
+     }
+     requestAnimationFrame(paint)
+    }
+    add(prizes,'small',t('表情と着せ替えで使えます','Available in Face studio','표정과 꾸미기에서 사용할 수 있어요'))
+   }
+  }
+  button(t('1回引く','Draw one','한 번 뽑기'),1)
+  if(n>1)button(t('まとめて × ','Draw × ','뽑기 × ')+Math.min(10,n),Math.min(10,n))
+ }
+ controls()
+ add(panel,'small',earned.every((n,i)=>n===goals[i].length)?t('全目標達成！','All goals reached!','모든 목표 달성!'):t('どれかひとつ達成するたびに1回！','One draw per milestone!','목표 하나를 달성할 때마다 한 번!'))
+ labels.forEach((label,i)=>{
+  const target=goals[i][earned[i]]
+  const row=add(panel,'div')
+  row.className='drawRow'
+  const title=label+(i>0&&i<6?' Lv.'+[0,1,3,7,11,15][i]+'+':'')
+  add(row,'span',title)
+  add(row,'span',numberText(values[i])+(target?' / '+numberText(target):' ✓'))
+  const bar=add(row,'progress')
+  bar.max=target||1;bar.value=target?values[i]:1;bar.setAttribute('aria-label',title)
+ })
+ return panel
+}
 function finish(title='ゲームオーバー'){
  discardPause()
  if(battle)return turnEnd(true)
@@ -2258,11 +2738,21 @@ function finish(title='ゲームオーバー'){
  recordFrame(true)
  if(replay)resultClips=replay.finish(maxCombo)
  replay=null
- popup(title,card+adviceCard()+award(points)+award(maxCombo,'',true)+recap(groups),{'正解モード':review,'再挑戦':start,'タイトルへ':home})
+ const policy=presetTitle+' · '+presets[data.preset][0]
+ popup(title,card+'<div class="resultPreset">'+policy+'</div>'+adviceCard()+award(points)+award(maxCombo,'',true)+recap(groups),{'正解モード':review,'再挑戦':start,'タイトルへ':home})
+ const rewards=syncEffects()
+ sessionStudy.draws??=rewards.tickets.length
+ save()
+ const notice=document.createElement('div')
+ notice.className='effectReward'
+ const n=sessionStudy.draws
+ notice.textContent=wording('🎁 今回の獲得 · ガチャ '+n+'回','🎁 Draws earned · '+n,'🎁 이번에 획득한 뽑기 · '+n)
+ modal.querySelector('.resultPreset').after(notice)
+ drawTutorial(notice)
  const invite=friendButton()
  invite.id='inviteFriend'
  if(resultClips)modal.querySelector('.advice').append(movieButton(resultClips,{language:data.language,en,ko,kids:child||enKids,custom:isCustom(data.level),resumed:reopened,
-  hud:{colors:currentLook.colors,text:currentLook.text,background:currentLook.background,language:data.language,mode:ui(choices.duration[1].find(([id])=>id===data.duration)[1]),
+  hud:{preset:presets[data.preset][0],presetTitle,colors:currentLook.colors,text:currentLook.text,background:currentLook.background,language:data.language,mode:ui(choices.duration[1].find(([id])=>id===data.duration)[1]),
    labels:ko?['언어','학습 범위','난이도','모드']:en?['Language','Course','Difficulty','Mode']:child?['ことば','はんい','むずかしさ','モード']:['言語','学習範囲','難易度','モード'],
    width:$('boardInfo').offsetWidth,aspect:Math.min(innerWidth,innerHeight)/Math.max(innerWidth,innerHeight),limit:durationLimit,score:$('score').parentElement.firstChild.textContent,count:$('speed').textContent,
    time:$('timeTitle').textContent,cancel:cancelSelection.textContent,difficulty:$('playDifficulty').textContent,
@@ -2396,6 +2886,16 @@ let conflicts,senses
 function makeDeck(){
  if(isCustom(data.level))return customDeck(custom.items.find(x=>x.id===data.level))
  const deck=buildCourse(data.level,loaded.packs,conflicts,senses)
+ if(automatic()){
+  const path=autoCourses.get(data.level).path
+  const bands=new Map()
+  autoStages(data.level).forEach((keys,i)=>{for(const key of keys)bands.set(key,i)})
+  for(const face of deck)for(const v of face){
+   v.band=bands.get('0'+v.sense)
+   v.sourceCourse=path[v.band][0]
+  }
+  autoIndex=versus?0:estimate(data.level).index
+ }
  return child&&target()!=='ko'?showReadings(deck,readings):deck
 }
 $('level').disabled=true
@@ -2409,6 +2909,8 @@ Promise.all(['conflicts.json','senses.json','packs/counts.json','packs/progress.
   const db=await statsStore.connection()
   await loadProgress(db,data)
   writer=progressWriter(db,data,storageWarning)
+  syncEffects()
+  $('gift').disabled=false
  }catch{
   popup('学習記録を開けません',(ko?'다른 게임 탭을 닫고 저장 공간을 확인한 뒤 새로고침하세요.':en?'Close other game tabs, check browser storage and reload.':'ほかのタブのゲームを閉じ、保存設定と空き容量を確認してから再読み込みしてください。'),{'再読み込み':()=>location.reload()})
   return
@@ -2456,6 +2958,7 @@ Promise.all(['conflicts.json','senses.json','packs/counts.json','packs/progress.
   for(const key of Object.keys(choices))if(key!=='level'||returnLevel==null)bindChoice($(key),key)
   await loadGame(saved)
  }else if(!modal.open){
+  if(testEnvironment&&location.hash==="#faces"){samples();return}
   installation.start()
   if(usage.shouldAskOnLaunch()){
    const ask=()=>{if(usage.undecided&&!modal.open&&!$('home').hidden)analyticsChoice(()=>modal.close())}
@@ -2464,3 +2967,215 @@ Promise.all(['conflicts.json','senses.json','packs/counts.json','packs/progress.
   }
  }
 }).catch(()=>popup('教材を読み込めません',(en?(ko?'인터넷 연결을 확인하고 새로고침해 주세요.':'Check your internet connection and reload.'):'通信を確認し、再読み込みしてください。')))
+
+function partLabels(){
+ const t=wording
+ const words=(ja,en,ko)=>t(ja,en,ko).split('|')
+ const names=[
+ words('ウインク|右上を見る|横目|眠そう|得意げ|大笑い','Wink|Look up|Glance|Sleepy|Smirk|Laugh','윙크|위 보기|곁눈질|졸림|으쓱|웃음'),
+ words('すやすや|あくび|ぽろり|うたた寝|大泣き|うれし涙|悔し泣き|うるうる|ぷんぷん|青ざめる|震える|ふくれ顔|冷や汗|投げキス|にっこり|ぐるぐる|くしゃみ|鼻ちょうちん|ぺろり|歯見せ|お茶目|キス|無表情|びっくり','Asleep|Yawn|Tear|Nap|Sob|Joy|Frustrated|Teary|Angry|Dread|Shiver|Pout|Nervous|Pucker|Smile|Dizzy|Sneeze|Bubble|Tongue|Grin|Cheeky|Kiss|Blank|Shock','쿨쿨|하품|눈물|낮잠|엉엉|감격|분함|글썽|화남|창백|덜덜|뾰로통|진땀|뽀뽀|미소|빙글|재채기|콧방울|메롱|활짝|장난|키스|무표정|놀람'),
+ hairNames(),
+ words('なし|サングラス|丸眼鏡|鼻眼鏡|赤い眼鏡|紫レンズ|片眼鏡|眼帯','None|Shades|Round|Disguise|Red frames|Violet|Monocle|Eye patch','없음|선글라스|동그란 안경|코안경|빨간 안경|보라 렌즈|외알안경|안대'),
+ words('なし|マスク|口ひげ|無精ひげ|赤リップ|蝶ネクタイ|赤鼻|マフラー|仙人ひげ|桃色ツヤ|ワイン|コーラル|ベリー|プラム','None|Mask|Moustache|Stubble|Red lips|Bow tie|Red nose|Scarf|Sage beard|Pink gloss|Wine|Coral|Berry|Plum','없음|마스크|콧수염|짧은 수염|레드 립|나비넥타이|빨간 코|목도리|신선 수염|핑크 글로스|와인|코랄|베리|플럼')]
+ names.push(
+ words('自然体|人見知り|元気いっぱい|いたずらっ子|負けず嫌い|自信家|のんびり|好奇心旺盛|おっとり','Natural|Shy|Energetic|Playful|Competitive|Confident|Laid-back|Curious|Gentle','자연스럽게|낯가림|활발함|장난꾸러기|승부욕|자신만만|느긋함|호기심|온화함'),
+ words('素顔|きらめき|澄んだ瞳|切れ長|たれ目|猫の瞳|点目|ハート|白目|ジト目|バツ目|ドット絵|優しい瞳|つり目|うるみ目|短いまつ毛|長いまつ毛|主人公|熱血|まんまる|冷静|闘志|栗色|オッドアイ|笑い目|ふくろう|涙目|ロボット|ぐるぐる|三日月','Natural|Sparkle|Clear blue|Sharp|Soft|Cat eyes|Dots|Hearts|Wide|Deadpan|Crosses|Pixel|Downturned|Upturned|Dewy|Short lashes|Long lashes|Hero|Fired up|Round|Stoic|Fighter|Chestnut|Two-tone|Smiling|Owl|Tears|Robot|Spiral|Crescent','기본|반짝임|맑은 눈|날카로운 눈|처진 눈|고양이|점눈|하트|흰자|반쯤 감기|엑스|픽셀|순한 눈|올라간 눈|촉촉한 눈|짧은 속눈썹|긴 속눈썹|주인공|열혈|동그란 눈|냉정|투지|밤색|오드아이|눈웃음|부엉이|눈물|로봇|빙글|초승달'),
+ words('なし|平行眉|太眉|アーチ眉|プラム|困り眉|きりっと','None|Straight|Bold|Arched|Plum|Worried|Sharp','없음|일자|굵은 눈썹|아치|자두색|팔자|강렬함'),
+ words('なし|ライラック|ローズ|ブルー|ブラウン|スモーキー|ミント','None|Lilac|Rose|Blue|Brown|Smoky|Mint','없음|라일락|로즈|파랑|갈색|스모키|민트'),
+ words('なし|ふんわり|照れ線|ハート|オレンジ|そばかす','None|Soft pink|Blush lines|Hearts|Orange|Freckles','없음|연분홍|빗금|하트|주황|주근깨'))
+ names.push(words('標準|ダークブラウン|ヘーゼル|グリーン|ブルー|グレー|バイオレット|ターコイズ|ピンク|ルビー|琥珀|オッドアイ|アイスブルー','Default|Brown|Hazel|Green|Blue|Gray|Violet|Turquoise|Pink|Ruby|Amber|Two-tone|Ice blue','기본|갈색|헤이즐|초록|파랑|회색|보라|청록|분홍|루비|호박색|오드아이|하늘색'),[t('なし','None','없음'),...effectNames()])
+ const tabs=words('表情|髪・帽子|眼鏡など|口元|性格|瞳|眉毛|シャドウ|チーク|瞳の色|消去演出|お気に入り','Face|Hair|Glasses|Mouth|Personality|Eyes|Brows|Shadow|Blush|Eye color|Effects|Favorites','표정|머리|안경 등|입|성격|눈|눈썹|섀도|볼터치|눈 색|연출|즐겨찾기')
+ const groups=words('いつもの顔|喜びと達成感|思いやりと照れ|好奇心と思考|不満と反発|悲しみと不安|驚きと遊び心|休息と体調|幼い・素直|元気・照れ屋|大人・クール','Everyday|Joy & achievement|Connection|Curiosity & thought|Frustration|Sadness & worry|Surprise & play|Rest & health|Little ones|Lively|Cool','일상|기쁨과 성취|교감|호기심과 생각|불만과 반발|슬픔과 불안|놀람과 장난|휴식과 컨디션|어린아이|장난꾸러기|차분한 어른')
+ const extra=words('すまし顔|ニコニコ|ほっと一息|満ち足りた顔|きょろきょろ|わくわく|大はしゃぎ|誇らしい|やった！|はにかみ|見守る|気づかう|ありがとう|大好き|気まずい|なになに？|迷い中|ひらめき|負けない|集中|見とれる|苦手！|うんざり|本当かな？','Calm|Big smile|Relief|Content|Looking|Eager|Excited|Proud|Victory|Shy|Caring|Concern|Thanks|Love|Awkward|Curious|Unsure|Idea|Grit|Focused|Awe|Disgust|Fed up|Doubt','담담|활짝 웃음|안도|만족|두리번|기대|신남|뿌듯|해냈다|수줍음|다정함|걱정|고마움|사랑|어색함|호기심|망설임|번뜩임|투지|집중|감탄|질색|지루함|의심')
+ // Keep the existing codes stable independently of presentation order.
+ const sections=[
+  [49,0,48,50,51,52,53],[38,43,54,55,56,29],[57,58,59,60,61,62],[63,64,65,66,67,68],
+  [35,32,30,69,70,71],[31,26,28,36,33,34],[47,39,37,42,44,45],[46,25,27,24,41,40],
+  ...Array.from({length:3},(_,r)=>Array.from({length:6},(_,i)=>6*r+i).filter(Boolean))
+ ]
+ const faceName=id=>id<24?names[0][id%6]:id<48?names[1][id-24]:extra[id-48]
+ return {names,tabs,groups,sections,label:(k,i)=>k?names[k+1][i]:faceName(i),faceName}
+}
+function samples(){
+ const t=wording
+ popup(t('表情と着せ替え','Face studio','표정과 꾸미기'),'<div id="studio"></div><div id="samples"></div>',{'戻る':gifts})
+ const root=$('samples'),studio=$('studio')
+ const {names,tabs,groups,sections,faceName}=partLabels()
+ const w=wardrobe(data),active=w.slots.find(Array.isArray)?.slice()||baseLook(),tiles=[]
+ const add=(parent,tag,text='')=>{const el=document.createElement(tag);el.textContent=text;parent.append(el);return el}
+ function canvas(parent){
+  const c=add(parent,'canvas')
+  c.width=312;c.height=192
+  const g=c.getContext('2d');g.scale(4,4);g.translate(39,24)
+  return g
+ }
+ const hero=canvas(studio),tools=add(studio,'div'),code=add(tools,'small')
+ const shuffle=add(tools,'button',t('おまかせ','Shuffle','랜덤'))
+ const reset=add(tools,'button',t('外す','Clear','해제'))
+ const shortcut=add(tools,'button',t('お気に入りに登録','Save to favorites','즐겨찾기에 등록'))
+ shortcut.className='toSlots'
+ shortcut.onclick=()=>show(11)
+ const nav=add(studio,'nav')
+ const category=add(studio,'select')
+ category.setAttribute('aria-label',t('表情の種類','Face category','표정 종류'))
+ for(const label of [t('すべての表情','All faces','모든 표정'),...groups])category.add(new Option(label))
+ category.onchange=()=>show(0)
+ let tab=0,start=performance.now()
+
+ function update(){
+  start=performance.now()
+  code.textContent=tab===11?tabs[11]:tab?names[tab+1][active[tab]]:faceName(active[0])
+  for(const item of tiles)item.card.setAttribute('aria-pressed',active[tab]===item.i)
+ }
+ function favorites(panel){
+  const random=t('ランダム','Random','랜덤'),empty=t('空き','Empty','빈칸')
+  const note=add(panel,'small',t('登録した枠から抽選。ランダム枠は所持パーツを毎回組み合わせます。全枠が空ならランダムです。','Each filled slot gets an equal chance. Random mixes owned parts each time. All empty defaults to random.','등록한 슬롯에서 추첨해요. 랜덤은 보유 파츠를 매번 조합해요. 모두 비우면 랜덤이에요.'))
+  add(panel,'b',t('所持パーツ','Parts','보유 파츠')+' '+w.parts.length+'/200 · '+tabs[11]+' '+w.slots.length+'/20')
+  const status=add(panel,'small',t('ガチャで最大20枠まで拡張','Unlock up to 20 slots in draws','뽑기로 최대 20칸까지 확장'))
+  status.setAttribute('aria-live','polite')
+  w.slots.forEach((value,index)=>{
+   const row=add(panel,'div')
+   function render(){
+    row.replaceChildren()
+    const item=w.slots[index],preview=add(row,'button')
+    preview.disabled=!Array.isArray(item)
+    if(Array.isArray(item)){
+     costume(canvas(preview),item,.45)
+     preview.onclick=()=>{active.splice(0,11,...item);category.selectedIndex=0;show(0)}
+    }
+    preview.append((index+1)+' · '+(item==='random'?random:item?t('編集','Edit','편집'):empty))
+    function action(title,value){
+     const btn=add(row,'button',title)
+     btn.onclick=()=>{
+      w.slots[index]=value
+      save();render()
+      status.textContent=(index+1)+' · '+t('保存しました','Saved','저장 완료')
+     }
+    }
+    action(item?t('上書き','Replace','덮어쓰기'):t('登録','Save','등록'),active.slice())
+    action(random,'random')
+    action(t('空にする','Clear','비우기'),null)
+   }
+   render()
+  })
+ }
+ function show(i){
+  tab=i;shortcut.hidden=i===11;category.hidden=tab!==0;root.replaceChildren();tiles.length=0
+  Array.from(nav.children).forEach((btn,j)=>btn.setAttribute('aria-pressed',tabs[i]===btn.textContent))
+  function grid(options,ids){
+   const list=add(root,'div')
+   options.forEach((text,k)=>{
+    const i=ids?ids[k]:k,card=add(list,'button')
+    const owned=ownsPart(w.parts,tab,i)
+    card.disabled=!owned
+    if(!owned){
+     add(card,'span','？').className='unknownPart'
+     card.append(text)
+     return
+    }
+    const g=canvas(card)
+    card.append(text)
+    card.onclick=()=>{active[tab]=i;update()}
+    tiles.push({g,i,card})
+   })
+  }
+  if(tab===11){
+   const settings=add(root,'article');settings.id='fxPicker'
+   favorites(settings)
+  }else if(tab===5||tab===3||tab===1){
+   const sets=tab===5?[
+    [t('形と色','Shape & color','모양과 색'),[0,22,2,3,4,23]],
+    [t('表情としぐさ','Expressions','표정'),[24,9,8,26,7,10]],
+    [t('光とまつ毛','Light & lashes','빛과 속눈썹'),[1,12,13,14,15,16]],
+    [t('視線と力強さ','Gaze & energy','시선과 힘'),[17,18,19,20,21,6]],
+    [t('動物とデザイン','Animals & designs','동물과 디자인'),[5,25,11,27,28,29]]
+   ]:tab===1?[
+    [t('髪型','Hairstyles','머리 모양'),[0,16,15,24,22,1,17,18,19,21,20,26,23,3,25,2,4,27,28,29,30,31]],
+    [t('帽子と小物','Hats & accessories','모자와 소품'),[5,6,7,9,10,12,13,14,32]],
+    [t('職業・趣味','Roles & hobbies','직업과 취미'),[11,33,34,35,36]],
+    [t('動物','Animals','동물'),[8,37,38,39,40]],
+    [t('ファンタジー','Fantasy','판타지'),[41,42,43,44]]
+   ]:[
+    [t('ひげ・小物','Beards & accessories','수염과 소품'),[0,2,3,8,1,5,6,7]],
+    [t('口紅','Lipstick','립스틱'),[4,9,10,11,12,13]]
+   ]
+   for(const [label,ids] of sets){
+    add(root,'b',label);grid(ids.map(id=>names[tab+1][id]),ids)
+   }
+  }else if(tab===10)grid([0,1,2,4,5].map(id=>names[11][id]),[0,1,2,4,5])
+  else if(tab)grid(names[tab+1])
+  else groups.forEach((label,r)=>{
+   if(category.selectedIndex&&category.selectedIndex!==r+1)return
+   add(root,'b',label)
+   grid(sections[r].map(faceName),sections[r])
+  })
+  update();root.parentElement.scrollTop=0
+ }
+ for(const i of [0,4,5,9,6,7,8,1,2,3,10,11])add(nav,'button',tabs[i]).onclick=()=>show(i)
+ shuffle.onclick=()=>{active.splice(0,active.length,...randomCostume(Math.random,w.parts));category.selectedIndex=0;show(tab)}
+ reset.onclick=()=>{active.fill(0,1);show(tab)}
+ show(0)
+ let last=0
+ function animate(now){
+  if(!root.isConnected)return
+  if(now-last>40){
+   last=now
+   const phase=Math.max(0,now-start)%1800/1800
+   hero.clearRect(-39,-24,78,48);costume(hero,active,phase)
+   const top=root.parentElement.scrollTop,limit=top+root.parentElement.clientHeight
+   for(const {g,i,card} of tiles){
+    if(card.offsetTop+card.offsetHeight<top||card.offsetTop>limit+150)continue
+    const look=active.slice();look[tab]=i
+    g.clearRect(-39,-24,78,48);costume(g,look,phase)
+   }
+  }
+  requestAnimationFrame(animate)
+ }
+ requestAnimationFrame(animate)
+}
+// Use the same list for touch, mouse and keyboard while retaining each
+// control's existing values, disabled states and input/change handlers.
+// Dialog autofocus can trigger :focus-visible even after a tap.
+for(const event of ['pointerdown','touchstart','mousedown','keydown']){
+ document.addEventListener(event,()=>document.documentElement.classList.toggle('pointerMode',event!=='keydown'),{capture:true,passive:true})
+}
+function gameOptions(select){
+ if(select.disabled||!select.isConnected||document.querySelector('#gameOptions'))return
+ const dialog=document.createElement('dialog')
+ dialog.id='gameOptions'
+ const title=document.createElement('h2')
+ title.textContent=select.getAttribute('aria-label')||select.closest('label')?.firstChild?.nodeValue?.trim()||wording('選択','Choose','선택')
+ const list=document.createElement('div')
+ list.className='popupBody'
+ dialog.append(title,list)
+ for(const o of select.options){
+  if(o.hidden)continue
+  const button=document.createElement('button')
+  button.textContent=o.text;button.disabled=o.disabled
+  button.setAttribute('aria-pressed',o.selected)
+  button.onclick=()=>{
+   dialog.close()
+   if(o.selected||!select.isConnected)return
+   select.selectedIndex=o.index
+   for(const type of ['input','change'])select.dispatchEvent(new Event(type,{bubbles:true}))
+  }
+  list.append(button)
+ }
+ const close=document.createElement('button')
+ close.className='yellow';close.textContent=ui('戻る');close.onclick=()=>dialog.close()
+ dialog.append(close)
+ dialog.onclose=()=>dialog.remove()
+ document.body.append(dialog);dialog.showModal()
+ const current=list.querySelector('[aria-pressed=true]')
+ current?.focus({preventScroll:true})
+ if(current)list.scrollTop=current.offsetTop-list.offsetTop-list.clientHeight/2
+}
+for(const event of ['mousedown','touchend','click','keydown']){
+ modal.addEventListener(event,e=>{
+  const select=e.target.closest('select')
+  if(!select||select.multiple||select.disabled)return
+  if(event==='keydown'&&!['Enter',' ','ArrowUp','ArrowDown','F4'].includes(e.key))return
+  e.preventDefault()
+  if(event!=='mousedown')gameOptions(select)
+ },{capture:true,passive:false})
+}

@@ -33,6 +33,7 @@ def runtime(name):
 
 files = {s:git('show','HEAD:'+s) for s in git('ls-tree','-r','--name-only','HEAD').decode().splitlines() if runtime(s)}
 files["effects.html"] = git("show","HEAD:tools/effects.html")
+files["growth.html"] = git("show","HEAD:tools/growth.html")
 def replace(name, old, new):
     if files[name].count(old.encode()) != 1:
         parser.error('Unexpected release metadata in '+name)
@@ -50,7 +51,7 @@ if not args.verify:
     if tuple(map(int,release[1:].split('.'))) <= tuple(map(int,previous.split('.'))):
         parser.error('Increase the version for every preview release')
 replace('index.html','id="version">'+release,
-        f'style="background:#ffe466" data-build="{version}" id="version">{label}')
+        f'data-build="{version}" id="version">{label}')
 replace('sw.js',"const version='"+release+"'","const version='"+version+"'")
 replace('index.html','<meta name="google-adsense-account" content="ca-pub-4272297129427266">','')
 manifest = json.loads(files['manifest.webmanifest'])

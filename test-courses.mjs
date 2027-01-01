@@ -29,6 +29,16 @@ for(const [id,label,names] of [...courses,...englishCourses,...kidsOnly,...korea
   for(const a of board)for(const b of board)if(a!==b)assert(!a.ban.has(b)&&!match(a,b))
  }
  const word=(en,ja)=>deck[0].find(v=>v.label===en&&[...v.links][0].label===ja)
+ if(id===13){
+  // A real duel split where picking take, play, stop and start left only nine tiles.
+  const labels='go stand walk study make take bring play close sing fall open stop drink start carry run eat answer sleep'.split(' ')
+  const left=labels.map(name=>deck[0].find(v=>v.label===name))
+  const order='fall take play sing walk answer stop start'.split(' ')
+  const board=initial([left,left.map(v=>[...v.links][0])],true,options=>
+   order.map(name=>options.find(v=>v.label===name)).find(Boolean)||options[0])
+  assert(board.length>=10)
+  for(const a of board)for(const b of board)if(a!==b)assert(!a.ban.has(b)&&!match(a,b))
+ }
  if(id===14){
   assert.equal(deck[0].length,120)
   assert(word('nose','はな').ban.has(word('flower','はな')))
