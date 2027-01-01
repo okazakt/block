@@ -521,3 +521,17 @@ header [data-gain]::after{content:attr(data-gain);position:absolute;top:0;left:5
 #options.presets button{padding-inline:24px}
 #options.presets button small,#presetHint{display:block;font-size:12px;line-height:1.45;margin-top:4px}
 .resultPreset{display:block;text-align:center;color:#224480;font-size:14px;margin:9px 0}
+#memoryControls{display:flex;gap:6px;margin:2px 0 6px}
+#memoryControls select{flex:1;min-width:0;font:inherit;font-size:14px;color:var(--ink);background:#fffdf3;border:2px solid var(--ink);border-radius:9px;padding:6px 3px}
+.history .columns,#entries summary{grid-template-columns:repeat(2,minmax(0,1fr)) 46px;gap:6px;align-items:center}
+.history .columns span:last-child{text-align:center}
+.memoryBadge{background:#e1eeff;border-radius:6px;font-size:12px;text-align:center;padding:3px 0}
+.memoryBadge.ready{background:#cff2dc;color:#075d43}
+#metric{grid-template-columns:repeat(4,minmax(0,1fr))}
+#analysis #metric button{font-size:clamp(10px,3vw,13px)}
+#levelsNow{border-radius:12px;padding:10px;background:#e2f1ff;margin-bottom:14px}
+#levelsNow small{display:block;font-size:11px;color:#425879}
+.memoryGrid{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin:8px 0}
+.memoryGrid div{background:#f6faff;color:#52617d;padding:4px 0;border-radius:7px;font-size:11px}
+.memoryGrid .filled{background:#fff;border-bottom:3px solid #288359;color:var(--ink)}
+.memoryGrid b{display:block;font-size:16px}

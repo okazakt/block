@@ -160,6 +160,7 @@ function soloOnly(db,legacy){
  })
 }
 function merge(row,delta){
+ for(const key of ['promoted','demoted'])if(delta[key]!=null)row[key]=(row[key]??0)+delta[key]
  for(const field of counts)row[field]=(row[field]??0)+(delta[field]??0)
  if(delta.maxCombo!=null)row.maxCombo=Math.max(row.maxCombo??0,delta.maxCombo)
  if(delta.games)row.high=Math.max(row.high??0,delta.high)
@@ -210,7 +211,12 @@ export function analytics(history){
  return {
   start(mode,...args){flush();keys=['0','5','10','endless'].includes(String(mode))?scopes(mode,...args):null},
   time(ms){if(!keys)return;touch();delta.ms+=ms;if(delta.ms>=10000)flush()},
-  event(kind,...ids){if(!keys)return;touch();delta[kind]++;for(const id of ids)pairs.add(id);flush()},
+  growth(direction){
+   if(!keys)return
+   touch()
+   delta[direction]=(delta[direction]??0)+1
+  },
+  event(kind,...ids){if(!keys)return;touch();delta.promoted??=0;delta.demoted??=0;delta[kind]++;for(const id of ids)pairs.add(id);flush()},
   score(points,maxCombo){if(!keys)return;touch();delta.maxCombo=maxCombo;delta.games++;delta.sum+=points;delta.high=Math.max(delta.high??0,points);flush()},
   flush,
   async connection(){
@@ -239,15 +245,16 @@ export function analytics(history){
 
 export const answerColors={quick:'#075d43',answered:'#19965a',hinted:'#d18b00',wrong:'#d52d50',timeout:'#8252b8',fresh:'#aab7cb'}
 const metrics={
+ promoted:['昇格','#138553'],demoted:['降格','#c53f55'],
  ms:['選択期間のプレイ時間','#1667be'],avg:['平均得点','#176ad1'],high:['最高得点','#ce4923'],maxCombo:['最高コンボ','#7940bc'],
  quick:['即答',answerColors.quick],answered:['通常正解',answerColors.answered],hinted:['ヒント後',answerColors.hinted],
  wrong:['誤答',answerColors.wrong],timeout:['時間切れ',answerColors.timeout],questions:['出題数','#944517'],total:['累計回答ペア','#214584']
 }
-const sets={time:['ms'],score:['avg','high','maxCombo'],answers:['quick','answered','hinted','wrong','timeout','questions','total']}
+const sets={growth:['promoted','demoted'],time:['ms'],score:['avg','high','maxCombo'],answers:['quick','answered','hinted','wrong','timeout','questions','total']}
 const shortDate=(s,unit)=>unit==='month'?s.slice(2,7).replace('-','/') : +s.slice(5,7)+'/'+ +s.slice(8)
 export const numberText=new Intl.NumberFormat('ja-JP',{maximumFractionDigits:1}).format
 function format(key,n,ui){
- if(n==null&&sets.score.includes(key))return '—'
+ if(n==null&&(sets.score.includes(key)||sets.growth.includes(key)))return '—'
  if(key==='ms'){
   const minutes=Math.floor((n||0)/60000)
   return Math.floor(minutes/60)+':'+pad(minutes%60)
@@ -261,11 +268,11 @@ export function analysisView(modal,store,options,back,records={},ui=text=>text,e
  '<div id="analysis">'+tabs('period',{day:'日',week:'週',month:'月'})+
  '<div id="aFilters"></div><div id="aMenu" hidden></div>'+
  '<div id="aBests" aria-live="polite"></div>'+
- tabs('metric',{time:'プレイ時間',score:'得点',answers:'回答数'})+
+ tabs('metric',{time:'プレイ時間',score:'得点',answers:'回答数',growth:'成長'})+
  '<div id="aHead"><strong id="aDate"></strong><button id="latest">最新へ ›</button></div>'+
  '<div id="aPlot"><div id="aAxis"></div><div id="aScroll" tabindex="0" aria-label="時系列グラフ。左右にスクロール"><div id="aTrack"></div></div><div id="comboAxis" hidden></div></div>'+
  '<small id="aInfo" role="status"></small><div id="aKeys"></div>'+
- '<div id="aTotal" hidden><span>総プレイ時間（全期間）</span><strong></strong></div><div id="aNotes"><h3>集計の見方</h3>端末の現地時間で集計。週は月曜始まりです。ひとり用のみが対象です。得点と最高コンボはプレイ終了日に集計します。最高コンボは期間内の最長連続正解数です。記録がない期間は「—」で表示します。一時停止・案内中の時間は含みません。総プレイ時間は絞り込み条件に合う全期間の合計です。時間は集計後に秒を切り捨てて「時間：分」で表示します。<br>出題数 ＝ 即答 ＋ 通常正解 ＋ ヒント後 ＋ 誤答 ＋ 時間切れ。いずれも延べ回数です。誤答は選び間違い1回、時間切れはペアが石になるたびに1回と数えます。終了時に残っているだけのペアは数えません。累計回答ペアは正解・誤答・時間切れを経験した組数です。誤答時は選んだ両方の語を含みます。<br>対戦分の除外で初出日を特定できないペアは更新日の累計に含みます。以前の履歴で判別できるペアは、更新時に全条件合計の累計に引き継ぎます。日別の推移と絞り込みは分析機能の利用開始以降が対象です。</div></div>'
+ '<div id="levelsNow" hidden></div><div id="aTotal" hidden><span>総プレイ時間（全期間）</span><strong></strong></div><div id="aNotes"><h3>集計の見方</h3>端末の現地時間で集計。週は月曜始まりです。ひとり用のみが対象です。得点と最高コンボはプレイ終了日に集計します。最高コンボは期間内の最長連続正解数です。記録がない期間は「—」で表示します。一時停止・案内中の時間は含みません。総プレイ時間は絞り込み条件に合う全期間の合計です。時間は集計後に秒を切り捨てて「時間：分」で表示します。<br>出題数 ＝ 即答 ＋ 通常正解 ＋ ヒント後 ＋ 誤答 ＋ 時間切れ。いずれも延べ回数です。誤答は選び間違い1回、時間切れはペアが石になるたびに1回と数えます。終了時に残っているだけのペアは数えません。累計回答ペアは正解・誤答・時間切れを経験した組数です。誤答時は選んだ両方の語を含みます。<br>対戦分の除外で初出日を特定できないペアは更新日の累計に含みます。以前の履歴で判別できるペアは、更新時に全条件合計の累計に引き継ぎます。日別の推移と絞り込みは分析機能の利用開始以降が対象です。</div></div>'
  if(ko){
   get('aTotal').firstChild.textContent='전체 플레이 시간'
   get('aNotes').innerHTML='<h3>통계 읽는 법</h3>혼자 한 게임만 집계합니다. 한 주는 월요일부터 시작해요. 점수와 콤보는 게임을 마친 날에 기록합니다. 쉬는 시간과 안내 시간은 제외합니다. 문제 수는 즉답, 일반 정답, 힌트 후 정답, 오답, 시간 초과의 합계입니다.'
@@ -277,6 +284,7 @@ export function analysisView(modal,store,options,back,records={},ui=text=>text,e
  }
  get('aBack').onclick=back
  get("aHome").onclick=()=>modal.close()
+ const growthText=ko?['성장','승급','강등']:en?['Growth','Level ups','Level drops']:['成長','昇格','降格']
  const prefKey='word-drop-view:'+location.pathname.replace(/index\.html$/,'')
  let prefs
  try{prefs=JSON.parse(localStorage.getItem(prefKey))}catch{}
@@ -284,6 +292,7 @@ export function analysisView(modal,store,options,back,records={},ui=text=>text,e
  let group=Object.keys(sets).includes(prefs?.group)?prefs.group:'time'
  let rows=[],points=[],selected=0,version=0,raf=0
  for(const el of modal.querySelectorAll('.historyTop h2,.historyTop button,.aTabs button,#latest'))el.textContent=ui(el.textContent)
+ get('metric').lastElementChild.textContent=growthText[0]
  function showBests(rows){
   get('aBests').innerHTML=['high','maxCombo'].map(key=>{
    let best=null
@@ -301,7 +310,7 @@ export function analysisView(modal,store,options,back,records={},ui=text=>text,e
   const saved=i===2&&target==='all'?'*':prefs?.filters?.[i]
   return values.some(([v])=>String(v)===saved)?saved:'*'
  })
- const enabled={time:['ms'],score:[...sets.score],answers:sets.answers.slice(0,-1)}
+ const enabled={growth:[...sets.growth],time:['ms'],score:[...sets.score],answers:sets.answers.slice(0,-1)}
  for(const [id,keys] of Object.entries(sets)){
   const saved=prefs?.enabled?.[id]
   const valid=keys.filter(k=>Array.isArray(saved)&&saved.includes(k))
@@ -344,6 +353,7 @@ export function analysisView(modal,store,options,back,records={},ui=text=>text,e
   const p=points[selected]
   get('aDate').textContent=p.date.slice(0,unit==='month'?7:10).replaceAll('-','/')+(unit==='week'?(ko?' 주':en?' week':' の週'):'')+' ・ '+numberText(p.games||0)+(ko?'회':en?' games':'プレイ')
   get('aInfo').textContent=ko?(rows.length?'좌우로 밀고 날짜를 눌러 보세요':'해당하는 기록이 없어요'):en?(rows.length?'Swipe to browse · Tap a date to inspect':'No records for these filters'):!rows.length?'この条件の記録はまだありません':group==='time'?'左右にスクロール ・ 期間をタップして確認':'グラフをタップして確認 ・ 項目を選んで比較'
+  if(group==='growth')get('aInfo').textContent=ko?'레벨 변경 횟수 · 기록 전은 —':en?'Level changes · — means no data':'レベルが変わった回数（記録なしは —）'
   for(const key of sets[group]){
    const b=get('key_'+key)
    b.setAttribute('aria-pressed',enabled[group].includes(key))
@@ -363,7 +373,7 @@ export function analysisView(modal,store,options,back,records={},ui=text=>text,e
    let d='',dots='',move='M'
    for(let i=start;i<end;i++){
     const n=points[i][key]
-    if(n==null&&group==='score'){move='M';continue}
+    if(n==null&&(group==='score'||group==='growth')){move='M';continue}
     const v=top+height-height*(n||0)/(key==='maxCombo'?comboScale:divisor*scale)
     d+=move+x(i)+' '+v;move='L'
     dots+='<circle cx="'+x(i)+'" cy="'+v+'" r="'+(i===selected?4.6:3)+'" stroke="white" stroke-width="1"/>'
@@ -399,13 +409,16 @@ export function analysisView(modal,store,options,back,records={},ui=text=>text,e
  }
  function draw(){
   if(!points.length||!track.isConnected)return
+  const levels=get('levelsNow')
+  levels.hidden=group!=='growth'
+  if(!levels.hidden)records.distribution?.(levels,filters[2])
   get('aTotal').hidden=group!=='time'
   if(group==='time')get('aTotal').lastChild.textContent=format('ms',rows.reduce((sum,r)=>sum+r.ms,0),ui)
   get('aKeys').replaceChildren()
   for(const key of sets[group]){
    const b=document.createElement('button')
    b.id='key_'+key;b.style.setProperty('--series',metrics[key][1])
-   b.innerHTML='<span>'+ui(metrics[key][0])+'</span><strong></strong>'
+   b.innerHTML='<span>'+(key==='promoted'?growthText[1]:key==='demoted'?growthText[2]:ui(metrics[key][0]))+'</span><strong></strong>'
    if(group==='time')b.disabled=true
    b.onclick=()=>{
     const keys=enabled[group]

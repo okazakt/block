@@ -99,3 +99,24 @@ assert.equal(nextReview({level:1,success:start}),start+20000)
 assert.equal(nextReview({level:3,success:start}),start+180000)
 assert.equal(nextReview({level:15,success:start}),start+2592000000)
 assert.equal(nextReview({level:15},{time:start,result:'ng'}),start+retryDelay)
+
+import {memoryList,memoryState} from './growth.mjs'
+import {studyRows} from './engine.mjs'
+import {combineTargets,series} from './analytics.mjs'
+const unlearned=memoryState([{ok:0}],null,start)
+const legacy=memoryState([{ok:1,success:start}],null,start+20000)
+const pending=memoryState([{level:4,percent:28,success:start},{checkAt:start+300000}],null,start+200000)
+assert.equal(legacy.level,1)
+assert(legacy.ready&&!pending.ready&&!unlearned.ready)
+const levels=[legacy,pending,unlearned]
+assert.deepEqual(memoryList(levels,'due','default'),[legacy])
+assert.deepEqual(memoryList(levels,'4','default'),[pending])
+assert.deepEqual(memoryList(levels,'all','high'),[pending,legacy,unlearned])
+assert.deepEqual(memoryList(levels,'all','due'),[legacy,pending,unlearned])
+const sample={label:'book',answers:'本',ok:1}
+assert.equal(studyRows({'0custom/1/book':sample,'0custom/2/book':sample}).length,2)
+const date='2026-02-10'
+const totals=combineTargets([{date,promoted:2,demoted:0}],[{date,promoted:4,demoted:1}])
+assert.equal(totals[0].promoted,6)
+assert.equal(totals[0].demoted,1)
+assert.equal(series([{date}],'day',new Date(date+'T12:00:00')).at(-1).promoted,undefined)
