@@ -1,4 +1,4 @@
-import {memoryState,memoryList,studyPool,nextReview,flagMiss,dueWord,recallWeight,growthStep,growthTime,drawGrowth} from './growth.mjs'
+import {rewardState,bestLevel,courseBadge,memoryState,memoryList,studyPool,nextReview,flagMiss,dueWord,recallWeight,growthStep,growthTime,drawGrowth} from './growth.mjs'
 import {fireTime,fireworks} from './fireworks.mjs'
 import {preview as testEnvironment,storagePrefix} from './environment.mjs'
 import {appearance,appearancePanel,paintTheme} from './appearance.mjs'
@@ -268,6 +268,15 @@ function bindChoice(button,key,back=()=>modal.close()){
      bar.setAttribute('role','img')
      bar.setAttribute('aria-label',entries.map(([k,name])=>ui(name)+' '+counts[k]+(en?(ko?'쌍':' pairs'):'組')).join('、'))
      option.append(bar)
+     const {rank,missing}=courseBadge(parts.flatMap(k=>progressKeys[k]),data.history)
+     if(rank){
+      const badge=document.createElement('span')
+      badge.className='courseBadge rank'+rank
+      const name=wording(['','ブロンズ','シルバー','ゴールド','マスター'],['','Bronze','Silver','Gold','Master'],['','브론즈','실버','골드','마스터'])[rank]
+      badge.textContent=['','🥉','🥈','🥇','👑'][rank]+name
+      if(missing)badge.textContent+=' · Lv.'+[0,1,2,4,6][rank]+wording('未達',' ',' 미달 ')+numberText(missing)+wording('組',' left','쌍')
+      option.append(badge)
+     }
     }
    }
    option.setAttribute('aria-pressed',value===data[key])
@@ -1802,7 +1811,12 @@ function select(b,event){
  const row=(a.v.lang?b:a).s
  const growth=good&&!battle?growthStep({...row,lastWrong:Math.max(a.s.lastWrong||0,b.s.lastWrong||0)},answeredAt,retry,
   recallWeight(a,b,preview?[...blocks,preview]:blocks,data.history,answeredAt,stage)):null
+ if(growth&&sessionStudy.effects){
+  // Store the chosen animation on the replay event, not in a global renderer.
+  growth.effect=1+(ok%sessionStudy.effects)
+ }
  if(growth&&!retry){
+  row.peakLevel=Math.max(bestLevel(row),growth.level)
   if(growth.level>growth.lv){
    statsStore.growth('promoted')
    sessionStudy.raised??={}
@@ -2343,7 +2357,7 @@ function begin(saved=null){
  $('playRange').textContent=rangeName()
  $('playDifficulty').textContent=' / '+ui(difficulties[data.difficulty].label)
  scored=false
- sessionStudy=versus?null:{before:new Map(),firstSolved:0,quick:0,answered:0,hinted:0,expired:0}
+ sessionStudy=versus?null:{effects:rewardState(data.history).tier,before:new Map(),firstSolved:0,quick:0,answered:0,hinted:0,expired:0}
  statsStore.start(versus?null:data.duration,data.difficulty,data.level)
  durationLimit=!versus&&[5,10].includes(data.duration)?data.duration*60000:Infinity
  lockPortrait()
@@ -2506,6 +2520,36 @@ function reportPlay(outcome){
   quick_count:sessionStudy.quick,recovered_count:improved,new_count:first,
   seen_pct:Math.round(100*seen/total),independent_pct:Math.round(100*independent/total)})
 }
+function effectReward(){
+ const {tier,goal,count,level}=rewardState(data.history)
+ const t=wording
+ const names=t(['ほしのまなざし','ハートの笑顔','天使のつばさ','虹のフィナーレ'],['Starry Eyes','Heart Smile','Angel Wings','Rainbow Finale'],['별빛 눈동자','하트 미소','천사의 날개','무지개 피날레'])
+ const panel=document.createElement('div')
+ panel.className='effectReward'
+ const line=(tag,text)=>{
+  const el=document.createElement(tag)
+  el.textContent=text;panel.append(el)
+  return el
+ }
+ if(tier>(sessionStudy.effects??tier)){
+  line('strong',t('演出を獲得！ ','Unlocked! ','연출 획득! ')+names.slice(sessionStudy.effects,tier).join(' · '))
+  line('small',t('次のプレイから登場します','Appears from your next game.','다음 게임부터 등장해요.'))
+ }
+ if(!goal){
+  line('b',t('すべての消去演出を獲得！','All matching effects unlocked!','모든 연출을 획득했어요!'))
+  return panel
+ }
+ line('b',t(child?'つぎの おたのしみ':'次の消去演出','Next matching effect','다음 연출')+'  ·  '+names[tier])
+ const condition=t('全教材でLv.'+level+'に到達','Reached Lv.'+level+' across courses','전체 교재에서 Lv.'+level+' 달성')
+ const unit=t(child?'くみ':'組',' pairs','쌍')
+ const left=goal-count
+ line('small',condition+'　'+count+' / '+goal+unit)
+ const bar=document.createElement('progress')
+ bar.max=goal;bar.value=count;bar.setAttribute('aria-label',condition)
+ panel.append(bar)
+ line('span',t('あと'+left+unit+'で'+(child?'もらえるよ！':'獲得！'),left+(left===1?' more pair':' more pairs')+' to unlock!',left+'쌍 더 달성하면 획득!'))
+ return panel
+}
 function finish(title='ゲームオーバー'){
  discardPause()
  if(battle)return turnEnd(true)
@@ -2527,6 +2571,7 @@ function finish(title='ゲームオーバー'){
  replay=null
  const policy=presetTitle+' · '+presets[data.preset][0]
  popup(title,card+'<div class="resultPreset">'+policy+'</div>'+adviceCard()+award(points)+award(maxCombo,'',true)+recap(groups),{'正解モード':review,'再挑戦':start,'タイトルへ':home})
+ modal.querySelector('.resultPreset').after(effectReward())
  const invite=friendButton()
  invite.id='inviteFriend'
  if(resultClips)modal.querySelector('.advice').append(movieButton(resultClips,{language:data.language,en,ko,kids:child||enKids,custom:isCustom(data.level),resumed:reopened,

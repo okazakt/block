@@ -538,3 +538,13 @@ header [data-gain]::after{content:attr(data-gain);position:absolute;top:0;left:5
 #practiceRules{margin:14px 0;padding-top:12px;border-top:1px solid #afc4df}
 #practiceRules label{padding:5px 0;gap:5px;text-align:left;font-size:13px}
 #practiceRules select{width:48%;min-width:0;background:#fffdf3;border:2px solid var(--ink);border-radius:8px;color:var(--ink);font:inherit;padding:6px 2px}
+.popupBody[data-stage="comment"]>.effectReward,.effectReward{display:grid;gap:4px;background:#fff4c2;border:2px solid #e7bd48;border-radius:12px;color:var(--ink);text-align:center;margin:8px 0 12px;padding:10px 12px;font-size:15px;line-height:1.35}
+.effectReward small,.effectReward span{font-size:12px}
+.effectReward strong{color:#07684d}
+.effectReward progress{appearance:none;-webkit-appearance:none;display:block;width:100%;height:10px;border:0;background:#dddbcd;border-radius:6px;overflow:hidden}
+.effectReward progress::-webkit-progress-bar{background:#dddbcd}
+.effectReward progress::-webkit-progress-value{background:#14855e;border-radius:6px}
+.effectReward progress::-moz-progress-bar{background:#14855e;border-radius:6px}
+#options.ranges .courseBadge{display:block;margin:6px auto 0;width:fit-content;max-width:96%;border-radius:6px;background:#f9e2cf;color:#172d55;padding:2px 4px;font-size:clamp(10px,2.6vw,12px);line-height:1.35}
+#options.ranges .rank2{background:#e1ebfb}
+#options.ranges :is(.rank3,.rank4){background:#ffe774}

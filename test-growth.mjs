@@ -69,7 +69,7 @@ assert.equal(dueWord(queue,[],start+retryDelay),word)
 flagMiss(miss,stats,miss.checkAt+50,start)
 assert.equal(stats.level,7)
 flagMiss(miss,stats,miss.checkAt,miss.checkAt)
-assert.deepEqual(stats,{level:5,percent:0,carry:0})
+assert.deepEqual(stats,{level:5,percent:0,carry:0,peakLevel:7})
 flagMiss(miss,stats,miss.checkAt,miss.checkAt)
 assert.equal(stats.level,2)
 flagMiss(miss,stats,miss.checkAt,miss.checkAt)
@@ -161,3 +161,25 @@ for(const pace of ['fast','normal','slow']){
  for(let i=0;i<2;i++)beginnerAttempt(state,null,demo,choose,false,['s1'])
  assert.equal(state.limit,3)
 }
+
+import {bestLevel,rewardState,courseBadge} from './growth.mjs'
+assert.equal(bestLevel(stats),7)
+assert.equal(bestLevel({ok:1}),1)
+assert.equal(bestLevel({level:20}),0)
+const collection={}
+for(const [i,[level,goal]] of [[1,10],[2,15],[3,25],[5,40]].entries()){
+ for(let n=0;n<goal;n++){
+  collection['1'+n]={level:15}
+  if(n===goal-1)assert.deepEqual(rewardState(collection),{tier:i,goal,count:n,level})
+  collection['0'+n]={level}
+ }
+ assert.equal(rewardState(collection).tier,i+1)
+}
+assert.deepEqual(rewardState(collection),{tier:4})
+const whole=Array.from({length:10},(_,i)=>'0'+i)
+assert.deepEqual(courseBadge(whole,collection),{rank:3,missing:0})
+assert.deepEqual(courseBadge([...whole,'missing'],collection),{rank:3,missing:1})
+assert.equal(courseBadge([...whole,'missing','another'],collection).rank,2)
+assert.equal(courseBadge([],{}).rank,0)
+assert.equal(courseBadge(['a','a','b'],{a:{level:6}}).rank,1)
+assert.equal(courseBadge(['a'],{a:{level:6}}).rank,4)
