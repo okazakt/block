@@ -1,4 +1,4 @@
-import {growthStep,growthTime,drawGrowth} from './growth.mjs'
+import {recallWeight,growthStep,growthTime,drawGrowth} from './growth.mjs'
 import {fireTime,fireworks} from './fireworks.mjs'
 import {preview as testEnvironment,storagePrefix} from './environment.mjs'
 import {appearance,appearancePanel,paintTheme} from './appearance.mjs'
@@ -619,6 +619,9 @@ function historyDetail({labels,stats,result}){
  const status=document.createElement('small')
  const latest={answered:'通常正解',quick:'即答',hinted:'ヒント後',expired:'時間切れ',ng:'誤答'}[result]||'未回答'
  status.textContent=en?(ko?'최근 결과 · ':'Latest · ')+ui(latest):(child?'さいごの けっか　':stats.some(s=>s.legacy)?'旧版の合算記録　':'直近の結果　')+ui(latest)
+ const progress=stats.find(s=>Number.isInteger(s.level)&&s.level>0&&s.level<=15)
+ const level=progress?.level??(stats.some(s=>s.ok)?1:0)
+ status.textContent+=' · Lv.'+level+(level===15?' 👑':' · '+(progress?.percent||0)+'%')
  detail.append(status)
  for(const s of stats){
   const info=document.createElement('small')
@@ -1597,7 +1600,8 @@ function select(b,event){
  const answeredAt=Date.now()
  const retry=a.mistakes>0||b.mistakes>0
  const row=(a.v.lang?b:a).s
- const growth=good&&!battle?growthStep(row,answeredAt,retry):null
+ const growth=good&&!battle?growthStep({...row,lastWrong:Math.max(a.s.lastWrong||0,b.s.lastWrong||0)},answeredAt,retry,
+  recallWeight(a,b,preview?[...blocks,preview]:blocks,data.history,answeredAt,stage)):null
  if(growth&&!retry){row.level=growth.level;row.percent=growth.percent}
  replay?.outcome(elapsed,a,b,good,gained,celebrate?combo:0,celebrate?growth:null)
  if(celebrate){

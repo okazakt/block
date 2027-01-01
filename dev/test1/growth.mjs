@@ -1,10 +1,34 @@
 // Presentation only. No scheduler or score depends on this estimate.
 const intervals=[0,20,60,180,360,900,1800,3600,10800,32400,86400,259200,604800,1209600,2592000]
-export function growthStep(row,now,retry=false){
+// Count distinct plausible answers across from the cue. A blinking tile
+// provides the cue regardless of tap order. Never credit unchosen words.
+export function recallWeight(a,b,tiles,history,now,quick){
+ const prompt=b.phase==='warning'?b:a
+ const answer=prompt===a?b:a
+ const alternatives=new Map()
+ for(const t of tiles){
+  if(t.glass||t.frozen||t.v.lang!==answer.v.lang||prompt.v.links.has(t.v))continue
+  const label=t.v.label.trim().toLowerCase()
+  if(label===answer.v.label.trim().toLowerCase())continue
+  const s=t.s||history[t.v.lang+t.v.sense]
+  const other=history[(1-t.v.lang)+t.v.sense]
+  const recent=Math.max(...[s,other].flatMap(r=>[r?.success||0,r?.lastWrong||0,r?.lastExpired||0]))
+  const age=recent?(now-recent)/1000:Infinity
+  const level=history['0'+t.v.sense]?.level||0
+  const weight=(age<20?.15:age<60?.4:age<180?.7:1)*(level>=12?.4:level>=8?.7:1)
+  alternatives.set(label,Math.min(weight,alternatives.get(label)??1))
+ }
+ if(!alternatives.size)return 0
+ const challenge=[...alternatives.values()].reduce((sum,n)=>sum+n,0)
+ return Math.min(1,.15+challenge*.3+(quick?.1:0))
+}
+export function growthStep(row,now,retry=false,weight=1){
  const lv=Number.isInteger(row?.level)&&row.level>=1&&row.level<=15?row.level:row?.ok?1:0
  const from=lv===15?100:lv&&Number.isInteger(row.percent)&&row.percent>=0&&row.percent<100?row.percent:0
- const gap=Math.max(0,(now-(row?.success||now))/1000)
- const gain=retry||lv===15?0:!lv||gap>=intervals[lv]?100:Math.floor(50*gap/intervals[lv])
+ const previous=Math.max(row?.success||0,row?.lastWrong||0,row?.lastExpired||0)
+ const gap=previous?Math.max(0,(now-previous)/1000):0
+ const credit=gap>=intervals[lv]?100:50*gap/intervals[lv]
+ const gain=retry||lv===15?0:!lv?100:Math.floor(credit*weight)
  const to=Math.min(100,from+gain)
  const up=lv<15&&to===100
  return {lv,from,to,level:lv+Number(up),percent:up?0:to}
