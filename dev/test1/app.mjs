@@ -2953,8 +2953,15 @@ function samples(){
  words('なし|サングラス|丸眼鏡|鼻眼鏡|赤い眼鏡|まつ毛|片眼鏡|眼帯|チーク','None|Shades|Round|Disguise|Red frames|Lashes|Monocle|Eye patch|Blush','없음|선글라스|동그란 안경|코안경|빨간 안경|속눈썹|외알안경|안대|볼터치'),
  words('なし|マスク|口ひげ|あごひげ|口紅|そばかす|蝶ネクタイ|赤鼻|マフラー','None|Mask|Moustache|Beard|Lipstick|Freckles|Bow tie|Red nose|Scarf','없음|마스크|콧수염|턱수염|립스틱|주근깨|나비넥타이|빨간 코|목도리')]
  const tabs=words('表情|髪・帽子|目元|口元','Face|Hair|Eyes|Mouth','표정|머리|눈|입')
- const groups=words('眠りと涙|気持ち|リアクション|おどけ顔|幼い・素直|元気・照れ屋|大人・クール|年配・穏やか','Rest & tears|Emotions|Reactions|Playful|Little ones|Lively|Cool|Gentle elders','잠과 눈물|감정|반응|장난|어린아이|활기찬|차분함|어르신')
- const active=[24,0,0,0],tiles=[]
+ const groups=words('いつもの顔|喜びと達成感|思いやりと照れ|好奇心と思考|不満と反発|悲しみと不安|驚きと遊び心|休息と体調|幼い・素直|元気・照れ屋|大人・クール|年配・穏やか','Everyday|Joy & achievement|Connection|Curiosity & thought|Frustration|Sadness & worry|Surprise & play|Rest & health|Little ones|Lively|Cool|Gentle elders','일상|기쁨과 성취|교감|호기심과 생각|불만과 반발|슬픔과 불안|놀람과 장난|휴식과 컨디션|어린아이|장난꾸러기|차분한 어른|온화한 어르신')
+ const extra=words('すまし顔|ほほえみ|ほっと一息|満ち足りた顔|きょろきょろ|わくわく|大はしゃぎ|誇らしい|やった！|はにかみ|見守る|気づかう|ありがとう|大好き|気まずい|なになに？|迷い中|ひらめき|負けない|集中|見とれる|苦手！|うんざり|本当かな？','Calm|Smile|Relief|Content|Looking|Eager|Excited|Proud|Victory|Shy|Caring|Concern|Thanks|Love|Awkward|Curious|Unsure|Idea|Grit|Focused|Awe|Disgust|Fed up|Doubt','담담|미소|안도|만족|두리번|기대|신남|뿌듯|해냈다|수줍음|다정함|걱정|고마움|사랑|어색함|호기심|망설임|번뜩임|투지|집중|감탄|질색|지루함|의심')
+ // Keep the existing codes stable independently of presentation order.
+ const sections=[
+  [49,48,50,51,52,53],[38,43,54,55,56,29],[57,58,59,60,61,62],[63,64,65,66,67,68],
+  [35,32,30,69,70,71],[31,26,28,36,33,34],[47,39,37,42,44,45],[46,25,27,24,41,40],
+  ...Array.from({length:4},(_,r)=>Array.from({length:6},(_,i)=>6*r+i))
+ ]
+ const active=[49,0,0,0],tiles=[]
  const add=(parent,tag,text='')=>{const el=document.createElement(tag);el.textContent=text;parent.append(el);return el}
  function canvas(parent){
   const c=add(parent,'canvas')
@@ -2966,6 +2973,10 @@ function samples(){
  const shuffle=add(tools,'button',t('おまかせ','Shuffle','랜덤'))
  const reset=add(tools,'button',t('外す','Clear','해제'))
  const nav=add(studio,'nav')
+ const category=add(studio,'select')
+ category.setAttribute('aria-label',t('表情の種類','Face category','표정 종류'))
+ for(const label of [t('すべての表情','All faces','모든 표정'),...groups])category.add(new Option(label))
+ category.onchange=()=>show(0)
  let tab=0,start=performance.now()
  const faceCode=i=>String.fromCharCode(65+Math.floor(i/6))+(i%6+1)
  function update(){
@@ -2974,26 +2985,27 @@ function samples(){
   for(const item of tiles)item.card.setAttribute('aria-pressed',active[tab]===item.i)
  }
  function show(i){
-  tab=i;root.replaceChildren();tiles.length=0
+  tab=i;category.hidden=tab!==0;root.replaceChildren();tiles.length=0
   Array.from(nav.children).forEach((btn,j)=>btn.setAttribute('aria-pressed',i===j))
-  function grid(options,base){
+  function grid(options,ids){
    const list=add(root,'div')
    options.forEach((text,k)=>{
-    const i=k+base,card=add(list,'button'),g=canvas(card)
+    const i=ids?ids[k]:k,card=add(list,'button'),g=canvas(card)
     card.append((tab?i:faceCode(i))+' '+text)
     card.onclick=()=>{active[tab]=i;update()}
     tiles.push({g,i,card})
    })
   }
-  if(tab)grid(names[tab+1],0)
+  if(tab)grid(names[tab+1])
   else groups.forEach((label,r)=>{
+   if(category.selectedIndex&&category.selectedIndex!==r+1)return
    add(root,'b',label)
-   grid(r<4?names[1].slice(r*6,r*6+6):names[0],(r+4)%8*6)
+   grid(sections[r].map(id=>id<24?names[0][id%6]:id<48?names[1][id-24]:extra[id-48]),sections[r])
   })
   update();root.parentElement.scrollTop=0
  }
  tabs.forEach((name,i)=>add(nav,'button',name).onclick=()=>show(i))
- shuffle.onclick=()=>{active.forEach((_,i)=>active[i]=Math.floor(Math.random()*[48,13,9,9][i]));update()}
+ shuffle.onclick=()=>{active.forEach((_,i)=>active[i]=Math.floor(Math.random()*[sections.flat().length,13,9,9][i]));category.selectedIndex=0;show(tab)}
  reset.onclick=()=>{active.fill(0,1);update()}
  show(0)
  let last=0
