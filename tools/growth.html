@@ -1,0 +1,164 @@
+<!doctype html><html lang="ja"><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>PairWords 仲間の成長演出</title>
+<style>
+*{box-sizing:border-box;touch-action:manipulation}
+body{margin:0;background:#122451;color:white;font:bold 14px system-ui;text-align:center}
+main{width:min(100%,460px);margin:auto;padding:10px 12px max(12px,env(safe-area-inset-bottom))}
+header,nav{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:10px}
+header{color:#ffdb48;letter-spacing:1px}small{color:#bcddff}
+button{flex:1;border:0;border-radius:11px;background:#29457b;color:white;font:inherit;min-height:42px;box-shadow:0 3px #081937}
+button[aria-pressed=true]{background:#ffdf45;color:#10295f;box-shadow:0 3px #ea8d19}
+canvas{width:min(100%,calc(68vh - 185px),calc(68dvh - 185px));display:block;margin:auto;border-radius:18px;background:#81d4ff url(sky.png) center/auto 100%;cursor:pointer}
+p{margin:9px 0 11px;font-size:13px}footer{color:#b1cff7;font-size:12px}
+header button{flex:none;min-height:34px;padding:0 12px}header{margin-bottom:12px}
+input{width:100%;accent-color:#ffe651;margin:6px 0}
+nav button{font-size:13px;padding:2px}
+canvas{min-width:220px}
+</style>
+<main><header>PAIRWORDS <small>育成デモ</small><button id="rate">1×</button><button id="pause">停止</button></header>
+<nav id="types"><button>A 手元ゲージ</button><button>B 合体</button><button>C 星のリング</button></nav>
+<canvas width="800" height="1160" aria-label="正解したペアの成長アニメーション"></canvas>
+<input type="range" min="0" max="3000" value="0" aria-label="再生位置">
+<nav id="stages"><button>初認識</button><button>通常</button><button>維持</button><button>昇格</button><button>王冠</button></nav>
+<footer>盤面タップで再演 ・ バーでコマ送り<br>演出比較用の仮の数値です。履歴には残りません。</footer></main>
+<script>
+const canvas=document.querySelector('canvas'),g=canvas.getContext('2d'),ink='#15295a',gold='#ffdb30',blue='#237be3',red='#e73e5b'
+g.scale(2,2)
+const tau=2*Math.PI,clamp=x=>Math.min(1,Math.max(0,x)),ease=x=>1-(1-clamp(x))**3
+function box(x,y,w,h,r,c,edge=ink,l=3){
+ g.beginPath();g.roundRect(x,y,w,h,r)
+ if(c){g.fillStyle=c;g.fill()}
+ if(l){g.strokeStyle=edge;g.lineWidth=l;g.stroke()}
+}
+function text(s,x,y,size,c='white',stroke=0){
+ g.font='900 '+size+'px Arial,sans-serif';g.textAlign='center';g.textBaseline='middle';g.lineJoin='round'
+ if(stroke){g.lineWidth=stroke;g.strokeStyle=ink;g.strokeText(s,x,y)}
+ g.fillStyle=c;g.fillText(s,x,y)
+}
+function star(x,y,r,c,a){
+ g.save();g.translate(x,y);g.rotate(a);g.beginPath()
+ for(let i=0;i<10;i++){const b=i*tau/10,d=i%2?r*.48:r;g.lineTo(d*Math.sin(b),-d*Math.cos(b))}
+ g.closePath();g.strokeStyle='#a85712';g.lineWidth=1;g.stroke();g.fillStyle=c;g.fill();g.restore()
+}
+function tile(x,y,w,s,j,lit=false,k=1){
+ g.save();g.translate(x,y);g.scale(k,k)
+ box(-w/2,-23,w,46,10,j?red:blue,lit?gold:j?'#921836':'#16447d',lit?5:2)
+ box(5-w/2,-20,w-10,3,2,'#ffffff59',null,0)
+ box(4-w/2,16,w-8,5,2,'#0002',null,0)
+ text(s,0,0,16);g.restore()
+}
+const $=q=>document.querySelector(q),slider=$('input')
+let mode=0,stage=1,ms=0,speed=1,last=performance.now(),paused=matchMedia('(prefers-reduced-motion: reduce)').matches
+if(paused)ms=1100
+const cases=[[0,0,100],[5,43,72],[8,64,64],[5,83,100],[14,92,100]]
+function face(x,y,j,t,lv){
+ const hop=Math.sin(Math.PI*clamp((t-.14)/.46))
+ g.save();g.translate(x,y-hop*13);g.rotate((j?1:-1)*hop*.15)
+ g.scale(1+hop*.1,1+hop*.1)
+ tile(0,0,58,'',j,lv>=11)
+ const pixel=(x,y,w,h,c=ink)=>{g.fillStyle=c;g.fillRect(x,y,w,h)}
+ for(const side of [-1,1]){
+  const xx=side*13
+  if((j&&stage!==0)||t>.47&&stage===0){
+   pixel(xx-5,-4,10,4);pixel(xx-2,-7,4,4)
+  }else{pixel(xx-3,-8,6,11);pixel(xx-2,-7,2,3,'white')}
+  pixel(xx-6,4,12,4,'#ffa3b1')
+ }
+ if(stage===0&&t<.47)pixel(-3,4,6,6)
+ else{pixel(-7,3,14,5);pixel(-4,8,8,3);if(j)pixel(-4,7,8,3,'#ff8999')}
+ if(lv>=15){
+  pixel(-16,-36,32,13,'#b56a13');pixel(-14,-36,28,10,gold)
+  for(const a of [-14,-3,8])pixel(a,-43,6,10,gold)
+  pixel(-3,-34,6,6,'#f94f77')
+ }else if(lv>=4)star(21,-20,lv>=6?11:8,gold,.22)
+ g.restore()
+}
+function draw(t){
+ const [lv,from,to]=cases[stage],up=to===100,done=up&&t>=.52
+ const value=Math.round(from+(to-from)*ease(t/.48)),level=lv+Number(done)
+ const rise=Math.sin(Math.PI*clamp((t-.49)/.29))
+ g.clearRect(0,0,400,580)
+ box(16,17,368,466,16,ink);box(16,10,368,466,16,'#ffffffca')
+ g.save();g.beginPath();g.roundRect(17,11,366,464,15);g.clip()
+ g.fillStyle='#214481';g.fillRect(16,10,368,65)
+ g.fillStyle=gold;g.fillRect(16,71,260-t*60,4)
+ tile(208,42,80,'sky',0)
+ for(let x=25;x<385;x+=16)for(let y=84;y<475;y+=16){g.fillStyle='#4274ac27';g.fillRect(x,y,2,2)}
+ g.setLineDash([7,6]);g.strokeStyle=red;g.lineWidth=2;g.beginPath();g.moveTo(16,141);g.lineTo(384,141);g.stroke();g.setLineDash([])
+ tile(59,447,76,'light',0);tile(144,447,86,'音楽',1);tile(231,447,80,'rain',0);tile(327,447,105,'smile',0)
+ tile(218,398,64,'光',1);tile(300,398,90,'music',0);tile(62,198+75*t,62,'雨',1)
+ const cx=[264,200,200][mode],cy=[204,173,211][mode]
+ if(t>=0&&t<1.7){
+  g.save();g.globalAlpha=clamp((1.65-t)/.32)
+  g.translate(cx,cy)
+  const k=1+(up?.12:.045)*rise
+  g.scale(k,k)
+  const main=done?(stage===4?'MASTER！':'Lv.'+lv+' → '+level):'Lv.'+lv
+  const sub=done?(stage===0?'なかま入り！':'LEVEL UP!'):value+'%'
+  if(mode===2){
+   box(-58,-58,116,116,58,ink,'#fff',3)
+   const arc=(v,c)=>{g.beginPath();g.arc(0,0,48,-tau/4,tau*(v/100-.25));g.strokeStyle=c;g.lineWidth=8;g.stroke()}
+   arc(100,'#49669e');arc(value,gold);arc(from,'#4be4cf')
+   text(main,0,-11,done?15:19,'white')
+   text(sub,0,14,done?13:24,gold)
+  }else{
+   const w=mode?266:210
+   box(-w/2,-32,w,64,14,ink,done?gold:'white',3)
+   text(main,-w*.21,-10,done?15:20,'white')
+   text(sub,w*.22,-10,done?15:22,gold)
+   const fill=(v,c)=>{if(v)box(13-w/2,8,(w-26)*v/100,12,5,c,null,0)}
+   fill(100,'#49669e');fill(value,gold);fill(from,'#4be4cf')
+   if(value>from)star(13-w/2+(w-26)*value/100,14,8,'#fff9ca',t*5)
+  }
+  g.restore()
+ }
+ for(const j of [0,1]){
+  const x=j?286:116,y=j?310:350
+  if(t<.09){tile(x,y,j?74:92,j?'りんご':'apple',j,t>(j?-.08:-.44));continue}
+  const q=ease((t-.19)/.38)
+  const X=x+q*((mode===0?x:200+(j?1:-1)*(mode===1?36:97))-x)
+  const Y=y+q*([y,289,250][mode]-y)
+  g.save();g.globalAlpha=clamp((1.18-t)/.22)
+  face(X,Y,j,t,level)
+  g.restore()
+  const p=clamp((t-.47)/.82)
+  if(p>0&&p<1){
+   g.save();g.globalAlpha=1-p*p
+   for(let i=0;i<(up?22:11);i++){
+    const a=i*2.4,r=32+ease(p)*(24+i%5*10)
+    star(X+r*Math.cos(a),Y+r*Math.sin(a)+47*p*p,4+i%5,i%3?gold:'#fff',p*4)
+   }
+   g.restore()
+  }
+ }
+ if(t>.35&&t<1.55){
+  g.globalAlpha=clamp((1.55-t)/.3)
+  text(stage===2?'キープ！ +180':'+180',200,369-t*24,20,'white',5)
+ }
+ g.restore()
+ for(const [x,s] of [[17,'選択解除 ×'],[272,'SKIP ▼▼']]){
+  box(x,504,111,45,12,ink);box(x,499,111,45,12,gold);text(s,x+55,521,16,ink)
+ }
+ text(t>=0?8:7,200,510,27,gold,5);text('COMBO',200,536,15,'white',4)
+ text('pairwords.xyz',79,564,14,'white',4);text('中学 基礎 / イージー',300,564,14,'white',4)
+}
+function refresh(){
+ for(const [id,selected] of [['types',mode],['stages',stage]]){
+  document.querySelectorAll('#'+id+' button').forEach((b,i)=>{
+   b.setAttribute('aria-pressed',i===selected)
+   b.onclick=()=>{if(id==='types')mode=i;else stage=i;ms=paused?1280:0;refresh()}
+  })
+ }
+ $('#pause').textContent=paused?'再生':'停止'
+ draw((ms-650)/1000);slider.value=ms
+}
+$('#pause').onclick=()=>{paused=!paused;refresh()}
+$('#rate').onclick=()=>{speed=speed===1?.5:1;$('#rate').textContent=speed+'×'}
+slider.oninput=()=>{paused=true;ms=+slider.value;refresh()}
+canvas.onclick=()=>{paused=false;ms=340;refresh()}
+function frame(now){
+ if(!paused){ms=(ms+Math.min(60,now-last)*speed)%3000;slider.value=ms;draw((ms-650)/1000)}
+ last=now;requestAnimationFrame(frame)
+}
+refresh();requestAnimationFrame(frame)
+</script></html>
