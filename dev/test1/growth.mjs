@@ -180,6 +180,11 @@ export const goals=[
  milestones.filter(n=>n<=5000),
  [10,20,35,50,75,100,200,350,500,750,1000,1250,1500,2000,2500,3000,4000,5000,7500,10000,15000,20000,25000,30000,40000,50000,60000,75000,90000,100000,125000,150000,200000]
 ]
+// Ten additional milestones on each vocabulary/retention track.
+for(const track of goals.slice(1,6)){
+ track.push(15,40,75,150,250,400,600,900,1250,1750)
+ track.sort((a,b)=>a-b)
+}
 export function rewardState(history,previous=[],legacy=0){
  const values=goals.map(()=>0)
  for(const key in history){
@@ -424,7 +429,23 @@ export function costume(g,[id,h,e,m,trait=0,iris=0,brow=0,shadow=0,blush=0,lens=
   if(blush===3)redHeart(s*17,6,3.5)
   if(blush===4)oval(15*s,5,5,3,'#ff863d')
  }
- if(id<24)portrait(g,id,t,e,m,drawEye)
+ if(id===49||id===0){
+  // Title mascots: rectangular eyes, stepped smile and pink cheeks.
+  for(const side of sides){
+   const x=side*11
+   if(id===0&&side===1){g.fillStyle=ink;g.fillRect(x-4,-4,9,3)}
+   else if(!drawEye(x,-3)){
+    g.fillStyle=ink
+    g.fillRect(x-2.5,-8,5,10)
+   }
+   if(!blush&&trait!==1){g.fillStyle='#ffadc2';g.fillRect(side*14-4,2,8,3)}
+  }
+  if(!lipstick&&m!==1){
+   g.fillStyle=ink
+   g.fillRect(-5,3,10,3);g.fillRect(-3,6,6,2)
+  }
+ }
+ else if(id<24)portrait(g,id,t,e,m,drawEye)
  // I–L: start with an everyday face and let the expression develop.
  else if(id>=48){
   const k=id-48
@@ -972,49 +993,65 @@ const catalog=[0,44,7,13,8,29,6,6,5,12,5].flatMap((max,k)=>
  (k===0?faceIds:k===10?[1,2,4,5]:Array.from({length:max},(_,i)=>i+1)).map(i=>k*100+i))
 export const ownsPart=(parts,k,i)=>k!==0&&!i||parts.includes(k*100+i)
 export const baseLook=()=>[49,0,0,0,0,0,0,0,0,0,0]
-const starter=[
+const formerStarter=[
  [49,48,50,51,52,53,38,43,54,55,56,0,1,2,3,4,5,24,25,32,39,47],
  [1,3,5,7,8,9,15,16,23,24],[1,2],[1,2,4],[1,2,3],
  [1,2,3,4,6,9,12,17],[1,2],[1,2],[1,2],[1,2,3,4,5],[1]
 ].flatMap((ids,k)=>ids.map(i=>k*100+i))
 const upgrades=[1,2,1,2,1,2,2,2,2,2]
 export function wardrobe(data){
- if(data.wardrobe)return data.wardrobe
- const legacy=data.effectIds||[],fixed=data.studioLook
- const slots=[fixed?.slice()||'random',null,null]
- const parts=new Set([49,0,5])
+ if(data.wardrobe?.mascots)return data.wardrobe
+ const old=data.wardrobe,legacy=data.effectIds||[]
+ const slots=old?.slots||[data.studioLook?.slice()||'random',null,null]
+ const parts=new Set([49,0])
  function keep(look){
   look.forEach((v,k)=>{if(catalog.includes(k*100+v))parts.add(k*100+v)})
  }
- if(fixed)keep(fixed)
- for(const id of legacy){keep(rewardLook(id));keep(rewardLook(id,1))}
- // Preserve previous outfits; count old draws toward the same total.
- const expanded=Math.min(5,Math.floor(legacy.length/12))
- for(const n of upgrades.slice(0,expanded))slots.push(...Array(n).fill(null))
- for(const key of [...starter,...catalog]){
-  if(parts.size>=60+legacy.length-expanded)break
-  parts.add(key)
+ for(const look of slots)if(Array.isArray(look))keep(look)
+ const expanded=old?.expanded??Math.min(5,Math.floor(legacy.length/12))
+ if(old){
+  for(const key of old.parts)if(!formerStarter.includes(key))parts.add(key)
+  // Later slot awards now come with a part. Restore those draws once.
+  if(expanded>2)(data.drawQueue??=[]).push(...Array(expanded-2).fill(0))
+ }else{
+  for(const id of legacy){keep(rewardLook(id));keep(rewardLook(id,1))}
+  for(const n of upgrades.slice(0,expanded))slots.push(...Array(n).fill(null))
+  for(const key of catalog){
+   if(parts.size>=2+legacy.length-Math.min(2,expanded))break
+   parts.add(key)
+  }
  }
- return data.wardrobe={slots,parts:[...parts],expanded}
+ return data.wardrobe={mascots:true,slots,parts:[...parts],expanded}
+}
+export function drawsLeft(w){
+ return catalog.length-w.parts.length+Math.max(0,2-w.expanded)
 }
 export function drawPart(w,axis,random=Math.random){
- const n=w.parts.length-60+w.expanded
+ const n=200-drawsLeft(w)
  const missing=catalog.filter(key=>!w.parts.includes(key))
- // Guarantee one expansion in each successive 12-draw window.
- if(w.expanded<upgrades.length&&(!missing.length||random()<1/Math.max(1,(w.expanded+1)*12-n))){
-  const plus=upgrades[w.expanded++]
+ // Random timing within separate windows; two stand-alone upgrades, then bonuses.
+ const windows=[12,24,40,56,72,88,104,120,136,152]
+ const end=windows[w.expanded],start=windows[w.expanded-1]||0
+ let plus=0
+ if(end&&n>=start&&random()<1/Math.max(1,end-n)){
+  plus=upgrades[w.expanded++]
   w.slots.push(...Array(plus).fill(null))
-  return {plus}
+  if(w.expanded<=2)return {plus}
  }
  if(!missing.length)return
+ // Spread the four overlays out while varying the order and exact draw.
+ const effects=missing.filter(key=>key>=1000)
+ const remaining=[18,65,115,165][4-effects.length]-n
+ const overlayDue=effects.length&&n>=[0,18,65,115][4-effects.length]&&random()<1/Math.max(1,remaining)
+ const candidates=overlayDue?effects:missing.filter(key=>key<1000)
  const b=bonus(axis)
- const pools=rarities.map((_,i)=>missing.filter(key=>key%4===i))
+ const pools=rarities.map((_,i)=>(candidates.length?candidates:missing).filter(key=>key%4===i))
  const weights=[55-10*b,30,12+6*b,3+4*b].map((v,i)=>pools[i].length?v:0)
  let roll=random()*weights.reduce((a,v)=>a+v,0)
  const rank=weights.findIndex(v=>(roll-=v)<0)
  const pool=pools[rank],key=pool[Math.floor(random()*pool.length)]
  w.parts.push(key)
- return {rank,slot:Math.floor(key/100),id:key%100}
+ return {plus,rank,slot:Math.floor(key/100),id:key%100}
 }
 export function pairLooks(w,random=Math.random){
  const choices=w.slots.filter(Boolean)
@@ -1024,5 +1061,8 @@ export function pairLooks(w,random=Math.random){
   const value=choices.length>1?choices.splice(index,1)[0]:choices[0]
   return value==='random'?randomCostume(random,w.parts):value.slice()
  }
- return [pick(),pick()]
+ const bothRandom=choices.every(v=>v==='random')
+ const left=pick(),right=pick()
+ if(w.parts.length===2&&bothRandom&&left[0]===right[0])right[0]=left[0]===49?0:49
+ return [left,right]
 }
