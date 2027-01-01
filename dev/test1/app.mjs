@@ -1,4 +1,4 @@
-import {drawEffects,rarities,rewardState,bestLevel,courseBadge,memoryState,memoryList,studyPool,nextReview,flagMiss,dueWord,recallWeight,growthStep,growthTime,drawGrowth} from './growth.mjs'
+import {drawEffect,goals,rarity,rarities,rewardState,bestLevel,courseBadge,memoryState,memoryList,studyPool,nextReview,flagMiss,dueWord,recallWeight,growthStep,growthTime,drawGrowth} from './growth.mjs'
 import {fireTime,fireworks} from './fireworks.mjs'
 import {preview as testEnvironment,storagePrefix} from './environment.mjs'
 import {appearance,appearancePanel,paintTheme} from './appearance.mjs'
@@ -556,7 +556,7 @@ function settings(){
  contact.textContent=wording('Xでのご要望・不具合報告','Suggestions & bug reports on X','X로 건의 및 오류 신고')
  const instructions=document.createElement('small')
  instructions.textContent=wording('下のタグをコピーして、投稿に添えてください。','Copy a tag below and add it to your post.','아래 태그를 복사해 게시물에 넣어 주세요.')
- $('sourceRow').append(backup,sourceButton,reset,friendButton(),feedback)
+ $('sourceRow').append(effectReward(),backup,sourceButton,reset,friendButton(),feedback)
  feedback.append(contact,instructions,
   tagButton(wording('要望タグをコピー','Copy request tag','요청 태그 복사'),'#pairwords_req'),
   tagButton(wording('不具合タグをコピー','Copy bug tag','버그 태그 복사'),'#pairwords_bug'))
@@ -1813,7 +1813,7 @@ function select(b,event){
   recallWeight(a,b,preview?[...blocks,preview]:blocks,data.history,answeredAt,stage)):null
  if(growth&&sessionStudy.effects){
   // Store the chosen animation on the replay event, not in a global renderer.
-  growth.effect=data.effectIds[ok%sessionStudy.effects]
+  growth.effect=data.effectIds[sessionStudy.effects-1-ok%sessionStudy.effects]
  }
  if(growth&&!retry){
   row.peakLevel=Math.max(bestLevel(row),growth.level)
@@ -2522,39 +2522,83 @@ function reportPlay(outcome){
   seen_pct:Math.round(100*seen/total),independent_pct:Math.round(100*independent/total)})
 }
 function syncEffects(){
- const state=rewardState(data.history)
- data.effectIds=drawEffects(data.effectIds,state.tier)
+ data.effectIds??=[]
+ const state=rewardState(data.history,data.effectProgress,data.effectProgress?0:data.effectIds.length)
+ data.effectProgress=state.earned
+ data.drawQueue??=[]
+ data.drawQueue.push(...state.tickets)
  return state
 }
 function effectReward(){
- const {tier,goal,count,level}=syncEffects()
+ const {values,earned}=syncEffects()
  save()
  const t=wording
+ const labels=t(['最高レベル','語彙の拡大','短期記憶','中期記憶','長期記憶','記憶の定着','総合育成'],['Top level','Vocabulary','Short-term','Mid-term','Long-term','Retention','Total levels'],['최고 레벨','어휘 확장','단기 기억','중기 기억','장기 기억','기억 정착','레벨 합계'])
  const names=t(['ほしのまなざし','ハートの笑顔','天使のつばさ','虹のフィナーレ'],['Starry Eyes','Heart Smile','Angel Wings','Rainbow Finale'],['별빛 눈동자','하트 미소','천사의 날개','무지개 피날레'])
  const panel=document.createElement('div')
  panel.className='effectReward'
- const line=(tag,text)=>{
+ function add(parent,tag,text=''){
   const el=document.createElement(tag)
-  el.textContent=text;panel.append(el)
+  el.textContent=text;parent.append(el)
   return el
  }
- if(tier>(sessionStudy.effects??tier)){
-  line('strong',t('演出を獲得！ ','Unlocked! ','연출 획득! ')+data.effectIds.slice(sessionStudy.effects,tier).map(id=>rarities[id-1]+' · '+names[id-1]).join(' / '))
-  line('small',t('次のプレイから登場します','Appears from your next game.','다음 게임부터 등장해요.'))
+ add(panel,'b',t('🎁 演出ガチャ','🎁 Effect draw','🎁 연출 뽑기'))
+ const actions=add(panel,'div'),prizes=add(panel,'div')
+ prizes.setAttribute('aria-live','polite')
+ function controls(){
+  actions.replaceChildren()
+  const n=data.drawQueue.length
+  if(!n)return
+  add(actions,'strong',t('あと'+n+'回引けます','Draws left · '+n,'남은 횟수 '+n))
+  const buttons=add(actions,'div')
+  buttons.className='drawActions'
+  function button(label,count){
+   const btn=add(buttons,'button',label)
+   btn.onclick=()=>{
+    const ids=[]
+    while(ids.length<count&&data.drawQueue.length){
+     const id=drawEffect(data.effectIds,data.drawQueue[0])
+     if(!id)break
+     data.effectIds.push(id);data.drawQueue.shift();ids.push(id)
+    }
+    save();controls();prizes.replaceChildren()
+    const colors=appearance(child||enKids).colors
+    for(const effect of ids){
+     const card=add(prizes,'div')
+     card.className='drawPrize'
+     add(card,'strong',rarities[rarity(effect)]+' · '+names[rarity(effect)]+' #'+effect)
+     const canvas=add(card,'canvas')
+     canvas.width=368;canvas.height=104
+     const g=canvas.getContext('2d')
+     g.scale(2,2)
+     const start=performance.now()
+     function paint(now){
+      if(!canvas.isConnected)return
+      const time=(now-start)/2
+      g.clearRect(0,0,184,52)
+      drawGrowth(g,[0,1].map(side=>({side,x:side*94,y:1,w:90,h:50})),{effect,lv:1,from:0,to:100,level:2},740+Math.min(310,time),colors)
+      if(time<310)requestAnimationFrame(paint)
+     }
+     requestAnimationFrame(paint)
+    }
+    add(prizes,'small',t('次のプレイから登場します','Appears from your next game.','다음 게임부터 등장해요.'))
+   }
+  }
+  button(t('1回引く','Draw one','한 번 뽑기'),1)
+  if(n>1)button(t('まとめて × ','Draw × ','뽑기 × ')+Math.min(10,n),Math.min(10,n))
  }
- if(!goal){
-  line('b',t('すべての消去演出を獲得！','All matching effects unlocked!','모든 연출을 획득했어요!'))
-  return panel
- }
- line('b',t(child?'つぎの ガチャまで':'次の演出ガチャまで','Next effect draw','다음 연출 뽑기까지'))
- const condition=t('全教材でLv.'+level+'に到達','Reached Lv.'+level+' across courses','전체 교재에서 Lv.'+level+' 달성')
- const unit=t(child?'くみ':'組',' pairs','쌍')
- const left=goal-count
- line('small',condition+'　'+count+' / '+goal+unit)
- const bar=document.createElement('progress')
- bar.max=goal;bar.value=count;bar.setAttribute('aria-label',condition)
- panel.append(bar)
- line('span',t('あと'+left+unit+'で'+(child?'もらえるよ！':'獲得！'),left+(left===1?' more pair':' more pairs')+' to unlock!',left+'쌍 더 달성하면 획득!'))
+ controls()
+ add(panel,'small',earned.every((n,i)=>n===goals[i].length)?t('全目標達成！','All goals reached!','모든 목표 달성!'):t('どれかひとつ達成するたびに1回！','One draw per milestone!','목표 하나를 달성할 때마다 한 번!'))
+ labels.forEach((label,i)=>{
+  const target=goals[i][earned[i]]
+  const row=add(panel,'div')
+  row.className='drawRow'
+  const title=label+(i>0&&i<6?' Lv.'+[0,1,3,7,11,15][i]+'+':'')
+  add(row,'span',title)
+  add(row,'span',numberText(values[i])+(target?' / '+numberText(target):' ✓'))
+  const bar=add(row,'progress')
+  bar.max=target||1;bar.value=target?values[i]:1;bar.setAttribute('aria-label',title)
+ })
  return panel
 }
 function finish(title='ゲームオーバー'){
