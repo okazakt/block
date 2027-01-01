@@ -183,7 +183,7 @@ assert.equal(first.tickets.length,first.earned.reduce((a,b)=>a+b))
 assert.equal(rewardState(collection,undefined,3).tickets.length,first.tickets.length-3)
 assert.deepEqual(rewardState({},first.earned).tickets,[])
 assert.deepEqual(rewardState(collection,first.earned).tickets,[])
-assert.equal(goals.flat().length,144)
+assert.equal(goals.flat().length,149)
 
 import {randomCostume} from './growth.mjs'
 {
@@ -217,15 +217,17 @@ for(const count of [0,1,11,12,48,59,60,100,144]){
  const w=wardrobe(data)
  assert.equal(w.parts.length+w.expanded,60+count)
  if(!count)assert.deepEqual(w.slots,['random',null,null])
- for(let i=count;i<144;i++){
+ for(let i=count;i<149;i++){
   const result=drawPart(w,i%7)
   assert.ok(result)
   assert.equal(w.parts.length+w.expanded,61+i)
   assert.equal(new Set(w.parts).size,w.parts.length)
-  if(i>=59)assert.equal(w.slots.length,10)
+  if(i>=59)assert.ok(w.slots.length>=10)
+  if(i>=119&&count<=120)assert.equal(w.slots.length,20)
   for(const item of pairLooks(w))item.forEach((id,k)=>assert.ok(ownsPart(w.parts,k,id)))
  }
  assert.equal(w.parts.length,199)
+ assert.equal(w.slots.length,20)
  assert.equal(drawPart(w,0),undefined)
  assert.deepEqual(wardrobe(JSON.parse(JSON.stringify(data))),w)
 }
@@ -238,4 +240,19 @@ for(const count of [0,1,11,12,48,59,60,100,144]){
  assert.deepEqual(pairLooks(w,()=>.99),[b,a])
  w.slots.fill(null)
  for(const look of pairLooks(w))look.forEach((id,k)=>assert.ok(ownsPart(w.parts,k,id)))
+}
+{
+ const previous=goals.map(g=>g.length)
+ previous[6]-=5
+ const history=Object.fromEntries(Array.from({length:14000},(_,i)=>['0'+i,{level:15}]))
+ const updated=rewardState(history,previous)
+ assert.equal(updated.tickets.length,5)
+ assert.equal(rewardState(history,updated.earned).tickets.length,0)
+ const w=wardrobe({effectIds:Array.from({length:144},(_,i)=>i+1)})
+ w.slots[9]=baseLook()
+ for(const axis of updated.tickets)assert.equal(drawPart(w,axis).plus,2)
+ assert.equal(w.slots.length,20)
+ assert.deepEqual(w.slots[9],baseLook())
+ w.slots[19]=baseLook()
+ assert.deepEqual(pairLooks(w,()=>.999)[0],baseLook())
 }
