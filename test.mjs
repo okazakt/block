@@ -718,3 +718,27 @@ assert.equal(appWindow({},()=>({matches:false})),false)
 assert.equal(platform({userAgent:'Macintosh',maxTouchPoints:5}),'ios')
 assert.equal(platform({userAgent:'Android'}),'android')
 assert.equal(platform({userAgent:'Macintosh',maxTouchPoints:0}),'desktop')
+
+import {gamePace} from './engine.mjs'
+for(const [count,ms] of [[0,9000],[10,7000],[20,5000],[30,4000],[50,3000],[80,2000],[120,1500],[180,1000],[250,750]]){
+ assert.equal(gamePace('beginner',count,0,false,false).interval,ms)
+}
+for(const mode of ['beginner','easy','normal','hard']){
+ const adult=n=>gamePace(mode,n,0,false,false)
+ const kids=n=>gamePace(mode,n,0,false,true)
+ assert.deepEqual(adult(0),pace(mode,0))
+ assert.deepEqual(kids(0),adult(0))
+ for(let n=10;n<=1000;n+=10){
+  for(const get of [adult,kids]){
+   const a=get(n-1),b=get(n)
+   assert.deepEqual(a,get(n-10))
+   assert(b.interval>0&&b.interval<a.interval&&b.speed>a.speed)
+   assert.equal(b.level,n/10)
+  }
+  assert(kids(n).interval>adult(n).interval&&kids(n).speed<adult(n).speed)
+  for(const duration of [0,5,10,'endless']){
+   assert.deepEqual(gamePace(mode,n,duration,true,true,4),pace(mode,n))
+   if(duration!==0)assert.deepEqual(gamePace(mode,n,duration,false,false,4),duration==='endless'?manualPaces[3]:pace(mode,n))
+  }
+ }
+}
