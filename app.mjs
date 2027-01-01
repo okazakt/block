@@ -1495,9 +1495,8 @@ function reserve(){
 }
 const skip=$('skip')
 function canSkip(){
- if(!active||reviewing||!preview||pending.length||(lesson&&lesson.kind!=='skip'))return false
- // A reveal can be the only obstruction above the board.
- return preview.pos?.y>=0||!!(supports.length&&landing(preview.w,preview.h,blocks)?.y>=0)
+ if(!active||reviewing||(lesson&&lesson.kind!=='skip'))return false
+ return supports.length>0||(!pending.length&&preview?.pos?.y>=0)
 }
 skip.onclick=()=>{
  if(!canSkip())return
@@ -1508,7 +1507,10 @@ skip.onclick=()=>{
   for(const burst of bursts)burst.growth=null
   meters.remove()
   step(blocks,0,0)
-  boardInfo()
+  aim()
+  render()
+  recordFrame(true)
+  return // Resume the existing countdown without consuming the waiting word.
  }
  if(!spawn(true))return
  due=elapsed+currentPace().interval
