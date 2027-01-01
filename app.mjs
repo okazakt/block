@@ -1,3 +1,4 @@
+import {growthStep,growthTime,drawGrowth} from './growth.mjs'
 import {fireTime,fireworks} from './fireworks.mjs'
 import {preview as testEnvironment,storagePrefix} from './environment.mjs'
 import {appearance,appearancePanel,paintTheme} from './appearance.mjs'
@@ -1095,7 +1096,7 @@ function updateDanger(over){
 function aim(){
  dangerDirty=true
  if(!preview)return
- const pos=landing(preview.w,preview.h,blocks)
+ const pos=landing(preview.w,preview.h,blocks,null,supports)
  preview.entryCount=entryCount(preview.h)
  preview.pos=pos
  preview.x=pos?.x??preview.x??0
@@ -1213,7 +1214,7 @@ function spawn(skipped=false){
  b.el.classList.remove('waitingWord')
  b.y=0
  place(b,b.pos)
- step(blocks,0)
+ step(blocks,0,0,supports)
  if(b.fallback)generation.fallback++
  if(skipped&&beginnerState&&!lesson)beginnerSkip(beginnerState,elapsed)
  next=1-b.v.lang;reserve();save();return true
@@ -1235,7 +1236,7 @@ function penalize(tile,count){
 }
 function dropPenalties(){
  while(pending.length){
-  const {w,h}=pending[0],pos=landing(w,h,blocks)
+  const {w,h}=pending[0],pos=landing(w,h,blocks,null,supports)
   if(!pos||pos.y<0)return
   pending.shift()
   glassBlock({w,h,x:pos.x,y:Math.min(0,pos.y)})
@@ -1593,17 +1594,32 @@ function select(b,event){
  sound.cue(!good?'miss':combo%5===0?'combo':a.phase==='warning'||b.phase==='warning'?'hinted':stage?'quick':'correct')
  points+=gained
  const celebrate=good&&!reducedMotion.matches
- replay?.outcome(elapsed,a,b,good,gained,celebrate?combo:0)
+ const answeredAt=Date.now()
+ const retry=a.mistakes>0||b.mistakes>0
+ const row=(a.v.lang?b:a).s
+ const growth=good&&!battle?growthStep(row,answeredAt,retry):null
+ if(growth&&!retry){row.level=growth.level;row.percent=growth.percent}
+ replay?.outcome(elapsed,a,b,good,gained,celebrate?combo:0,celebrate?growth:null)
  if(celebrate){
   if(!sparks.isConnected){bursts=[];field.append(sparks)}
-  const rect=({x,y,w,h})=>({x,y,w,h})
-  bursts.push({pair:[rect(a),rect(b)],combo,start:elapsed})
+  const rect=({x,y,w,h,v,rare})=>({x,y,w,h,side:v.lang,rare})
+  if(growth&&!meters.isConnected)rail.after(meters)
+  const pair=[rect(a),rect(b)]
+  bursts.push({growth,pair,combo,start:elapsed})
+  if(growth)for(const tile of pair)if(tile.y>=0)supports.push({...tile,until:elapsed+growthTime})
   if(bursts.length>6)bursts.shift()
  }
  const msg=document.createElement('div')
  msg.className='pop';msg.textContent=good?'+'+numberText(gained):child?'× とうめい＋1':en?(ko?'× 유리 +1':'× Glass +1'):'× 透明＋1'
  msg.style.left=Math.min(b.x,235)+'px';msg.style.top=Math.max(50,b.y)+'px'
- field.append(msg);setTimeout(()=>msg.remove(),660)
+ if(growth&&celebrate){
+  const label=$('score').parentElement
+  label.dataset.gain=msg.textContent
+  clearTimeout(gainTimer)
+  gainTimer=setTimeout(()=>delete label.dataset.gain,600)
+  msg.textContent=''
+ }else field.append(msg)
+ setTimeout(()=>msg.remove(),660)
  if(good){
   const slow=lesson?.kind==='glass'
   if(!a.rare&&!b.rare){data.lessons.basic=true;if(en||target()==='ko')data.lessons[lessonKey()]=true;if(kanaGame())data.lessons.kana=true}
@@ -1632,12 +1648,11 @@ function select(b,event){
    msg.textContent+=en?(ko?' 속도 증가!':' Faster!'):'　速度UP'
    msg.style.left=Math.min(b.x,158)+'px'
   }
-  const answeredAt=Date.now()
+  if(msg.textContent&&!msg.isConnected)field.append(msg)
   const hinted=a.phase==='warning'||b.phase==='warning'
   const result=hinted?'hinted':stage?'quick':'answered'
   statsStore.event(result,a.v.sense)
   // Scoring and analytics count taps. Practice keeps the mistake until a fresh draw.
-  const retry=a.mistakes>0||b.mistakes>0
   if(!retry){
    // Hinted matches count as normal successes, including for mastery.
    trackAttempt(a.v.sense,result==='quick')
@@ -1657,7 +1672,7 @@ function select(b,event){
    t.s.ok++;t.s.answerKind=result;t.s.success=answeredAt;t.s.ms+=early?0:elapsed-t.since
   }
   if(beginnerState)refreshCopies()
-  step(blocks,0)
+  step(blocks,0,0,supports)
   if(!preview||(!beginnerState&&!deck[preview.v.lang].includes(preview.v)))reserve()
   else aim()
  }else{
@@ -1790,10 +1805,19 @@ const sparks=document.createElement('canvas')
 sparks.width=W*2;sparks.height=(H+78)*2
 sparks.style.cssText='position:absolute;pointer-events:none;left:0;top:-78px;width:360px;height:728px;z-index:3'
 sparks.setAttribute('aria-hidden','true')
-let bursts=[]
+const meters=sparks.cloneNode()
+meters.style.zIndex='auto'
+let gainTimer,bursts=[],supports=[]
 function render(){
  if(bursts.length){
-  bursts=bursts.filter(e=>sparks.isConnected&&elapsed>=e.start&&elapsed-e.start<fireTime(e.combo))
+  bursts=bursts.filter(e=>sparks.isConnected&&elapsed>=e.start&&elapsed-e.start<Math.max(e.growth?growthTime:0,fireTime(e.combo)))
+  if(meters.isConnected){
+   const g=meters.getContext('2d')
+   g.setTransform(2,0,0,2,0,156)
+   g.clearRect(0,-78,W,H+78)
+   for(const e of bursts)drawGrowth(g,e.pair,e.growth,elapsed-e.start,currentLook.colors)
+   if(!bursts.length)meters.remove()
+  }
   const ctx=sparks.getContext('2d')
   ctx.setTransform(2,0,0,2,0,156)
   ctx.clearRect(0,-78,W,H+78)
@@ -1840,9 +1864,11 @@ function advance(now){
  last=now
  // Substep long frames without letting the outgoing player exceed the turn limit.
  while(active&&!lesson&&elapsed<until){
-  const dt=Math.min(100,until-elapsed)
+  // End the physics slice exactly at a face reveal's expiry, even on slow frames.
+  const end=Math.min(elapsed+100,until,supports[0]?.until??Infinity)
+  const dt=end-elapsed
   statsStore.time(dt)
-  elapsed=Math.min(until,elapsed+dt)
+  elapsed=end
   if(!battle&&elapsed>=limit){
    render();finish(en?data.duration+(ko?'분 성공!':' minutes cleared!'):data.duration+'分間クリア！');return
   }
@@ -1862,14 +1888,18 @@ function simulate(dt){
   if(!preview&&!beginnerState)reserve()
   const moving=blocks.some(b=>!b.rest)
   // A stationary stack only changes on placement or removal (step(...,0)).
-  const over=moving?step(blocks,dt/1000,currentPace().speed):blocks.some(b=>b.y<line)
+  const over=moving?step(blocks,dt/1000,currentPace().speed,supports):blocks.some(b=>b.y<line)
   if(moving&&sound.config.choices.land!=='-'){
    for(const tile of blocks)if(tile.rest&&!tile.soundLanded){
     tile.soundLanded=true
     if(tile.landed)sound.cue('land')
    }
   }
-  if(moving&&preview&&(entryCount(preview.h)!==preview.entryCount||blocks.every(b=>b.rest)))aim()
+  if(supports.length&&supports[0].until<=elapsed){
+   while(supports.length&&supports[0].until<=elapsed)supports.shift()
+   aim()
+   recordFrame(true)
+  }else if(moving&&preview&&(entryCount(preview.h)!==preview.entryCount||blocks.every(b=>b.rest)))aim()
   if(moving&&over&&blocks.every(t=>t.rest))dangerDirty=true
   updateDanger(over)
   // Extra words use the normal deck and entry checks, with a separate timer.
@@ -2099,6 +2129,7 @@ function begin(saved=null){
  else{newBoard(all);recordFrame(true);resume()}
 }
 function newBoard(pool){
+ supports=[];bursts=[]
  guideAfter=0
  chosen=answer=null;rail.classList.remove('critical')
  field.replaceChildren(rail);preview=null;blocks=[];groups=Object.fromEntries(Object.keys(categories).map(key=>[key,new Map()]))

@@ -514,3 +514,5 @@ html:is([lang=en],[lang=ko]) #seating label{justify-content:start;gap:8px}
 #movie .moviePositions button[aria-pressed=true]{background:#224480;color:white}
 #movie h2:focus{outline:none}
 #movie.pointerInput button:focus{outline:none}
+header [data-gain]{position:relative}
+header [data-gain]::after{content:attr(data-gain);position:absolute;top:0;left:50%;transform:translateX(-50%);background:var(--ink);color:#ffdf47;border-radius:5px;min-width:100%;padding:0 4px;font:bold 12px/15px monospace;pointer-events:none}
