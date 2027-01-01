@@ -1,4 +1,4 @@
-import {recallWeight,growthStep,growthTime,drawGrowth} from './growth.mjs'
+import {flagMiss,dueWord,recallWeight,growthStep,growthTime,drawGrowth} from './growth.mjs'
 import {fireTime,fireworks} from './fireworks.mjs'
 import {preview as testEnvironment,storagePrefix} from './environment.mjs'
 import {appearance,appearancePanel,paintTheme} from './appearance.mjs'
@@ -622,6 +622,7 @@ function historyDetail({labels,stats,result}){
  const progress=stats.find(s=>Number.isInteger(s.level)&&s.level>0&&s.level<=15)
  const level=progress?.level??(stats.some(s=>s.ok)?1:0)
  status.textContent+=' · Lv.'+level+(level===15?' 👑':' · '+(progress?.percent||0)+'%')
+ if(stats.some(s=>s.checkAt>0))status.textContent+=' · '+(ko?'복습 예정':en?'Review pending':child?'もういちど':'再確認待ち')
  detail.append(status)
  for(const s of stats){
   const info=document.createElement('small')
@@ -890,7 +891,7 @@ function make(v){
  el.className='tile'+(v.lang?' jp':'')
  const {w,h}=tileLayout(el,v)
  el.style.width=w-2+'px';el.style.height=h-2+'px'
- const b={el,v,w,h,y:0,rest:false,mistakes:0}
+ const b={el,v,w,h,y:0,rest:false,mistakes:0,shown:Date.now()}
  el.onpointerdown=e=>{if(e.isPrimary&&e.button===0){e.stopPropagation();select(b,e)}}
  el.onclick=e=>{e.stopPropagation();if(e.detail===0)select(b)}
  return b
@@ -1136,7 +1137,32 @@ function refreshCopies(){
   t.phase=null;t.period=null;t.el.classList.remove('warning')
  }
 }
+const checks=new Map()
+function checkPrompt(){
+ if(battle||!checks.size)return null
+ const tiles=wordTiles()
+ // Complete the pending question before introducing any other review.
+ const waiting=tiles.find(t=>t.checkPrompt&&!t.frozen&&!tiles.some(u=>match(t.v,u.v)))
+ if(waiting)return {word:[...waiting.v.links][0]}
+ if(danger()||unpairedDrops>=2||tiles.some(t=>t.checkPrompt&&!t.frozen))return null
+ const word=dueWord(checks,tiles,Date.now())
+ if(!word)return null
+ // Reopen only this pair if the cycle already retired it.
+ if(!beginnerState&&word.solved.size){
+  const mate=[...word.links][0]
+  for(const v of [word,mate]){
+   v.solved.clear()
+   if(!deck[v.lang].includes(v))deck[v.lang].push(v)
+  }
+ }
+ return {word,checkPrompt:true}
+}
 function beginCycle(pool){
+ checks.clear()
+ if(!battle)for(const face of pool)for(const word of face){
+  const record=data.history[word.lang+word.sense]
+  if(record?.checkAt>0)checks.set(word.sense,{word,record})
+ }
  // Reuse the original objects so words still on the board retain their
  // translations, exclusions and duel ownership across the cycle boundary.
  fullDeck=pool
@@ -1147,11 +1173,11 @@ function beginCycle(pool){
 function reserve(){
  if(preview===chosen&&chosen)clear()
  preview?.el.remove()
- let result
- if(beginnerState){
+ let result=checkPrompt()
+ if(!result&&beginnerState){
   beginnerPressure(beginnerState,1-freeBoard())
   result={word:beginnerDraw(deck,wordTiles(),beginnerState,next,Math.random,fullDeck,unpairedDrops)}
- }else{
+ }else if(!result){
   const board=boardWords()
   const rescue=priorityPartner(deck,board,next,ages(),excluded,unpairedDrops,danger())
   const drawNext=lang=>draw(deck[lang],board,false,ages(),excluded,chooseStudy)
@@ -1172,6 +1198,7 @@ function reserve(){
  const word=result.word
  preview=word?make(word):null
  if(!preview){generation.held++;return}
+ preview.checkPrompt=!!result.checkPrompt
  preview.fallback=result.fallback
  if((!beginnerState||sequence>1)&&Math.random()<silverRate){
   if(active)sound.cue('rare')
@@ -1602,7 +1629,16 @@ function select(b,event){
  const row=(a.v.lang?b:a).s
  const growth=good&&!battle?growthStep({...row,lastWrong:Math.max(a.s.lastWrong||0,b.s.lastWrong||0)},answeredAt,retry,
   recallWeight(a,b,preview?[...blocks,preview]:blocks,data.history,answeredAt,stage)):null
- if(growth&&!retry){row.level=growth.level;row.percent=growth.percent}
+ if(growth&&!retry){
+  row.level=growth.level;row.percent=growth.percent
+  const check=checks.get(a.v.sense)
+  if(check&&Math.max(a.shown||0,b.shown||0)>=check.record.checkAt){
+   delete check.record.checkAt
+   delete check.record.confirmed
+   checks.delete(a.v.sense)
+   writer.mark(check.word)
+  }
+ }
  replay?.outcome(elapsed,a,b,good,gained,celebrate?combo:0,celebrate?growth:null)
  if(celebrate){
   if(!sparks.isConnected){bursts=[];field.append(sparks)}
@@ -1683,6 +1719,17 @@ function select(b,event){
   ng++
   trackAttempt(null,false,[a.v.sense,b.v.sense])
   statsStore.event('wrong',a.v.sense,b.v.sense)
+  const prompt=b.phase==='warning'?b:a
+  if(!battle&&!prompt.frozen&&!prompt.mistakes&&
+     [...blocks,preview].some(t=>t&&!t.glass&&!t.frozen&&match(prompt.v,t.v))){
+   const word=prompt.v,id=word.sense
+   const check=checks.get(id)??{word,record:prompt.s}
+   const front=word.lang?[...word.links][0]:word
+   flagMiss(check.record,data.history['0'+id],answeredAt,prompt.shown)
+   checks.set(id,check)
+   writer.mark(check.word)
+   if(data.history['0'+id])writer.mark(front)
+  }
   for(const t of [a,b]){
    if(t.frozen)continue // Review cannot replace a timeout.
    learn(t.v,'ng')

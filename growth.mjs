@@ -1,4 +1,4 @@
-// Presentation only. No scheduler or score depends on this estimate.
+// Seconds required to advance from each level.
 const intervals=[0,20,60,180,360,900,1800,3600,10800,32400,86400,259200,604800,1209600,2592000]
 // Count distinct plausible answers across from the cue. A blinking tile
 // provides the cue regardless of tap order. Never credit unchosen words.
@@ -31,7 +31,14 @@ export function growthStep(row,now,retry=false,weight=1){
  const gain=retry||lv===15?0:!lv?100:Math.floor(credit*weight)
  const to=Math.min(100,from+gain)
  const up=lv<15&&to===100
- return {lv,from,to,level:lv+Number(up),percent:up?0:to}
+ // Require a prior measured level. Discount skipped intervals by half,
+ // cap the gain and stop at the first day before granting long-term levels.
+ let level=lv+Number(up)
+ if(up&&row.level>=2&&weight>=.85&&gap>=intervals[lv]){
+  const reached=intervals.filter(sec=>sec<=gap).length
+  level=Math.min(lv<11?11:15,lv+3,level+Math.floor((reached-level)/2))
+ }
+ return {lv,from,to,level,percent:up?0:to}
 }
 export const growthTime=1240
 const ink='#15295a',gold='#ffdb30',clamp=x=>Math.min(1,Math.max(0,x)),ease=x=>1-(1-clamp(x))**3
@@ -85,7 +92,7 @@ function face(j,t,lv,w){
  g.beginPath();g.roundRect(-w/2+2,-21,w-4,42,8);g.clip()
  if(t<.74){
   const width=w-14
-  const title=up?'Lv.'+(lv+1)+' ↑':('Lv.'+lv+'  '+progress+'%')
+  const title=up?'Lv.'+step.level+' ↑':('Lv.'+lv+'  '+progress+'%')
   g.font='900 '+(up?16:14)+'px Arial,sans-serif'
   g.textAlign='center';g.textBaseline='middle';g.lineJoin='round'
   g.strokeStyle=ink;g.lineWidth=2.5;g.strokeText(title,0,-7,w-7)
@@ -95,9 +102,32 @@ function face(j,t,lv,w){
   fill(progress,gold);fill(from,'#58f1ce')
   if(progress>from)star(width*(progress/100-.5),9,5,'white',0)
  }else{
-  face(j,t,lv+Number(up),w)
+  face(j,t,step.level,w)
   for(const side of [-1,1])star(side*(w/2-7),10,4*Math.sin(Math.PI*(t-.74)/.5),gold,t*4)
  }
  g.restore()
 }
+}
+
+// A miss is provisional until a fresh prompt has been attempted after the delay.
+export const retryDelay=180000
+export function flagMiss(record,levelRow,now,shown){
+ const confirmed=record.checkAt>0&&shown>=record.checkAt&&now>=shown
+ const loss=confirmed?(record.confirmed?3:2):0
+ if(loss&&levelRow?.level>1){
+  levelRow.level=Math.max(1,levelRow.level-loss)
+  levelRow.percent=0
+ }
+ if(confirmed)record.confirmed=true
+ record.checkAt=now+retryDelay
+}
+export function dueWord(queue,tiles,now){
+ let pick=null,oldest=Infinity
+ for(const [sense,{word,record}] of queue){
+  if(!record.checkAt||record.checkAt>now||record.checkAt>=oldest)continue
+  if(tiles.some(t=>sense===t.v.sense||word.ban.has(t.v)))continue
+  oldest=record.checkAt
+  pick=word
+ }
+ return pick
 }
