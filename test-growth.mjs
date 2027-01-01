@@ -189,3 +189,9 @@ const all=[]
 for(const goal of goals.flat())all.push(drawEffect(all,0))
 assert.equal(new Set(all).size,144)
 assert.equal(drawEffect(all,0),undefined)
+
+import {effectPool} from './growth.mjs'
+const favorites={custom:true,groups:{0:{limited:true,picks:[5,13]},1:{limited:true,picks:[]}}}
+assert.deepEqual(effectPool([1,2,3,4,5],favorites),[3,4,5])
+assert.deepEqual(effectPool([1,2],favorites),[])
+assert.deepEqual(effectPool([1,2],{...favorites,custom:false}),[1,2])

@@ -1,4 +1,4 @@
-import {drawEffect,goals,rarity,rarities,rewardState,bestLevel,courseBadge,memoryState,memoryList,studyPool,nextReview,flagMiss,dueWord,recallWeight,growthStep,growthTime,drawGrowth} from './growth.mjs'
+import {effectPool,drawEffect,goals,rarity,rarities,rewardState,bestLevel,courseBadge,memoryState,memoryList,studyPool,nextReview,flagMiss,dueWord,recallWeight,growthStep,growthTime,drawGrowth} from './growth.mjs'
 import {fireTime,fireworks} from './fireworks.mjs'
 import {preview as testEnvironment,storagePrefix} from './environment.mjs'
 import {appearance,appearancePanel,paintTheme} from './appearance.mjs'
@@ -556,7 +556,11 @@ function settings(){
  contact.textContent=wording('Xでのご要望・不具合報告','Suggestions & bug reports on X','X로 건의 및 오류 신고')
  const instructions=document.createElement('small')
  instructions.textContent=wording('下のタグをコピーして、投稿に添えてください。','Copy a tag below and add it to your post.','아래 태그를 복사해 게시물에 넣어 주세요.')
- $('sourceRow').append(effectReward(),backup,sourceButton,reset,friendButton(),feedback)
+ const fxButton=document.createElement('button')
+ fxButton.id='fxButton'
+ fxButton.textContent=wording('消去演出の設定','Matching effects','블록 제거 연출')
+ fxButton.onclick=effectSettings
+ $('sourceRow').append(effectReward(),fxButton,backup,sourceButton,reset,friendButton(),feedback)
  feedback.append(contact,instructions,
   tagButton(wording('要望タグをコピー','Copy request tag','요청 태그 복사'),'#pairwords_req'),
   tagButton(wording('不具合タグをコピー','Copy bug tag','버그 태그 복사'),'#pairwords_bug'))
@@ -1811,9 +1815,10 @@ function select(b,event){
  const row=(a.v.lang?b:a).s
  const growth=good&&!battle?growthStep({...row,lastWrong:Math.max(a.s.lastWrong||0,b.s.lastWrong||0)},answeredAt,retry,
   recallWeight(a,b,preview?[...blocks,preview]:blocks,data.history,answeredAt,stage)):null
- if(growth&&sessionStudy.effects){
+ if(growth&&sessionStudy){
   // Store the chosen animation on the replay event, not in a global renderer.
-  growth.effect=data.effectIds[sessionStudy.effects-1-ok%sessionStudy.effects]
+  const pool=sessionStudy.pool??=effectPool(data.effectIds,data.effectSettings)
+  if(pool.length)growth.effect=pool[Math.floor(Math.random()*pool.length)]
  }
  if(growth&&!retry){
   row.peakLevel=Math.max(bestLevel(row),growth.level)
@@ -2358,7 +2363,7 @@ function begin(saved=null){
  $('playDifficulty').textContent=' / '+ui(difficulties[data.difficulty].label)
  scored=false
  if(!versus)syncEffects()
- sessionStudy=versus?null:{effects:data.effectIds.length,before:new Map(),firstSolved:0,quick:0,answered:0,hinted:0,expired:0}
+ sessionStudy=versus?null:{pool:effectPool(data.effectIds,data.effectSettings),before:new Map(),firstSolved:0,quick:0,answered:0,hinted:0,expired:0}
  statsStore.start(versus?null:data.duration,data.difficulty,data.level)
  durationLimit=!versus&&[5,10].includes(data.duration)?data.duration*60000:Infinity
  lockPortrait()
@@ -2521,6 +2526,77 @@ function reportPlay(outcome){
   quick_count:sessionStudy.quick,recovered_count:improved,new_count:first,
   seen_pct:Math.round(100*seen/total),independent_pct:Math.round(100*independent/total)})
 }
+const effectNames=()=>wording(['ほしのまなざし','ハートの笑顔','天使のつばさ','虹のフィナーレ'],['Starry Eyes','Heart Smile','Angel Wings','Rainbow Finale'],['별빛 눈동자','하트 미소','천사의 날개','무지개 피날레'])
+function effectSettings(){
+ const t=wording
+ const prefs=data.effectSettings??={custom:false,groups:{}}
+ popup(t('消去演出の設定','Matching effects','블록 제거 연출'),'<div id="fxPicker"></div>',{'戻る':settings})
+ const root=$('fxPicker')
+ function add(parent,tag,label=''){
+  const node=document.createElement(tag)
+  node.textContent=label;parent.append(node)
+  return node
+ }
+ function choice(parent,labels,value,change){
+  const select=add(parent,'select')
+  for(const label of labels)add(select,'option',label)
+  select.selectedIndex=Number(value)
+  select.onchange=()=>{change(!!select.selectedIndex);save();update()}
+  return select
+ }
+ const all=t('全体ランダム','Random from all','전체 무작위')
+ const mode=choice(root,[all,t('カテゴリ別','By category','카테고리별')],prefs.custom,v=>prefs.custom=v)
+ mode.setAttribute('aria-label',t('表示方法','Selection mode','표시 방식'))
+ const count=add(root,'small')
+ const groups=add(root,'div')
+ add(groups,'small',t('各カテゴリで最大10個。選択が0個なら、そのカテゴリは出ません。','Pick up to 10 per category. Pick none to exclude that category.','카테고리마다 최대 10개까지 선택하세요. 0개면 해당 카테고리는 나오지 않아요.'))
+ const colors=appearance(child||enKids).colors
+ for(const [i,name] of effectNames().entries()){
+  const ids=data.effectIds.filter(id=>rarity(id)===i)
+  if(!ids.length)continue
+  const group=prefs.groups[i]??={limited:false,picks:[]}
+  const section=add(groups,'div');section.className='fxCategory'
+  add(section,'b',name+' · '+rarities[i])
+  const filter=choice(section,[all,t('選んだ演出のみ','Selected only','선택한 연출만')],group.limited,v=>group.limited=v)
+  filter.setAttribute('aria-label',name)
+  const list=add(section,'div')
+  const status=add(list,'small')
+  const grid=add(list,'div')
+  grid.className='fxGrid'
+  const items=ids.map(effect=>{
+   const btn=add(grid,'button')
+   const canvas=add(btn,'canvas')
+   canvas.width=156;canvas.height=96
+   const ctx=canvas.getContext('2d')
+   ctx.scale(2,2)
+   drawGrowth(ctx,[{x:0,y:0,w:78,h:48,side:i%2}],{effect,lv:1,from:0,to:100},1000,colors)
+   add(btn,'span','#'+effect)
+   btn.onclick=()=>{
+    if(group.picks.includes(effect))group.picks=group.picks.filter(x=>x!==effect)
+    else if(group.picks.length<10)group.picks.push(effect)
+    save();update()
+   }
+   return btn
+  })
+  section.refresh=()=>{
+   list.hidden=!group.limited
+   status.textContent=group.picks.length+' / 10'
+   items.forEach((btn,j)=>{
+    const active=group.picks.includes(ids[j])
+    btn.setAttribute('aria-pressed',active)
+    btn.disabled=!active&&group.picks.length>=10
+   })
+  }
+ }
+ function update(){
+  groups.hidden=!prefs.custom||!data.effectIds.length
+  const n=effectPool(data.effectIds,prefs).length
+  count.textContent=!data.effectIds.length?t('ガチャで演出を獲得すると選べます','Unlock effects to choose them.','연출을 획득하면 선택할 수 있어요.'):n?t(n+'個からランダム','Random from '+n,n+'개 중 무작위'):t('通常の消去演出のみ','Base effect only','기본 연출만')
+  for(const section of groups.querySelectorAll('.fxCategory'))section.refresh()
+ }
+ update()
+}
+
 function syncEffects(){
  data.effectIds??=[]
  const state=rewardState(data.history,data.effectProgress,data.effectProgress?0:data.effectIds.length)
@@ -2534,7 +2610,7 @@ function effectReward(){
  save()
  const t=wording
  const labels=t(['最高レベル','語彙の拡大','短期記憶','中期記憶','長期記憶','記憶の定着','総合育成'],['Top level','Vocabulary','Short-term','Mid-term','Long-term','Retention','Total levels'],['최고 레벨','어휘 확장','단기 기억','중기 기억','장기 기억','기억 정착','레벨 합계'])
- const names=t(['ほしのまなざし','ハートの笑顔','天使のつばさ','虹のフィナーレ'],['Starry Eyes','Heart Smile','Angel Wings','Rainbow Finale'],['별빛 눈동자','하트 미소','천사의 날개','무지개 피날레'])
+ const names=effectNames()
  const panel=document.createElement('div')
  panel.className='effectReward'
  function add(parent,tag,text=''){
