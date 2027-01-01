@@ -16,7 +16,7 @@ nav button{font-size:13px;padding:2px}
 canvas{min-width:220px}
 </style>
 <main><header>PAIRWORDS <small>育成デモ</small><button id="rate">1×</button><button id="pause">停止</button></header>
-<nav id="types"><button>A 手元ゲージ</button><button>B 合体</button><button>C 星のリング</button></nav>
+<nav id="types"><button>1組</button><button>3組連続</button><button>3組同時</button></nav>
 <canvas width="800" height="1160" aria-label="正解したペアの成長アニメーション"></canvas>
 <input type="range" min="0" max="3000" value="0" aria-label="再生位置">
 <nav id="stages"><button>初認識</button><button>通常</button><button>維持</button><button>昇格</button><button>王冠</button></nav>
@@ -51,32 +51,55 @@ const $=q=>document.querySelector(q),slider=$('input')
 let mode=0,stage=1,ms=0,speed=1,last=performance.now(),paused=matchMedia('(prefers-reduced-motion: reduce)').matches
 if(paused)ms=1100
 const cases=[[0,0,100],[5,43,72],[8,64,64],[5,83,100],[14,92,100]]
-function face(x,y,j,t,lv){
- const hop=Math.sin(Math.PI*clamp((t-.14)/.46))
- g.save();g.translate(x,y-hop*13);g.rotate((j?1:-1)*hop*.15)
- g.scale(1+hop*.1,1+hop*.1)
- tile(0,0,58,'',j,lv>=11)
+function face(j,t,lv,w){
  const pixel=(x,y,w,h,c=ink)=>{g.fillStyle=c;g.fillRect(x,y,w,h)}
+ const crowned=lv===15
+ g.save();g.translate(0,crowned?5:0)
  for(const side of [-1,1]){
-  const xx=side*13
-  if((j&&stage!==0)||t>.47&&stage===0){
-   pixel(xx-5,-4,10,4);pixel(xx-2,-7,4,4)
-  }else{pixel(xx-3,-8,6,11);pixel(xx-2,-7,2,3,'white')}
-  pixel(xx-6,4,12,4,'#ffa3b1')
+  const x=side*12
+  if(j&&stage!==0||stage===0&&t>.95||!j&&t>.95&&t<1.03){
+   pixel(x-5,-4,10,4);pixel(x-2,-7,4,4)
+  }else{pixel(x-3,-8,6,10);pixel(x-2,-7,2,3,'white')}
+  pixel(x-5,4,10,4,'#ffabb7')
  }
- if(stage===0&&t<.47)pixel(-3,4,6,6)
- else{pixel(-7,3,14,5);pixel(-4,8,8,3);if(j)pixel(-4,7,8,3,'#ff8999')}
- if(lv>=15){
-  pixel(-16,-36,32,13,'#b56a13');pixel(-14,-36,28,10,gold)
-  for(const a of [-14,-3,8])pixel(a,-43,6,10,gold)
-  pixel(-3,-34,6,6,'#f94f77')
- }else if(lv>=4)star(21,-20,lv>=6?11:8,gold,.22)
+ if(stage===0&&t<.95)pixel(-3,3,6,6)
+ else{pixel(-6,2,12,5);pixel(-3,7,6,3);if(j)pixel(-3,6,6,3,'#ff8999')}
+ g.restore()
+ if(crowned){
+  pixel(-11,-13,22,5,'#c27b08');pixel(-11,-14,22,4,gold)
+  for(const x of [-11,-2,7])pixel(x,-18,4,5,gold)
+  pixel(-2,-14,4,4,'white')
+ }else if(lv>=4)star(w/2-10,-11,6,gold,.2)
+}
+function block(x,y,w,word,j,t){
+ if(t<0){tile(x,y,w,word,j,t>(j?-.08:-.28));return}
+ if(t>=1.24)return
+ const [lv,from,to]=cases[stage]
+ const progress=Math.round(from+(to-from)*ease(t/.43))
+ const up=to===100&&t>=.43
+ g.save()
+ g.globalAlpha=clamp((1.24-t)/.18)
+ tile(x,y,w,'',j)
+ g.translate(x,y)
+ g.beginPath();g.roundRect(-w/2+2,-21,w-4,42,8);g.clip()
+ if(t<.74){
+  const width=w-14
+  const title=up?'Lv.'+(lv+1)+' ↑':('Lv.'+lv+'  '+progress+'%')
+  g.font='900 '+(up?16:14)+'px Arial,sans-serif'
+  g.textAlign='center';g.textBaseline='middle';g.lineJoin='round'
+  g.strokeStyle=ink;g.lineWidth=2.5;g.strokeText(title,0,-7,w-7)
+  g.fillStyle=up?gold:'white';g.fillText(title,0,-7,w-7)
+  box(-width/2-2,3,width+4,12,5,ink,null,0)
+  function fill(v,c){if(v)box(-width/2,5,width*v/100,8,3,c,null,0)}
+  fill(progress,gold);fill(from,'#58f1ce')
+  if(progress>from)star(width*(progress/100-.5),9,5,'white',0)
+ }else{
+  face(j,t,lv+Number(up),w)
+  for(const side of [-1,1])star(side*(w/2-7),10,4*Math.sin(Math.PI*(t-.74)/.5),gold,t*4)
+ }
  g.restore()
 }
 function draw(t){
- const [lv,from,to]=cases[stage],up=to===100,done=up&&t>=.52
- const value=Math.round(from+(to-from)*ease(t/.48)),level=lv+Number(done)
- const rise=Math.sin(Math.PI*clamp((t-.49)/.29))
  g.clearRect(0,0,400,580)
  box(16,17,368,466,16,ink);box(16,10,368,466,16,'#ffffffca')
  g.save();g.beginPath();g.roundRect(17,11,366,464,15);g.clip()
@@ -85,68 +108,38 @@ function draw(t){
  tile(208,42,80,'sky',0)
  for(let x=25;x<385;x+=16)for(let y=84;y<475;y+=16){g.fillStyle='#4274ac27';g.fillRect(x,y,2,2)}
  g.setLineDash([7,6]);g.strokeStyle=red;g.lineWidth=2;g.beginPath();g.moveTo(16,141);g.lineTo(384,141);g.stroke();g.setLineDash([])
- tile(59,447,76,'light',0);tile(144,447,86,'音楽',1);tile(231,447,80,'rain',0);tile(327,447,105,'smile',0)
- tile(218,398,64,'光',1);tile(300,398,90,'music',0);tile(62,198+75*t,62,'雨',1)
- const cx=[264,200,200][mode],cy=[204,173,211][mode]
- if(t>=0&&t<1.7){
-  g.save();g.globalAlpha=clamp((1.65-t)/.32)
-  g.translate(cx,cy)
-  const k=1+(up?.12:.045)*rise
-  g.scale(k,k)
-  const main=done?(stage===4?'MASTER！':'Lv.'+lv+' → '+level):'Lv.'+lv
-  const sub=done?(stage===0?'なかま入り！':'LEVEL UP!'):value+'%'
-  if(mode===2){
-   box(-58,-58,116,116,58,ink,'#fff',3)
-   const arc=(v,c)=>{g.beginPath();g.arc(0,0,48,-tau/4,tau*(v/100-.25));g.strokeStyle=c;g.lineWidth=8;g.stroke()}
-   arc(100,'#49669e');arc(value,gold);arc(from,'#4be4cf')
-   text(main,0,-11,done?15:19,'white')
-   text(sub,0,14,done?13:24,gold)
-  }else{
-   const w=mode?266:210
-   box(-w/2,-32,w,64,14,ink,done?gold:'white',3)
-   text(main,-w*.21,-10,done?15:20,'white')
-   text(sub,w*.22,-10,done?15:22,gold)
-   const fill=(v,c)=>{if(v)box(13-w/2,8,(w-26)*v/100,12,5,c,null,0)}
-   fill(100,'#49669e');fill(value,gold);fill(from,'#4be4cf')
-   if(value>from)star(13-w/2+(w-26)*value/100,14,8,'#fff9ca',t*5)
-  }
-  g.restore()
- }
- for(const j of [0,1]){
-  const x=j?286:116,y=j?310:350
-  if(t<.09){tile(x,y,j?74:92,j?'りんご':'apple',j,t>(j?-.08:-.44));continue}
-  const q=ease((t-.19)/.38)
-  const X=x+q*((mode===0?x:200+(j?1:-1)*(mode===1?36:97))-x)
-  const Y=y+q*([y,289,250][mode]-y)
-  g.save();g.globalAlpha=clamp((1.18-t)/.22)
-  face(X,Y,j,t,level)
-  g.restore()
-  const p=clamp((t-.47)/.82)
-  if(p>0&&p<1){
-   g.save();g.globalAlpha=1-p*p
-   for(let i=0;i<(up?22:11);i++){
-    const a=i*2.4,r=32+ease(p)*(24+i%5*10)
-    star(X+r*Math.cos(a),Y+r*Math.sin(a)+47*p*p,4+i%5,i%3?gold:'#fff',p*4)
-   }
-   g.restore()
-  }
- }
- if(t>.35&&t<1.55){
-  g.globalAlpha=clamp((1.55-t)/.3)
-  text(stage===2?'キープ！ +180':'+180',200,369-t*24,20,'white',5)
- }
+ tile(68,174+33*t,80,'cloud',0)
+ const rows=[
+  [['apple',0,0],['海',1],['music',0,1],['花',1]],
+  [['光',1,2],['風',1],['船',1],['りんご',1,0]],
+  [['rain',0],['音楽',1,1],['light',0,2],['smile',0]],
+  [['道',1],['star',0],['空',1],['book',0]],
+  [['moon',0],['山',1],['tree',0],['白',1]]
+ ]
+ const widths=[96,72,84,94]
+ rows.forEach((row,r)=>{
+  let left=21
+  row.forEach(([word,j,id],i)=>{
+   const w=widths[i],x=left+w/2,y=258+r*48
+   if(id===undefined||(!mode&&id>0))tile(x,y,w,word,j)
+   else block(x,y,w,word,j,t-(mode===1?id*.22:0))
+   left+=w+4
+  })
+ })
  g.restore()
+ const hits=t<0?0:mode===0?1:mode===2?3:Math.min(3,1+Math.floor(t/.22))
+ if(hits)text('+'+hits*180,200,491,16,gold,4)
  for(const [x,s] of [[17,'選択解除 ×'],[272,'SKIP ▼▼']]){
   box(x,504,111,45,12,ink);box(x,499,111,45,12,gold);text(s,x+55,521,16,ink)
  }
- text(t>=0?8:7,200,510,27,gold,5);text('COMBO',200,536,15,'white',4)
+ text(7+hits,200,510,27,gold,5);text('COMBO',200,536,15,'white',4)
  text('pairwords.xyz',79,564,14,'white',4);text('中学 基礎 / イージー',300,564,14,'white',4)
 }
 function refresh(){
  for(const [id,selected] of [['types',mode],['stages',stage]]){
   document.querySelectorAll('#'+id+' button').forEach((b,i)=>{
    b.setAttribute('aria-pressed',i===selected)
-   b.onclick=()=>{if(id==='types')mode=i;else stage=i;ms=paused?1280:0;refresh()}
+   b.onclick=()=>{if(id==='types')mode=i;else stage=i;ms=paused?1210:0;refresh()}
   })
  }
  $('#pause').textContent=paused?'再生':'停止'
