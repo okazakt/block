@@ -610,3 +610,9 @@ header [data-gain]::after{content:attr(data-gain);position:absolute;top:0;left:5
 #samples #fxPicker>div button:nth-child(2){grid-column:span 2;background:#ffe668}
 #samples #fxPicker small{display:block;margin:6px 0}
 #studio:has(.toSlots[hidden]){position:static}
+#home{padding-bottom:max(35px,calc(3 * var(--vh)))}
+#version{position:absolute;right:12px;bottom:5px;font-size:12px;padding:2px 7px}
+#samples button:disabled:has(.unknownPart){opacity:1;background:#e7edf6;color:var(--ink);-webkit-text-fill-color:currentColor}
+.unknownPart{display:grid;place-items:center;aspect-ratio:78/48;font-size:28px;color:#64799a}
+#giftHub button small{display:block;font-size:13px;font-weight:normal;line-height:1.5;margin:5px 6px 0}
+.effectReward .movieTip{margin:6px 0 0}

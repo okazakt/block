@@ -183,14 +183,14 @@ assert.equal(first.tickets.length,first.earned.reduce((a,b)=>a+b))
 assert.equal(rewardState(collection,undefined,3).tickets.length,first.tickets.length-3)
 assert.deepEqual(rewardState({},first.earned).tickets,[])
 assert.deepEqual(rewardState(collection,first.earned).tickets,[])
-assert.equal(goals.flat().length,149)
+assert.equal(goals.flat().length,150)
 
 import {randomCostume} from './growth.mjs'
 {
  let seed=549
  const rng=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
  const counts=[0,0,0,0,0]
- const limits=[72,45,8,14,9,30,7,7,6,13,5]
+ const limits=[72,45,8,14,9,30,7,7,6,13,6]
  const seen=limits.map(()=>new Set())
  for(let i=0;i<20000;i++){
   const look=randomCostume(rng)
@@ -205,7 +205,7 @@ import {randomCostume} from './growth.mjs'
   assert.ok(!(e>0&&e<8&&(eyes||shadow)))
   counts[[h,e,m,eyes,brow,shadow,cheek,...look.slice(9)].filter(Boolean).length]++
  }
- assert.deepEqual(seen.map(x=>x.size),[66,...limits.slice(1,-1),4])
+ assert.deepEqual(seen.map(x=>x.size),[66,...limits.slice(1,-1),5])
  for(let i=18;i<24;i++)assert.ok(!seen[0].has(i))
  counts.forEach((n,i)=>assert.ok(Math.abs(n/20000-[0,.55,.35,.09,.01][i])<.015))
  console.log('Random costume counts',counts)
@@ -217,7 +217,7 @@ for(const count of [0,1,11,12,48,59,60,100,144]){
  const w=wardrobe(data)
  assert.equal(w.parts.length+w.expanded,60+count)
  if(!count)assert.deepEqual(w.slots,['random',null,null])
- for(let i=count;i<149;i++){
+ for(let i=count;i<150;i++){
   const result=drawPart(w,i%7)
   assert.ok(result)
   assert.equal(w.parts.length+w.expanded,61+i)
@@ -226,7 +226,7 @@ for(const count of [0,1,11,12,48,59,60,100,144]){
   if(i>=119&&count<=120)assert.equal(w.slots.length,20)
   for(const item of pairLooks(w))item.forEach((id,k)=>assert.ok(ownsPart(w.parts,k,id)))
  }
- assert.equal(w.parts.length,199)
+ assert.equal(w.parts.length,200)
  assert.equal(w.slots.length,20)
  assert.equal(drawPart(w,0),undefined)
  assert.deepEqual(wardrobe(JSON.parse(JSON.stringify(data))),w)
@@ -243,14 +243,15 @@ for(const count of [0,1,11,12,48,59,60,100,144]){
 }
 {
  const previous=goals.map(g=>g.length)
- previous[6]-=5
+ previous[6]-=6
  const history=Object.fromEntries(Array.from({length:14000},(_,i)=>['0'+i,{level:15}]))
  const updated=rewardState(history,previous)
- assert.equal(updated.tickets.length,5)
+ assert.equal(updated.tickets.length,6)
  assert.equal(rewardState(history,updated.earned).tickets.length,0)
  const w=wardrobe({effectIds:Array.from({length:144},(_,i)=>i+1)})
  w.slots[9]=baseLook()
- for(const axis of updated.tickets)assert.equal(drawPart(w,axis).plus,2)
+ for(const axis of updated.tickets.slice(0,5))assert.equal(drawPart(w,axis).plus,2)
+ assert.equal(drawPart(w,0).id,5)
  assert.equal(w.slots.length,20)
  assert.deepEqual(w.slots[9],baseLook())
  w.slots[19]=baseLook()

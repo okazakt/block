@@ -2525,7 +2525,7 @@ function reportPlay(outcome){
   seen_pct:Math.round(100*seen/total),independent_pct:Math.round(100*independent/total)})
 }
 const hairNames=()=>wording('なし|金髪|リーゼント|七三分け|アフロ|キャップ|中折れ帽|ニット帽|猫耳|リボン|ヘッドホン|コック帽|はちまき|ティアラ|バンダナ|ロング|ボブ|お団子|三つ編み|ツインテール|外ハネ|ポニーテール|ウェーブ|ベリーショート|センター分け|カーリー|まとめ髪|ドレッド|編み込み|パーマ|姫カット|モヒカン|花飾り|探偵|画家|研究者|スポーツ選手|犬|うさぎ|キツネ|パンダ|妖精|魔法使い|天使|悪魔','None|Blond|Pompadour|Side part|Afro|Cap|Fedora|Beanie|Cat ears|Bow|Headset|Chef|Headband|Tiara|Bandana|Long|Bob|Double buns|Braids|Pigtails|Flipped ends|Ponytail|Waves|Crop|Center part|Curly|Updo|Locs|Crown braid|Perm|Hime cut|Mohawk|Flowers|Detective|Artist|Scientist|Athlete|Dog|Rabbit|Fox|Panda|Fairy|Wizard|Angel|Devil','없음|금발|리젠트|가르마|아프로|야구모자|중절모|비니|고양이 귀|리본|헤드폰|요리사|머리띠|티아라|반다나|긴 생머리|단발|양갈래 번|땋은 머리|트윈테일|바깥 컬|포니테일|웨이브|짧은 머리|가르마|곱슬|올림머리|드레드|땋은 왕관|펌|히메컷|모히칸|꽃장식|탐정|화가|과학자|운동선수|강아지|토끼|여우|판다|요정|마법사|천사|악마').split('|')
-const effectNames=()=>wording(['きらめく星','ハート','演出なし','シャボン玉'],['Twinkling stars','Hearts','No overlay','Bubbles'],['반짝이는 별','하트','연출 없음','비눗방울'])
+const effectNames=()=>wording(['きらめく星','ハート','演出なし','シャボン玉','桜吹雪'],['Twinkling stars','Hearts','No overlay','Bubbles','Cherry blossoms'],['반짝이는 별','하트','연출 없음','비눗방울','벚꽃비'])
 const giftTitle=wording('プレゼント','Gifts','선물')
 $('gift').onclick=gifts
 function giftBadge(){
@@ -2533,9 +2533,23 @@ function giftBadge(){
  $('gift').classList.toggle('pending',n>0)
  $('gift').setAttribute('aria-label',giftTitle+' · '+n)
 }
+function drawTutorial(parent){
+ if(!data.drawQueue.length||data.lessons.gift)return
+ const tip=document.createElement('div')
+ tip.className='movieTip'
+ tip.setAttribute('role','status')
+ tip.textContent=wording(
+  '🎁 学習目標を達成するとガチャが引けます。タイトル右上の🎁から「パーツガチャ」を開こう！ 表情や髪型、お気に入り枠が当たります。あとで引いても大丈夫です。',
+  '🎁 Reach learning goals to earn draws. Open the gift at the top right of the title screen and choose Part draw for faces, hairstyles or favorite slots. You can draw later, too!',
+  '🎁 학습 목표를 달성하면 뽑기 기회가 생겨요. 타이틀 오른쪽 위 🎁에서 파츠 뽑기를 열어 표정, 머리 모양, 즐겨찾기 슬롯을 얻으세요. 나중에 뽑아도 돼요!')
+ parent.append(tip)
+ data.lessons.gift=true
+ save()
+}
 function gifts(){
  popup(giftTitle,'<div id="giftHub"></div>')
  const hub=$('giftHub')
+ drawTutorial(hub)
  function button(title,action){
   const el=document.createElement('button')
   el.textContent=title;el.onclick=action;hub.append(el)
@@ -2545,6 +2559,9 @@ function gifts(){
   $('drawScreen').append(effectReward())
  })
  button(wording('表情と着せ替え','Face studio','표정과 꾸미기'),samples)
+ const hint=document.createElement('small')
+ hint.textContent=wording('正解したときのブロックの表情をアレンジできるよ！','Customize the faces blocks show when you match them!','정답을 맞혔을 때 나오는 블록의 표정을 꾸며 보세요!')
+ hub.lastElementChild.append(hint)
 }
 
 function cleanRetiredParts(look){
@@ -2583,7 +2600,7 @@ function effectReward(){
  function controls(){
   actions.replaceChildren()
   const n=data.drawQueue.length
-  add(actions,'small',t('パーツ','Parts','파츠')+' '+w.parts.length+'/199 · '+tabs[11]+' '+w.slots.length+'/20')
+  add(actions,'small',t('パーツ','Parts','파츠')+' '+w.parts.length+'/200 · '+tabs[11]+' '+w.slots.length+'/20')
   if(!n)return
   add(actions,'strong',t('あと'+n+'回引けます','Draws left · '+n,'남은 횟수 '+n))
   const buttons=add(actions,'div')
@@ -2673,6 +2690,7 @@ function finish(title='ゲームオーバー'){
  const n=sessionStudy.draws
  notice.textContent=wording('🎁 今回の獲得 · ガチャ '+n+'回','🎁 Draws earned · '+n,'🎁 이번에 획득한 뽑기 · '+n)
  modal.querySelector('.resultPreset').after(notice)
+ drawTutorial(notice)
  const invite=friendButton()
  invite.id='inviteFriend'
  if(resultClips)modal.querySelector('.advice').append(movieButton(resultClips,{language:data.language,en,ko,kids:child||enKids,custom:isCustom(data.level),resumed:reopened,
@@ -2944,7 +2962,7 @@ function samples(){
  function favorites(panel){
   const random=t('ランダム','Random','랜덤'),empty=t('空き','Empty','빈칸')
   const note=add(panel,'small',t('登録した枠から抽選。ランダム枠は所持パーツを毎回組み合わせます。全枠が空ならランダムです。','Each filled slot gets an equal chance. Random mixes owned parts each time. All empty defaults to random.','등록한 슬롯에서 추첨해요. 랜덤은 보유 파츠를 매번 조합해요. 모두 비우면 랜덤이에요.'))
-  add(panel,'b',t('所持パーツ','Parts','보유 파츠')+' '+w.parts.length+'/199 · '+tabs[11]+' '+w.slots.length+'/20')
+  add(panel,'b',t('所持パーツ','Parts','보유 파츠')+' '+w.parts.length+'/200 · '+tabs[11]+' '+w.slots.length+'/20')
   const status=add(panel,'small',t('ガチャで最大20枠まで拡張','Unlock up to 20 slots in draws','뽑기로 최대 20칸까지 확장'))
   status.setAttribute('aria-live','polite')
   w.slots.forEach((value,index)=>{
@@ -2979,10 +2997,16 @@ function samples(){
   function grid(options,ids){
    const list=add(root,'div')
    options.forEach((text,k)=>{
-    const i=ids?ids[k]:k,card=add(list,'button'),g=canvas(card)
+    const i=ids?ids[k]:k,card=add(list,'button')
     const owned=ownsPart(w.parts,tab,i)
     card.disabled=!owned
-    card.append((owned?'':'🔒 ')+text)
+    if(!owned){
+     add(card,'span','？').className='unknownPart'
+     card.append(text)
+     return
+    }
+    const g=canvas(card)
+    card.append(text)
     card.onclick=()=>{active[tab]=i;update()}
     tiles.push({g,i,card})
    })
@@ -3010,7 +3034,7 @@ function samples(){
    for(const [label,ids] of sets){
     add(root,'b',label);grid(ids.map(id=>names[tab+1][id]),ids)
    }
-  }else if(tab===10)grid([0,1,2,4].map(id=>names[11][id]),[0,1,2,4])
+  }else if(tab===10)grid([0,1,2,4,5].map(id=>names[11][id]),[0,1,2,4,5])
   else if(tab)grid(names[tab+1])
   else groups.forEach((label,r)=>{
    if(category.selectedIndex&&category.selectedIndex!==r+1)return
