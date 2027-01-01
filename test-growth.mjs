@@ -195,3 +195,27 @@ const favorites={custom:true,groups:{0:{limited:true,picks:[5,13]},1:{limited:tr
 assert.deepEqual(effectPool([1,2,3,4,5],favorites),[3,4,5])
 assert.deepEqual(effectPool([1,2],favorites),[])
 assert.deepEqual(effectPool([1,2],{...favorites,custom:false}),[1,2])
+
+import {randomCostume} from './growth.mjs'
+{
+ let seed=549
+ const rng=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
+ const counts=[0,0,0,0,0]
+ const limits=[72,45,10,15,9,30,7,7,6]
+ const seen=limits.map(()=>new Set())
+ for(let i=0;i<20000;i++){
+  const look=randomCostume(rng)
+  look.forEach((x,j)=>{assert.ok(x>=0&&x<limits[j]);seen[j].add(x)})
+  const [face,h,e,m,,eyes,brow,shadow,cheek]=look
+  const beard=[2,3,8].includes(m)||face>=21&&face<24
+  const masculine=beard||[2,3,23,31].includes(h)||m===5||eyes>=17&&eyes<=21||[2,6].includes(brow)
+  const feminine=[9,13,15,16,17,18,19,20,21,22,26,28,30,32].includes(h)||[4,8,9].includes(e)||m===4||m>=9||[1,12,13,14,15,16].includes(eyes)||brow===4||shadow||[1,3,4].includes(cheek)
+  assert.ok(!(masculine&&feminine))
+  assert.ok(!(beard&&[15,18,19,21,22,27,28,30].includes(h)))
+  assert.ok(!(e>0&&e<8&&(eyes||shadow)))
+  counts[[h,e,m,eyes,brow,shadow,cheek].filter(Boolean).length]++
+ }
+ assert.deepEqual(seen.map(x=>x.size),limits)
+ counts.forEach((n,i)=>assert.ok(Math.abs(n/20000-[0,.55,.35,.09,.01][i])<.015))
+ console.log('Random costume counts',counts)
+}

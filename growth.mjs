@@ -349,7 +349,7 @@ export function portrait(g,id,phase,eyes=0,mouth=0,customEye=null){
 export function costume(g,[id,h,e,m,trait=0,iris=0,brow=0,shadow=0,blush=0],t){
  if(m>=5)m++ // Skip the retired mouth slot for freckles.
  t=t**[1,1.6,.68,1,1.15,.8,1.45,.76,1.24][trait]
- const lipstick=m===4||m>=10
+ const lipstick=m===4||m>=10&&m<=14
  const p=Math.sin(t*Math.PI),w=Math.sin(t*Math.PI*2),white='#fffdf3',red='#d72b55',aqua='#18a8d5',brown='#663931',dark='#25203b'
  const box=(x,y,width,height,c=ink,r=1)=>{
   g.fillStyle=c;g.beginPath();g.roundRect(x,y,width,height,r);g.fill()
@@ -715,6 +715,94 @@ export function costume(g,[id,h,e,m,trait=0,iris=0,brow=0,shadow=0,blush=0],t){
   path('#815bcb',[-24,-16],[22,-16],[23,-10],[-24,-10])
   path('#573798',[21,-13],[33,-22],[29,-13],[35,-6])
   for(let x=-16;x<=16;x+=8)path(white,[x,-15],[x+2,-13],[x,-11],[x-2,-13])
+ }else if(h>=27){
+  if(h<=31){
+   const hair=[dark,'#82432e','#954b2e',dark,'#ae2550'][h-27]
+   if(h===31){
+    for(let i=-3;i<=3;i++)path(hair,[i*5-4,-11],[i*7,-25+Math.abs(i)*3],[i*5+5,-12])
+    stroke('#f88576',2,[-9,-14],[2,-16],[10,-14])
+   }else{
+    path(hair,[-24,-4],[-21,-17],[-9,-24],[10,-24],[21,-17],[24,-4],[14,-13],[-14,-13])
+    for(const s of sides){
+     g.save();g.scale(s,1)
+     if(h===27){
+      for(let i=0;i<4;i++){
+       const x=18+i*4
+       stroke(hair,4,[x-8,-18],[x,-9],[x+1,4],[x-1,16-i%2*6])
+       box(x-2,6-i%2*3,4,3,i%2?gold:aqua)
+      }
+     }else if(h===28){
+      for(let i=0;i<8;i++){
+       const a=i*.29
+       oval(22*Math.sin(a),-18*Math.cos(a),4,4,hair)
+       stroke('#f3aa6c',1.5,[22*Math.sin(a)-2,-18*Math.cos(a)-1],[22*Math.sin(a)+1,-18*Math.cos(a)+1])
+      }
+      box(16,6,7,4,red)
+     }else if(h===29){
+      for(let i=0;i<8;i++){
+       const x=24*Math.sin(i*.36),y=-17*Math.cos(i*.36)
+       oval(x,y,6,6,hair);stroke('#da8955',1.5,[x-3,y],[x-2,y-3],[x+1,y-3])
+      }
+     }else{
+      box(21,-12,6,29,hair);box(16,-11,6,14,hair)
+      box(0,-19,18,8,hair);box(3,-12,1,2,'#907396')
+      stroke('#705581',2,[18,-16],[23,-10],[24,1])
+     }
+     g.restore()
+    }
+   }
+  }else if(h===32){
+   stroke('#307456',3,[-21,-6],[-14,-16],[2,-20],[17,-14],[21,-7])
+   for(const x of [-14,0,14]){
+    const y=x?-14:-19
+    for(let i=0;i<5;i++)oval(x+4*Math.cos(1.257*i),y+4*Math.sin(1.257*i),3,3,x?white:'#ea527f')
+    oval(x,y,2.5,2.5,gold)
+   }
+  }else if(h===33){
+   box(-18,-24,36,12,brown,7);box(-27,-15,54,5,'#593525',3)
+   for(let i=-12;i<=12;i+=6)stroke('#c48d55',2,[i,-22],[i+3,-16])
+   stroke(gold,1.6,[16,9],[25,18]);ring(12,5,7,'#944d1d',2.5)
+  }else if(h===34){
+   oval(-5,-18,21,7,'#ae3040');box(-19,-14,34,4,dark)
+   stroke(dark,3,[-6,-21],[-3,-25])
+   for(const [x,c] of [[18,red],[22,gold],[19,aqua]])oval(x,x===22?5:x===19?10:1,2,2,c)
+  }else if(h===35){
+   box(-24,-12,48,16,white,6)
+   for(const s of sides){
+    box(s*11-9,-10,18,12,'#bdf6ffb0',4)
+    stroke(aqua,1.8,[s*17,-9],[s*10,-3])
+   }
+   box(13,-15,7,4,aqua)
+  }else if(h===36){
+   box(-24,-18,48,7,'#155fad',3);box(-23,-15,46,2,white)
+   stroke('#155fad',4,[-5,-11],[24,-12],[30,-9])
+   for(const s of sides)box(15*s-4,5,8,3,dark)
+  }else if(h<=40){
+   for(const s of sides){
+    g.save();g.scale(s,1)
+    if(h===37){oval(22,-5,7,15,brown);oval(23,-3,4,10,'#b16249')}
+    if(h===38){oval(14,-15,6,11,white);oval(14,-16,3,8,'#f59ab6')}
+    if(h===39){path('#cc5d24',[9,-13],[24,-26],[21,-5]);path(white,[14,-13],[21,-20],[20,-10])}
+    if(h===40){oval(17,-15,8,8,dark);oval(18,-15,3,3,'#6b5674');oval(10,-3,8,7,'#24183766')}
+    g.restore()
+   }
+   oval(0,3,3.4,2.4,h===38?'#d33a6c':dark)
+  }else if(h===41||h===43){
+   for(const s of sides){
+    g.save();g.scale(s,1)
+    if(h===41){
+     path('#54baae',[18,4],[34,-15],[31,0],[25,6],[32,13],[22,12])
+     stroke(white,1.5,[21,4],[30,-7])
+    }else for(let i=0;i<3;i++)oval(24+i,4+i*4,10-i*2,3,white)
+    g.restore()
+   }
+   if(h===43){g.beginPath();g.ellipse(0,-18,15,4,0,0,7);g.strokeStyle='#b97c15';g.lineWidth=4;g.stroke();g.strokeStyle=gold;g.lineWidth=2;g.stroke()}
+  }else if(h===42){
+   path('#50399a',[-17,-13],[-6,-26],[10,-24],[17,-18],[6,-20],[16,-11])
+   box(-25,-14,50,5,'#322262',3);box(-5,-15,10,6,gold)
+  }else if(h===44){
+   for(const s of sides)path('#a22148',[s*8,-12],[s*19,-23],[s*22,-26],[s*22,-15],[s*18,-10])
+  }
  }else if(h>=15){
   const [hair,light]=[
    ['#382339','#75445c'],['#854630','#db9163'],['#422233','#a65a70'],
@@ -786,6 +874,8 @@ export function costume(g,[id,h,e,m,trait=0,iris=0,brow=0,shadow=0,blush=0],t){
   else if(e===5){box(x-8,-7,16,9,'#733696',4);stroke(white,1.5,[x-4,-2],[x,-5])}
   else if(e===6&&s===1){ring(x,-3,7,'#9c5a13');stroke('#a56d26',1,[x+7,-2],[x+9,12])}
   else if(e===7&&s===-1){stroke(dark,2,[-22,-11],[19,4]);oval(x,-3,7,6,dark)}
+  else if(e===8){ring(s*22,6,4,'#b87c19',2.7);ring(s*22,6,4,gold,1.6)}
+  else if(e===9){oval(s*22,4,2.7,2.7,white);oval(s*22,4,1.6,1.6,'#188ca8')}
   if(m===1)stroke(white,1.5,[s*19,0],[s*10,6])
   else if(m===2)stroke(brown,4,[s,5],[s*5,4],[s*10,7],[s*14,5])
   else if(m===3){
@@ -828,6 +918,53 @@ export function costume(g,[id,h,e,m,trait=0,iris=0,brow=0,shadow=0,blush=0],t){
  }
  if(m===7)oval(0,2,5,4,red)
  if(m===8){box(-20,13,40,6,'#da3855',3);box(9,13,5,8,white)}
+ if(m===15){
+  stroke('#a36d14',2,[-16,11],[-9,15],[0,17],[9,15],[16,11])
+  stroke(gold,1,[-16,11],[-9,15],[0,17],[9,15],[16,11])
+  path('#167e92',[0,15],[4,18],[0,21],[-4,18])
+ }
  if(e===3)oval(0,2,5,5,'#ea8555')
  g.restore()
+}
+
+
+// Cosmetic style constraints apply to the sampler only, never to manual edits.
+// Slot indices match the face studio. The default face and temperament cost no accessory slots.
+const styleParts=[
+ {1:[2,3,23,31],3:[2,3,5,8],5:[17,18,19,20,21],6:[2,6]},
+ {1:[9,13,15,16,17,18,19,20,21,22,26,28,30,32],2:[4,8,9],3:[4,9,10,11,12,13,14],5:[1,12,13,14,15,16],6:[4],7:[1,2,3,4,5,6],8:[1,3,4]}
+]
+export function randomCostume(random=Math.random){
+ const pick=list=>list[Math.floor(random()*list.length)]
+ const style=random()<.5?0:1
+ const exclude=styleParts[1-style]
+ // Elder faces have built-in glasses. The last three also include a moustache.
+ const face=Math.floor(random()*(style?69:72))
+ const look=[style&&face>=21?face+3:face,0,0,0,Math.floor(random()*9),0,0,0,0]
+ const r=random(),limit=r<.55?1:r<.90?2:r<.99?3:4
+ const slots=[[1,46,44],[2,10,9],[3,11,14],[5,21,29],[6,5,6],[7,3,6],[8,4,5]]
+ const elder=look[0]>=18&&look[0]<24
+ const beard=()=>[2,3,8].includes(look[3])||look[0]>=21&&look[0]<24
+ function compatible(slot,id){
+  if(exclude[slot]?.includes(id))return false
+  if(slot===1){
+   if(id===27&&beard())return false
+   if([33,35,36,37,38,39,40].includes(id)&&(elder||look[2]||look[3]||look[8]))return false
+   if([10,15,16,17,18,19,20,22,27,28,29,30].includes(id)&&look[2]>=8)return false
+  }
+  if([33,35,36,37,38,39,40].includes(look[1])&&[2,3,8].includes(slot))return false
+  if(slot===2&&elder)return false
+  if(slot===2&&id>=8&&[10,15,16,17,18,19,20,22,27,28,29,30].includes(look[1]))return false
+  if(slot===3&&[2,3,8].includes(id)&&look[1]===27)return false
+  if(slot===2&&id<8&&(look[5]||look[7]))return false
+  if([5,7].includes(slot)&&look[2]&&look[2]<8)return false
+  return true
+ }
+ for(let n=0;n<limit&&slots.length;){
+  let roll=random()*slots.reduce((sum,s)=>sum+s[1],0)
+  const [slot,,max]=slots.splice(slots.findIndex(s=>(roll-=s[1])<0),1)[0]
+  const choices=Array.from({length:max},(_,i)=>i+1).filter(id=>compatible(slot,id))
+  if(choices.length){look[slot]=pick(choices);n++}
+ }
+ return look
 }
