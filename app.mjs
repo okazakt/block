@@ -446,7 +446,7 @@ if(!Object.hasOwn(presets,data.preset))data.preset=Object.keys(defaultMix).some(
 function usePreset(id){
  data.preset=id
  $('preset').firstChild.textContent=presetTitle
- $('preset').lastChild.textContent=presets[id][0]
+ $('preset').lastChild.textContent=presets[id][0].replace(/^⭐ /,"")
 }
 usePreset(data.preset)
 $('preset').onclick=()=>{
