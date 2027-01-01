@@ -201,10 +201,11 @@ import {randomCostume} from './growth.mjs'
  let seed=549
  const rng=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
  const counts=[0,0,0,0,0]
- const limits=[72,45,10,15,9,30,7,7,6,13,5]
+ const limits=[72,45,8,14,9,30,7,7,6,13,5]
  const seen=limits.map(()=>new Set())
  for(let i=0;i<20000;i++){
   const look=randomCostume(rng)
+  assert.notEqual(look[10],3)
   look.forEach((x,j)=>{assert.ok(x>=0&&x<limits[j]);seen[j].add(x)})
   const [face,h,e,m,,eyes,brow,shadow,cheek]=look
   const beard=[2,3,8].includes(m)||face>=21&&face<24
@@ -215,7 +216,7 @@ import {randomCostume} from './growth.mjs'
   assert.ok(!(e>0&&e<8&&(eyes||shadow)))
   counts[[h,e,m,eyes,brow,shadow,cheek,...look.slice(9)].filter(Boolean).length]++
  }
- assert.deepEqual(seen.map(x=>x.size),[66,...limits.slice(1)])
+ assert.deepEqual(seen.map(x=>x.size),[66,...limits.slice(1,-1),4])
  for(let i=18;i<24;i++)assert.ok(!seen[0].has(i))
  counts.forEach((n,i)=>assert.ok(Math.abs(n/20000-[0,.55,.35,.09,.01][i])<.015))
  console.log('Random costume counts',counts)
