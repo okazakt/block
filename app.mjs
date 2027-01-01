@@ -139,9 +139,10 @@ function autoStages(id){
 function estimate(id){
  const path=autoCourses.get(id).path
  const result=autoProfile(autoStages(id),data.practice,data.history,kidsLanguage(data.language))
- const {index,percent}=result
+ const {index}=result
  const name=path[index][1]
- return {...result,name,description:name+(index===path.length-1?'':' · '+wording(child?'つぎまでの しんちょく ':'進み具合 ','Progress ','진행률 ')+percent+'%')}
+ const description=wording(child?'いまは「'+name+'」が ちゅうしん':'現在：'+name+'が中心','Current focus: '+name,'현재 학습 중심: '+name)
+ return {...result,name,description}
 }
 let autoIndex=0
 if(custom.visible)groupsByLanguage.custom=customNames()
@@ -296,7 +297,7 @@ function bindChoice(button,key,back=()=>modal.close()){
     option.className='fullHighSchool autoCourse'
     const desc=document.createElement('small')
     desc.textContent=versus?wording('対戦は学習履歴を使わずに出題','Matches do not use study history','대전에서는 학습 기록을 사용하지 않아요'):estimate(value).description
-    option.textContent='⭐ '+label+' · '+wording(child?'じどうで えらぶよ':'習熟度に合わせて出題','Adapts to your progress','실력에 맞춰 출제')
+    option.textContent='⭐ '+label+(en?' · ':'・')+wording(child?'じどうで えらぶよ':'習熟度に合わせて出題','Adapts to your progress','실력에 맞춰 출제')
     option.append(desc)
    }else if(key==='level'&&packCounts){
     const desc=document.createElement('small')
@@ -1182,7 +1183,7 @@ function adviceCard(){
   beginner()&&beginnerState?.expanded&&ok>=15&&ok/attempts>=.85?
   (en?(ko?'잘했어요! 쉬움에서 더 많은 낱말을 만나 봐요.':'Great work! Try Easy to practice more words.'):child?'いいね！「かんたん」にも ちょうせんしてみよう！':'いい調子です！イージーで、もっとたくさんの単語に挑戦してみましょう！'):
   beginner()?(ko?'같은 범위에서 각 짝을 떨어지기 전에 여러 번 맞혀 봐요.':en?'Stay on this course and try matching each pair several times before it lands.':child?'おなじ くみを なんども おちるまえに そろえてみよう！':'この範囲で繰り返し練習しましょう。どのペアも着地前に何度も消せるようになるのが目標です。'):''
- const message=automatic()?wording(child?'いまの れんしゅう：':'現在の出題の中心：','Current focus: ','현재 학습 단계: ')+estimate(data.level).description:tip||(ko?KO.advice(ok,ng,hinted,expired,improved):en?EN.advice(ok,ng,hinted,expired,improved):child?(ok?'よくできたね！ こたえあわせも してみよう。':'こたえあわせで ペアを みてみよう！'):studyAdvice({level:data.level,difficulty:data.difficulty,ok,ng,expired,hinted,quick,seen,total,independent}))
+ const message=automatic()?estimate(data.level).description:tip||(ko?KO.advice(ok,ng,hinted,expired,improved):en?EN.advice(ok,ng,hinted,expired,improved):child?(ok?'よくできたね！ こたえあわせも してみよう。':'こたえあわせで ペアを みてみよう！'):studyAdvice({level:data.level,difficulty:data.difficulty,ok,ng,expired,hinted,quick,seen,total,independent}))
  const progress=improved?'前回苦戦した'+numberText(improved)+'組に、今回はヒントなしで正解！ ':
   first?'新しく'+numberText(first)+'組に挑戦しました！ ':''
  return '<aside class="advice"><b>★ '+(en?(ko?'학습 도움말':'Study tip'):child?'ひとこと': '学習アドバイス')+'</b><div class="adviceLine">'+(child||en?'':progress)+message+'</div>'+rangeSummary(counts,total)+'</aside>'
