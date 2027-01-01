@@ -593,3 +593,4 @@ header [data-gain]::after{content:attr(data-gain);position:absolute;top:0;left:5
 #samples button,.fxGrid button{overflow-wrap:anywhere}
 .fxGrid button span{font-size:11px}
 @media(max-height:630px){#studio{position:static}}
+#studio{box-shadow:0 -5px #fffdf3}
