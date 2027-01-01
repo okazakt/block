@@ -2085,6 +2085,7 @@ function boardInfo(){
  if(skip.disabled!==disabled)skip.disabled=disabled
  if(skip.hidden!==reviewing)skip.hidden=reviewing
  if(cancelSelection.disabled!==!chosen)cancelSelection.disabled=!chosen
+ $('frame').classList.toggle('holdingDrops',supports.length>0)
  const warning=!reviewing&&chosen?.phase==='warning'
  $('frame').classList.toggle('selectedWarning',!!warning)
  if(warning){
@@ -2190,6 +2191,8 @@ function simulate(dt){
   // The frame loop splits at each reveal boundary. Keep overlapping reveals
   // on one pause, with no catch-up drop when the last face disappears.
   if(supports.length){
+   // Pair age uses elapsed time, so credit the held slice to both tiles.
+   for(const a of blocks)if(a.mate&&!a.frozen)a.relief=a.mate.relief=(a.relief||0)+dt
    due+=dt
    while(supports.length&&supports[0].until<=elapsed)supports.shift()
    if(!supports.length){

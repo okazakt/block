@@ -68,6 +68,7 @@ header:has(#reviewHint) #pause{margin:0 7px 0 auto;width:65px;padding-inline:0}
 @media(prefers-reduced-motion:reduce){.tile.answer{animation:none}}
 .tile.warning{animation:warningPulse var(--pulse,1600ms) ease-in-out infinite;z-index:1}
 @keyframes warningPulse{50%{box-shadow:inset 0 0 0 4px #ff7900,0 0 9px #ff8a00}}
+#frame.holdingDrops .tile.warning,#frame.holdingDrops.selectedWarning:has(.chosen):after{animation-play-state:paused;box-shadow:inset 0 0 0 4px #ff7900,0 0 9px #ff8a00!important}
 .freezeNotice{top:92px;left:50%;transform:translateX(-50%);white-space:nowrap;border-radius:12px;background:#183561;color:white;text-shadow:none;padding:6px 14px;animation-duration:1.3s}
 @media(prefers-reduced-motion:reduce){.tile.warning{animation:none;box-shadow:inset 0 0 0 4px #ff7300}}
 body,#play,#play *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-user-drag:none}
