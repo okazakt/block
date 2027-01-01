@@ -265,3 +265,20 @@ for(const rng of [()=>0,()=>.999999,Math.random]){
  assert.deepEqual(w.slots[5],baseLook())
  assert.equal(w.parts.length,200)
 }
+
+import {adaptivePool} from './growth.mjs'
+{
+ const [fresh,due,weak,long,waiting]=['a','b','c','d','e'].map(sense=>({sense}))
+ const now=200000000
+ const schedule=new Map([['b',now-1],['c',now-10],['d',now-1],['e',now+10]])
+ const history={'0b':{level:4},'0c':{level:1},'0d':{level:10}}
+ const pick=(r,recent=[],occupied=0,targets=[],gacha=false)=>adaptivePool([fresh,due,weak,long,waiting],schedule,history,{'0c':{result:'ng'}},recent,occupied,targets,gacha,now,()=>r)
+ const quick=Array(24).fill(2)
+ assert.deepEqual(pick(.65,quick),[fresh])
+ assert.deepEqual(pick(.65,quick,.5),[weak])
+ assert.deepEqual(pick(.65,[0,0,1,1]),[weak])
+ assert.deepEqual(pick(.95),[due,weak,long])
+ assert.deepEqual(pick(.55,quick,0,[15,30,10,5,goals[4][0]-1,0,100],true),[long])
+ schedule.set('b',1)
+ assert.deepEqual(pick(.6),[due])
+}
