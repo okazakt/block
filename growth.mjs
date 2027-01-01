@@ -180,9 +180,9 @@ export const goals=[
  milestones.filter(n=>n<=5000),
  [10,20,35,50,75,100,200,350,500,750,1000,1250,1500,2000,2500,3000,4000,5000,7500,10000,15000,20000,25000,30000,40000,50000,60000,75000,90000,100000,125000,150000,200000]
 ]
-// Ten additional milestones on each vocabulary/retention track.
+// Additional milestones on each vocabulary/retention track.
 for(const track of goals.slice(1,6)){
- track.push(15,40,75,150,250,400,600,900,1250,1750)
+ track.push(30,60,125,15,40,75,150,250,400,600,900,1250,1750)
  track.sort((a,b)=>a-b)
 }
 export function rewardState(history,previous=[],legacy=0){
@@ -998,7 +998,7 @@ const formerStarter=[
  [1,3,5,7,8,9,15,16,23,24],[1,2],[1,2,4],[1,2,3],
  [1,2,3,4,6,9,12,17],[1,2],[1,2],[1,2],[1,2,3,4,5],[1]
 ].flatMap((ids,k)=>ids.map(i=>k*100+i))
-const upgrades=[1,2,1,2,1,2,2,2,2,2]
+const legacyUpgrades=[1,2,1,2,1,2,2,2,2,2]
 export function wardrobe(data){
  if(data.wardrobe?.mascots)return data.wardrobe
  const old=data.wardrobe,legacy=data.effectIds||[]
@@ -1011,32 +1011,28 @@ export function wardrobe(data){
  const expanded=old?.expanded??Math.min(5,Math.floor(legacy.length/12))
  if(old){
   for(const key of old.parts)if(!formerStarter.includes(key))parts.add(key)
-  // Later slot awards now come with a part. Restore those draws once.
-  if(expanded>2)(data.drawQueue??=[]).push(...Array(expanded-2).fill(0))
  }else{
   for(const id of legacy){keep(rewardLook(id));keep(rewardLook(id,1))}
-  for(const n of upgrades.slice(0,expanded))slots.push(...Array(n).fill(null))
+  for(const n of legacyUpgrades.slice(0,expanded))slots.push(...Array(n).fill(null))
   for(const key of catalog){
-   if(parts.size>=2+legacy.length-Math.min(2,expanded))break
+   if(parts.size>=2+legacy.length-expanded)break
    parts.add(key)
   }
  }
- return data.wardrobe={mascots:true,slots,parts:[...parts],expanded}
+ return data.wardrobe={mascots:true,slots,parts:[...parts]}
 }
 export function drawsLeft(w){
- return catalog.length-w.parts.length+Math.max(0,2-w.expanded)
+ return catalog.length-w.parts.length+Math.max(0,20-w.slots.length)
 }
 export function drawPart(w,axis,random=Math.random){
- const n=200-drawsLeft(w)
+ const n=w.parts.length-2+w.slots.length-3
  const missing=catalog.filter(key=>!w.parts.includes(key))
- // Random timing within separate windows; two stand-alone upgrades, then bonuses.
- const windows=[12,24,40,56,72,88,104,120,136,152]
- const end=windows[w.expanded],start=windows[w.expanded-1]||0
- let plus=0
- if(end&&n>=start&&random()<1/Math.max(1,end-n)){
-  plus=upgrades[w.expanded++]
-  w.slots.push(...Array(plus).fill(null))
-  if(w.expanded<=2)return {plus}
+ // One slot per nine draws, with a gap between adjacent windows.
+ const index=w.slots.length-3
+ const start=index*9+2,end=(index+1)*9
+ if(w.slots.length<20&&(!missing.length||n>=start&&random()<1/Math.max(1,end-n))){
+  w.slots.push(null)
+  return {plus:1}
  }
  if(!missing.length)return
  // Spread the four overlays out while varying the order and exact draw.
@@ -1051,7 +1047,7 @@ export function drawPart(w,axis,random=Math.random){
  const rank=weights.findIndex(v=>(roll-=v)<0)
  const pool=pools[rank],key=pool[Math.floor(random()*pool.length)]
  w.parts.push(key)
- return {plus,rank,slot:Math.floor(key/100),id:key%100}
+ return {rank,slot:Math.floor(key/100),id:key%100}
 }
 export function pairLooks(w,random=Math.random){
  const choices=w.slots.filter(Boolean)

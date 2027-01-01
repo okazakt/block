@@ -183,7 +183,7 @@ assert.equal(first.tickets.length,first.earned.reduce((a,b)=>a+b))
 assert.equal(rewardState(collection,undefined,3).tickets.length,first.tickets.length-3)
 assert.deepEqual(rewardState({},first.earned).tickets,[])
 assert.deepEqual(rewardState(collection,first.earned).tickets,[])
-assert.equal(goals.flat().length,200)
+assert.equal(goals.flat().length,215)
 
 import {randomCostume} from './growth.mjs'
 {
@@ -227,12 +227,16 @@ for(const rng of [()=>0,()=>.999999,Math.random]){
  assert.deepEqual(w.parts,[49,0])
  assert.deepEqual(w.slots,['random',null,null])
  assert.deepEqual(pairLooks(w,rng).map(l=>l[0]).sort(),[0,49])
- for(let i=0;i<200;i++){
-  assert.equal(drawsLeft(w),200-i)
+ for(let i=0;i<215;i++){
+  assert.equal(drawsLeft(w),215-i)
+  const before=[w.parts.length,w.slots.length]
   const result=drawPart(w,i%7,rng)
+  if(result.plus)assert.deepEqual(result,{plus:1})
+  else assert.ok(Number.isInteger(result.slot)&&Number.isInteger(result.id))
+  assert.deepEqual([w.parts.length-before[0],w.slots.length-before[1]],result.plus?[0,1]:[1,0])
   assert.ok(result)
   assert.equal(new Set(w.parts).size,w.parts.length)
-  if(i>=151)assert.equal(w.slots.length,20)
+  if(i>=152)assert.equal(w.slots.length,20)
   if(i>=164)assert.equal(w.parts.filter(k=>k>=1000).length,4)
   for(const item of pairLooks(w))item.forEach((id,k)=>assert.ok(ownsPart(w.parts,k,id)))
  }
@@ -240,14 +244,24 @@ for(const rng of [()=>0,()=>.999999,Math.random]){
  assert.equal(drawPart(w,0),undefined)
  const data={wardrobe:{...w,mascots:false},drawQueue:[]}
  assert.equal(drawsLeft(wardrobe(data)),58)
- assert.equal(data.drawQueue.length,8)
+ assert.equal(data.drawQueue.length,0)
  assert.equal(wardrobe(data).slots.length,20)
- assert.equal(data.drawQueue.length,8)
+ assert.equal(data.drawQueue.length,0)
 }
 {
- const previous=goals.map((g,i)=>g.length-(i>0&&i<6?10:0))
+ const previous=goals.map((g,i)=>g.length-(i>0&&i<6?3:0))
  const history=Object.fromEntries(Array.from({length:20000},(_,i)=>['0'+i,{level:15}]))
  const updated=rewardState(history,previous)
- assert.equal(updated.tickets.length,50)
+ assert.equal(updated.tickets.length,15)
  assert.equal(rewardState(history,updated.earned).tickets.length,0)
+}
+{
+ // v1.53.25 counted expansions, including double and bonus awards.
+ const old={...wardrobe({}),expanded:2,slots:['random',null,null,null,null,baseLook()]}
+ const w=wardrobe({wardrobe:old})
+ assert.equal(drawsLeft(w),212)
+ while(drawsLeft(w))assert.ok(drawPart(w,0))
+ assert.equal(w.slots.length,20)
+ assert.deepEqual(w.slots[5],baseLook())
+ assert.equal(w.parts.length,200)
 }
