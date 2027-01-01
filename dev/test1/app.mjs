@@ -36,7 +36,7 @@ import {englishKorean,kidsKorean,englishKidsKorean,isKoreanPicture,firstCorrect,
 import {loadProgress,progressWriter,exportProgress,parseBackup,restoreProgress} from './progress.mjs'
 import {analytics,analysisView,numberText,answerColors} from './analytics.mjs'
 let statsStore,scored=false
-import {beginnerPressure,beginnerSkip,clearBeginnerSkip,beginnerPick,linkCopies,beginnerDraw,beginnerPool,beginnerStart,beginnerAttempt,manualPaces,duelPick,assistedTap,decodeProgress,defaultMix,nearestGlass,warningPeriod,previousPractice,notePractice,soloPicker,config as C,initial,draw,step,match,W,H,line,maxTileHeight,priorityPartner,rescueWord,landing,pairPhase,excludeRecent,retirePair,difficulties,setDifficulty,splitDeck,pairAge,advancePair,pace,pairScore,crowdFactor,studyRows,reviewList} from './engine.mjs'
+import {practiceDefaults,practiceRules,beginnerPressure,beginnerSkip,clearBeginnerSkip,beginnerPick,linkCopies,beginnerDraw,beginnerPool,beginnerStart,beginnerAttempt,manualPaces,duelPick,assistedTap,decodeProgress,defaultMix,nearestGlass,warningPeriod,previousPractice,notePractice,soloPicker,config as C,initial,draw,step,match,W,H,line,maxTileHeight,priorityPartner,rescueWord,landing,pairPhase,excludeRecent,retirePair,difficulties,setDifficulty,splitDeck,pairAge,advancePair,pace,pairScore,crowdFactor,studyRows,reviewList} from './engine.mjs'
 const silverRate=0.01
 const $=id=>document.getElementById(id)
 const modal=$('modal'),field=$('field')
@@ -371,6 +371,12 @@ $('help').addEventListener('click',()=>{
  modal.querySelector('.popupBody').append(guide)
 })
 data.mix??={...defaultMix}
+data.rules=practiceRules(data.rules??{})
+const customRules=()=>data.preset==='custom'?data.rules:practiceDefaults
+function staged(){
+ const group=battle?'difficulty':customRules().group
+ return group==='difficulty'?beginner():group==='on'
+}
 const mixNames={fresh:'新規単語',quick:'即答',answered:'通常正解',expired:'時間切れ',ng:'誤答',hinted:'ヒント後正解'}
 const installation=installGuide({modal,popup,settings,en,child,ko})
 const wording=(ja,eng,kr)=>ko?kr:en?eng:ja
@@ -424,6 +430,49 @@ function copyButton(title,value){
  }
  return button
 }
+function ruleControls(){
+ const panel=document.createElement('div')
+ panel.id='practiceRules'
+ const t=wording
+ const title=document.createElement('h3')
+ title.textContent=t(child?'れんしゅうの しかた':'カスタムの練習設定','Custom practice','맞춤 연습 설정')
+ panel.append(title)
+ const controls={}
+ function add(key,label,items){
+  const line=document.createElement('label'),select=document.createElement('select')
+  controls[key]=select
+  select.dataset.rule=key
+  for(const [value,text] of items)select.add(new Option(text,value))
+  select.onchange=()=>{
+   data.rules[key]=items[select.selectedIndex][0]
+   if(['copies','width','adaptive','pace'].includes(key))data.rules.group='on'
+   usePreset('custom');refresh();save()
+  }
+  line.append(label,select);panel.append(line)
+ }
+ add('early',t('復習の前倒し','Early review','복습 앞당기기'),[[0,t('原則なし','Avoid','기본 시점')],[25,'25%'],[50,'50%']])
+ const earlyNote=document.createElement('small')
+ earlyNote.textContent=t('前倒しは出題だけに適用。履歴の復習予定と昇格基準は変わりません。','Early review changes when pairs can appear. Review dates and level requirements stay the same.','앞당기기는 출제에만 적용돼요. 복습 예정일과 승급 기준은 유지돼요.')
+ panel.append(earlyNote)
+ add('group',t(child?'すこしずつ':'段階練習','Small groups','단계별 연습'),[['difficulty',t('難易度に従う','By difficulty','난이도에 따라')],['on','ON'],['off','OFF']])
+ const help=document.createElement('small')
+ help.textContent=t(child?'オンにすると すこしずつ おぼえるよ。':'通常はビギナーで段階練習を使います。以下の変更で、どの難易度でも空の盤面から段階練習を始めます。','By default only Beginner uses small groups. Editing the options below enables them at any difficulty, starting with an empty board.','기본은 첫걸음에서만 단계별로 연습해요. 아래 항목을 바꾸면 모든 난이도에서 빈 보드로 단계별 연습을 시작해요.')
+ panel.append(help)
+ const counts=Array.from({length:6},(_,i)=>[i+1,String(i+1)])
+ add('copies',t(child?'おなじ ブロック':'同じブロックの上限','Copies per side','같은 블록 최대'),[[1,t('重複なし','No duplicates','중복 없음')],...counts.slice(1)])
+ add('adaptive',t('語数の自動調整','Adapt group size','단어 수 조절'),[[true,'ON'],[false,'OFF']])
+ add('width',t('練習語数','Group size','연습 단어 수'),counts)
+ add('pace',t('新出ペース','New word pace','새 단어 속도'),[['slow',t('ゆっくり','Slow','느리게')],['normal',t('標準','Standard','보통')],['fast',t('速め','Fast','빠르게')]])
+ const hint=document.createElement('small')
+ panel.append(hint)
+ function refresh(){
+  for(const [key,select] of Object.entries(controls))select.value=String(data.rules[key])
+  hint.textContent=data.rules.adaptive?t('練習語数を上限に、1種類から調整します。','Start with one word and grow up to the group size.','한 단어부터 설정한 수까지 조절해요.'):t('練習語数を固定します。復習語は別枠です。','Fixed group size. Reviews are extra.','연습 단어 수는 고정되며 복습은 별도예요.')
+ }
+ refresh()
+ $('priority').append(panel)
+ return refresh
+}
 function settings(){
  popup('設定','<button id="settingsLanguage"></button><div id="priority"><h3>'+(en?(ko?'출제 비중｜혼자 하기':'Solo priorities'):child?'でやすさ｜ひとりのとき':'出題優先度｜ひとり用')+'</h3><div id="mix"></div><small id="mixNote"></small></div><div id="sourceRow"></div>')
  $('settingsLanguage').textContent='🌐 '+(en?(ko?'언어':'Language'):child?'ことば':'言語')+'　'+data.language
@@ -471,11 +520,12 @@ function settings(){
   label.append(ui(name),input,output);$('mix').append(label)
  }
  refresh()
+ const refreshRules=ruleControls()
  const defaults=document.createElement('button')
  defaults.textContent=child?'もとに もどす':(en?(ko?'출제 비중 초기화':'Reset priorities'):'出題優先度を初期値に戻す')
- defaults.onclick=()=>{data.mix={...defaultMix};usePreset('balanced');refresh();save()}
+ defaults.onclick=()=>{data.mix={...defaultMix};data.rules={...practiceDefaults};refreshRules();usePreset('balanced');refresh();save()}
  const exception=document.createElement('small')
- exception.textContent=wording(child?'かえると カスタムに、もどすと バランスに なるよ。':'変更するとカスタム、初期値に戻すとバランスになります。ビギナーの練習語数は自動調整です。','Editing selects Custom. Reset selects Balanced. Beginner adjusts group size automatically.','변경하면 맞춤, 초기화하면 균형으로 바뀌어요. 첫걸음은 연습 단어 수를 자동 조절해요.')
+ exception.textContent=wording(child?'かえると カスタムに、もどすと バランスに なるよ。':'変更するとカスタム、初期値に戻すとバランスになります。','Editing selects Custom. Reset selects Balanced.','변경하면 맞춤, 초기화하면 균형으로 바뀌어요.')
  $('priority').append(exception,defaults)
  const sourceButton=document.createElement('button')
  sourceButton.textContent=(child?'きょうざいについて':(en?(ko?'학습 자료 출처 및 이용 조건':'Sources & licenses'):'教材の出典・ライセンス'))
@@ -1229,7 +1279,7 @@ function releaseReviews(now){
 }
 function scheduleWord(v){
  const key='0'+v.sense
- schedule.set(v.sense,nextReview(data.history[key],data.practice[key]))
+ schedule.set(v.sense,nextReview(data.history[key],data.practice[key],customRules().early))
 }
 const chooseStudy=options=>practice?practice.choose(studyPool(options,schedule,Date.now(),data.preset),sequence):duelPick(options)
 const chooseBeginner=(options,preferNew=false)=>{
@@ -1758,7 +1808,7 @@ function select(b,event){
    sessionStudy.raised??={}
    sessionStudy.raised[a.v.sense]=true
   }
-  row.level=growth.level;row.percent=growth.percent
+  row.level=growth.level;row.percent=growth.percent;row.carry=growth.carry
   const check=checks.get(a.v.sense)
   if(check&&Math.max(a.shown||0,b.shown||0)>=check.record.checkAt){
    delete check.record.checkAt
@@ -2322,12 +2372,12 @@ function newBoard(pool){
  pending=[];unpairedDrops=sequence=elapsed=next=ok=ng=points=combo=maxCombo=locked=0;due=currentPace().interval
  beginnerState=null
  beginCycle(pool)
- if(beginner()){
-  beginnerState=beginnerStart(pool,chooseBeginner,beginnerKnown)
+ if(staged()){
+  beginnerState=beginnerStart(pool,chooseBeginner,beginnerKnown,battle?practiceDefaults:customRules())
   deck=beginnerPool(pool,beginnerState)
   excluded=null
  }
- const opening=beginner()?[]:initial(deck,deck[0].length<40,chooseStudy)
+ const opening=beginnerState?[]:initial(deck,deck[0].length<40,chooseStudy)
  if(isCustom(data.level)&&opening.length>6)opening.splice(6)
  const easy=data.difficulty==='easy'
  if(easy){

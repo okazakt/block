@@ -28,7 +28,10 @@ export function growthStep(row,now,retry=false,weight=1){
  const previous=Math.max(row?.success||0,row?.lastWrong||0,row?.lastExpired||0)
  const gap=previous?Math.max(0,(now-previous)/1000):0
  const credit=gap>=intervals[lv]?100:50*gap/intervals[lv]
- const gain=retry||lv===15?0:!lv?100:Math.floor(credit*weight)
+ // Carry sub-percent credit across short reviews. A forced choice earns none.
+ const carry=row?.carry>=0&&row.carry<1?Number(row.carry):0
+ const raw=retry||lv===15?0:!lv?100:credit*weight+carry
+ const gain=Math.floor(raw+1e-9)
  const to=Math.min(100,from+gain)
  const up=lv<15&&to===100
  // Require a prior measured level. Discount skipped intervals by half,
@@ -38,7 +41,7 @@ export function growthStep(row,now,retry=false,weight=1){
   const reached=intervals.filter(sec=>sec<=gap).length
   level=Math.min(lv<11?11:15,lv+3,level+Math.floor((reached-level)/2))
  }
- return {lv,from,to,level,percent:up?0:to}
+ return {lv,from,to,level,percent:up?0:to,carry:up||lv===15?0:Math.max(0,raw-gain)}
 }
 export const growthTime=1240
 const ink='#15295a',gold='#ffdb30',clamp=x=>Math.min(1,Math.max(0,x)),ease=x=>1-(1-clamp(x))**3
@@ -117,6 +120,7 @@ export function flagMiss(record,levelRow,now,shown){
  if(loss&&levelRow?.level>1){
   levelRow.level=Math.max(1,levelRow.level-loss)
   levelRow.percent=0
+  levelRow.carry=0
  }
  if(confirmed)record.confirmed=true
  record.checkAt=now+retryDelay
@@ -134,10 +138,10 @@ export function dueWord(queue,tiles,now){
 
 // Priorities apply only to eligible prompts. Matching partners bypass this filter.
 export const freshShare={balanced:.5,newWords:.8,review:.2}
-export function nextReview(row,record){
+export function nextReview(row,record,early=0){
  if(!record&&!row?.success)return 0
  const level=Number.isInteger(row?.level)&&row.level>0&&row.level<=15?row.level:1
- const delay=['ng','expired'].includes(record?.result)?retryDelay:intervals[Math.min(level,intervals.length-1)]*1000
+ const delay=['ng','expired'].includes(record?.result)?retryDelay:intervals[Math.min(level,intervals.length-1)]*1000*(1-early/100)
  return Math.max(record?.time||0,row?.success||0,row?.lastWrong||0,row?.lastExpired||0)+delay
 }
 export function studyPool(options,schedule,now,style,random=Math.random){

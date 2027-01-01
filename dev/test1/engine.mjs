@@ -542,6 +542,7 @@ export function beginnerPick(options,result,random=Math.random){
 // IDs so pausing never serializes the dictionary or its circular links.
 // Use hysteresis so a single row cannot repeatedly toggle pacing.
 export function beginnerPressure(state,occupied){
+ if(state.rules?.adaptive===false)return
  if(occupied>=.5){
   state.crowded=true
   state.momentum=0
@@ -577,8 +578,18 @@ function refillBeginner(state,pool,choose,known){
  fill(reviews.filter(v=>!selected.includes(v)),Math.max(4,limit+2)-selected.length,false)
  state.ids=selected.map(v=>v.sense)
 }
-export function beginnerStart(pool,choose,known=()=>false){
- const state={ids:[],focus:[],limit:1,recent:[],memory:{},turn:0,fast:0,hits:[]}
+export const practiceDefaults={group:'difficulty',copies:4,width:6,pace:'normal',adaptive:true,early:0}
+export function practiceRules(values={}){
+ const r={...practiceDefaults}
+ for(const key of ['copies','width'])if(Number.isInteger(values[key])&&values[key]>=1&&values[key]<=6)r[key]=values[key]
+ if(['slow','normal','fast'].includes(values.pace))r.pace=values.pace
+ if(['on','off'].includes(values.group))r.group=values.group
+ if([25,50].includes(values.early))r.early=values.early
+ r.adaptive=values.adaptive!==false
+ return r
+}
+export function beginnerStart(pool,choose,known=()=>false,rules=practiceDefaults){
+ const state={ids:[],focus:[],rules,limit:rules.adaptive?1:rules.width,recent:[],memory:{},turn:0,fast:0,hits:[]}
  refillBeginner(state,pool,choose,known)
  return state
 }
@@ -603,6 +614,7 @@ export function beginnerAttempt(state,success,pool,choose,quick=false,misses=[],
  // Upgrade boards paused before staged learning was introduced.
  if(!state.focus)Object.assign(state,{limit:1,focus:state.ids.slice(0,1),hits:[],fast:0,recent:[]})
  const {memory,focus,recent,hits}=state
+ const rules=state.rules??practiceDefaults
  const turn=++state.turn
  state.momentum=state.crowded?0:Math.max(0,Math.min(72,(state.momentum||0)+(success?1:-12)))
  recent.push(success||null)
@@ -612,7 +624,7 @@ export function beginnerAttempt(state,success,pool,choose,quick=false,misses=[],
   state.fast=0
   state.mixed=0
   state.hits=[]
-  if(recent.filter(x=>!x).length>=2){
+  if(rules.adaptive&&recent.filter(x=>!x).length>=2){
    state.momentum=0
    state.recoverUntil=turn+6
    state.limit=Math.max(1,state.limit-1)
@@ -637,11 +649,12 @@ export function beginnerAttempt(state,success,pool,choose,quick=false,misses=[],
  const review=!training&&!old&&state.ids.includes(success)
  const score=Math.min(4,(old?.score??(review?4:0))+(quick?2:1))
  // Keep the separated recall requirement even during a strong run.
- const stable=steadyBeginner(state)
+ const stable=rules.adaptive&&steadyBeginner(state)
  const accelerated=stable&&state.momentum>=60&&spaced
- const threshold=accelerated?2:stable?3:4
- const mastered=!!old?.mastered||review||(score>=threshold&&recalled)
- memory[success]={score:mastered?4:score,mastered,correct:true,last:turn,streak,due:turn+[3,4,10,20,40][streak]}
+ const threshold=rules.pace==="fast"?2:rules.pace==="slow"?4:accelerated?2:stable?3:4
+ const recalls=(old?.recalls||0)+Number(recalled)
+ const mastered=!!old?.mastered||review||(score>=threshold&&recalled&&(rules.pace!=='slow'||recalls>=2))
+ memory[success]={score:mastered?4:score,mastered,recalls,correct:true,last:turn,streak,due:turn+[3,4,10,20,40][streak]}
  state.previous=success
  if(!training){
   if(!focus.length)refillBeginner(state,pool,choose,known)
@@ -657,8 +670,8 @@ export function beginnerAttempt(state,success,pool,choose,quick=false,misses=[],
  if(mastered)focus.splice(focus.indexOf(success),1)
  if(state.limit>=3)state.mixed=(state.mixed||0)+1
  const sustained=stable&&state.momentum>=30
- const restart=state.mixed>=(sustained?30:18)
- const grow=ready&&!state.crowded&&!(turn<state.recoverUntil)&&(state.limit<(sustained?5:stable?4:3)||confident&&state.limit<6)
+ const restart=rules.adaptive&&state.mixed>=(sustained?30:18)
+ const grow=rules.adaptive&&state.limit<rules.width&&ready&&!state.crowded&&!(turn<state.recoverUntil)&&(state.limit<(sustained?5:stable?4:3)||confident&&state.limit<6)
  if(restart||grow){
   if(restart){
    state.limit=1
@@ -668,6 +681,18 @@ export function beginnerAttempt(state,success,pool,choose,quick=false,misses=[],
   state.expanded=true
   state.fast=hits.length=0
   clearBeginnerSkip(state)
+ }
+ // With just one study slot, rotate prompts to allow a separated recall.
+ if(training&&!mastered&&rules.width===1&&focus.length===1&&hits.length>=2){
+  const others=pool[0].filter(v=>v.sense!==success)
+  const pending=others.filter(v=>memory[v.sense]?.mastered===false)
+  const unseen=others.filter(v=>!(memory[v.sense]?.mastered??known(v)))
+  if(others.length){
+   focus[0]=choose(pending.length?pending:unseen.length?unseen:others).sense
+   hits.length=0
+   refillBeginner(state,pool,choose,known)
+   return
+  }
  }
  if(ready&&focus.length===1&&state.ids.length===1&&state.limit>1){
   // A custom pair may exclude every other entry. Rotate it out so
@@ -708,7 +733,9 @@ export function beginnerDraw(deck,tiles,state,next,random=Math.random,fullDeck=d
  const learningSingles=singles.filter(t=>state.focus?.includes(t.v.sense))
  const strained=state.crowded||state.turn<state.recoverUntil
  const goal=strained?1:Math.max(1,state.focus?.length||0)
- const reviewAfter=strained?1:state.focus&&steadyBeginner(state)?(state.momentum>=30?5:4):2
+ const automatic=state.focus&&state.rules?.adaptive!==false&&steadyBeginner(state)
+ const reviewAfter=strained||state.rules?.pace==='slow'?1:
+  state.rules?.pace==='fast'?5:automatic?(state.momentum>=30?5:4):2
  const extra=!strained&&state.ids.length>goal&&goal<3?1:0
  const mate=()=>{
   // Vary the answer order, but bound the wait for the oldest prompt.
@@ -745,12 +772,13 @@ export function beginnerDraw(deck,tiles,state,next,random=Math.random,fullDeck=d
   // pair is already represented at least as often. Stones count too.
   const copies=deck[next].filter(v=>count.has(v.sense)&&safe(v))
   const load=v=>Math.max(...count.get(v.sense))
-  const fewest=Math.min(4,...copies.map(load))
-  if(fewest===4&&!state.focus){
+  const cap=state.rules?.copies??4
+  const fewest=Math.min(cap,...copies.map(load))
+  if(fewest===cap&&!state.focus){
    const probe=fullDeck[next].filter(available)
    if(probe.length)return probe[Math.floor(random()*probe.length)]
   }
-  options=fewest<4?copies.filter(v=>load(v)===fewest):[]
+  options=fewest<cap?copies.filter(v=>load(v)===fewest):[]
  }
  if(!options.length)return null
  const memory=state.memory||{},turn=state.turn||0
