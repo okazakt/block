@@ -604,13 +604,14 @@ function painter(canvas,kids,hud,sky=new Image()){
    }
    const labels=hud.labels||['言語','学習範囲','難易度','モード']
    const rows=[hud.language,hud.range,hud.difficulty?.replace(/^\s*\/\s*/,''),hud.mode]
+   if(hud.preset)rows.push(hud.preset)
    ctx.save()
    for(const [i,v] of rows.entries()){
-    const y=425+i*40
-    if(i)box(76,y-20,254,1,'#cdd9ec',0)
+    const spacing=hud.preset?32:40,y=425+i*spacing
+    if(i)box(76,y-spacing/2,254,1,'#cdd9ec',0)
     ctx.textBaseline='middle'
     ctx.fillStyle='#46608b';ctx.textAlign='left';ctx.font='bold 13px sans-serif'
-    ctx.fillText(labels[i],77,y,74)
+    ctx.fillText(labels[i]??hud.presetTitle,77,y,74)
     ctx.fillStyle=navy;ctx.textAlign='right';ctx.font='bold 16px sans-serif'
     let value=v||'–'
     if(ctx.measureText(value).width>171){
@@ -878,6 +879,12 @@ export function movieButton(clips,options,restart=0,sound){
    for(const option of choices.values())option.disabled=locked
   }
   dialog.querySelector('h2').textContent=button.firstChild.textContent
+  if(hud.preset){
+   const policy=document.createElement('small')
+   policy.className='resultPreset'
+   policy.textContent=hud.presetTitle+' · '+hud.preset
+   dialog.querySelector('h2').after(policy)
+  }
   back.textContent=tr(kids?'もどる':'戻る','Back','뒤로')
   back.onclick=()=>dialog.close()
   let draw

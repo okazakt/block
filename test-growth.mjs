@@ -81,3 +81,21 @@ assert.equal(leap(10),11)
 assert.equal(leap(13),14)
 assert.equal(leap(14),15)
 assert.equal(leap(4,.5),4)
+
+import {studyPool,nextReview} from './growth.mjs'
+const fresh={sense:'fresh'},review={sense:'review'},later={sense:'later'}
+const pool=[fresh,review,later]
+const schedule=new Map([['review',start],['later',start+1]])
+for(const [style,count] of [['newWords',80],['balanced',50],['review',20]]){
+ const sample=Array.from({length:100},(_,i)=>studyPool(pool,schedule,start,style,()=>i/100)[0])
+ assert.equal(sample.filter(v=>v===fresh).length,count)
+ assert.equal(sample.filter(v=>v===review).length,100-count)
+ assert.deepEqual(studyPool([later],schedule,start,style),[later])
+ assert.deepEqual(studyPool([later,review],schedule,start,style),[review])
+}
+assert.deepEqual(studyPool(pool,schedule,start,'custom'),[fresh,review])
+assert.equal(nextReview(),0)
+assert.equal(nextReview({level:1,success:start}),start+20000)
+assert.equal(nextReview({level:3,success:start}),start+180000)
+assert.equal(nextReview({level:15,success:start}),start+2592000000)
+assert.equal(nextReview({level:15},{time:start,result:'ng'}),start+retryDelay)

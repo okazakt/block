@@ -331,7 +331,7 @@ export function soloPicker(deck,records,now=Date.now(),random=Math.random,mix,ba
   if(mix){
    const buckets=new Map()
    for(const v of regular){
-    const key=category.get(v)
+    const key=records['0'+v.sense]?.result||category.get(v)
     if(!mix[key])continue
     if(!buckets.has(key))buckets.set(key,[])
     buckets.get(key).push(v)

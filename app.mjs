@@ -1,4 +1,4 @@
-import {flagMiss,dueWord,recallWeight,growthStep,growthTime,drawGrowth} from './growth.mjs'
+import {studyPool,nextReview,flagMiss,dueWord,recallWeight,growthStep,growthTime,drawGrowth} from './growth.mjs'
 import {fireTime,fireworks} from './fireworks.mjs'
 import {preview as testEnvironment,storagePrefix} from './environment.mjs'
 import {appearance,appearancePanel,paintTheme} from './appearance.mjs'
@@ -374,6 +374,32 @@ data.mix??={...defaultMix}
 const mixNames={fresh:'新規単語',quick:'即答',answered:'通常正解',expired:'時間切れ',ng:'誤答',hinted:'ヒント後正解'}
 const installation=installGuide({modal,popup,settings,en,child,ko})
 const wording=(ja,eng,kr)=>ko?kr:en?eng:ja
+const presetTitle=wording(child?'だしかた':'出題方針','Practice','출제 방식')
+const presets={
+ balanced:[wording('バランス','Balanced','균형'),wording(child?'あたらしい ことばと おさらいを はんぶんずつ':'新しい単語と復習を半分ずつ','Mix new pairs and reviews equally.','새 단어와 복습을 반반씩 섞어요.')],
+ newWords:[wording(child?'あたらしく':'新出優先','New first','새 단어 우선'),wording(child?'あたらしい ことばを たくさん':'新しい単語を約8割に','Aim for 80% new pairs.','새 단어를 약 80% 출제해요.')],
+ review:[wording(child?'おさらい':'定着優先','Review first','복습 우선'),wording(child?'おぼえた ことばを もういちど':'復習時期を迎えた単語を約8割に','Aim for 80% reviews when due.','복습할 때가 된 단어를 약 80% 출제해요.')],
+ custom:[wording('カスタム','Custom','맞춤'),wording(child?'せっていで かえられるよ':'設定の「出題優先度」の配分を使う','Use your priorities in Settings.','설정의 출제 비중을 적용해요.')]
+}
+if(!Object.hasOwn(presets,data.preset))data.preset=Object.keys(defaultMix).some(k=>data.mix[k]!==defaultMix[k])?'custom':'balanced'
+function usePreset(id){
+ data.preset=id
+ $('preset').firstChild.textContent=presetTitle
+ $('preset').lastChild.textContent=presets[id][0]
+}
+usePreset(data.preset)
+$('preset').onclick=()=>{
+ popup(presetTitle,'<div id="options" class="presets"></div><small id="presetHint"></small>',{'戻る':()=>modal.close()})
+ for(const [id,[name,note]] of Object.entries(presets)){
+  const button=document.createElement('button'),desc=document.createElement('small')
+  button.setAttribute('aria-pressed',id===data.preset)
+  desc.textContent=note
+  button.append(name,desc)
+  button.onclick=()=>{usePreset(id);save();modal.close()}
+  $('options').append(button)
+ }
+ $('presetHint').textContent=wording(child?'ことばが すくないときは ほかの ことばも でるよ。':'割合は両方の候補があるときの目安です。ビギナーでは練習する単語を選ぶときに使います。','Ratios apply when both groups are available. In Beginner, this guides the choice of practice words.','두 종류가 모두 있을 때의 비율이에요. 첫걸음에서는 연습 단어를 고를 때 적용해요.')
+}
 const friendButton=()=>copyButton(wording(child?'ともだちに おしえる（URLをコピー）':'友達へ紹介する（URLをコピー）','Invite a friend (copy URL)','친구에게 소개하기 (URL 복사)'),'https://pairwords.xyz/')
 const tagButton=(label,tag)=>copyButton(label+' '+tag,tag)
 function copyButton(title,value){
@@ -440,16 +466,16 @@ function settings(){
  for(const [key,name] of Object.entries(mixNames)){
   const label=document.createElement('label'),input=document.createElement('input'),output=document.createElement('output')
   input.type='range';input.min=0;input.max=10;input.step=1;input.setAttribute('aria-label',ui(name))
-  input.oninput=()=>{data.mix[key]=Number(input.value);refresh();save()}
+  input.oninput=()=>{data.mix[key]=Number(input.value);usePreset('custom');refresh();save()}
   sliders.push([key,input,output])
   label.append(ui(name),input,output);$('mix').append(label)
  }
  refresh()
  const defaults=document.createElement('button')
  defaults.textContent=child?'もとに もどす':(en?(ko?'출제 비중 초기화':'Reset priorities'):'出題優先度を初期値に戻す')
- defaults.onclick=()=>{data.mix={...defaultMix};refresh();save()}
+ defaults.onclick=()=>{data.mix={...defaultMix};usePreset('balanced');refresh();save()}
  const exception=document.createElement('small')
- exception.textContent=wording(child?'（はじめて は べつの ルールだよ）':'（ビギナーモードは別ルールが適用されます）','Beginner uses separate rules.','첫걸음에는 별도 규칙이 적용됩니다.')
+ exception.textContent=wording(child?'かえると カスタムに、もどすと バランスに なるよ。':'変更するとカスタム、初期値に戻すとバランスになります。ビギナーの練習語数は自動調整です。','Editing selects Custom. Reset selects Balanced. Beginner adjusts group size automatically.','변경하면 맞춤, 초기화하면 균형으로 바뀌어요. 첫걸음은 연습 단어 수를 자동 조절해요.')
  $('priority').append(exception,defaults)
  const sourceButton=document.createElement('button')
  sourceButton.textContent=(child?'きょうざいについて':(en?(ko?'학습 자료 출처 및 이용 조건':'Sources & licenses'):'教材の出典・ライセンス'))
@@ -906,6 +932,7 @@ function learn(v,result){
  if(firstCorrect(data.history,data.practice,key,result))sessionStudy.firstSolved=(sessionStudy.firstSolved??0)+1
  if(result!=='ng')sessionStudy[result]++
  notePractice(data.practice,v,result)
+ scheduleWord(v)
  if(beginnerState&&beginnerState.memory[v.sense])data.practice[key].mastered=beginnerState.memory[v.sense].mastered
  writer.mark(v,true)
 }
@@ -1109,9 +1136,29 @@ function aim(){
  rail.classList.toggle('right',preview.x+preview.w/2>W/2)
 }
 let currentLook,beginnerState=null
-const chooseStudy=options=>practice?practice.choose(options,sequence):duelPick(options)
+const schedule=new Map(),retiredReviews=new Map()
+function reopenPair(word){
+ const mate=[...word.links][0]
+ for(const v of [word,mate]){
+  v.solved.clear()
+  if(!deck[v.lang].includes(v))deck[v.lang].push(v)
+ }
+ retiredReviews.delete(word.sense)
+}
+function releaseReviews(now){
+ for(const [sense,word] of retiredReviews){
+  if(schedule.get(sense)<=now&&!checks.has(sense))reopenPair(word)
+ }
+}
+function scheduleWord(v){
+ const key='0'+v.sense
+ schedule.set(v.sense,nextReview(data.history[key],data.practice[key]))
+}
+const chooseStudy=options=>practice?practice.choose(studyPool(options,schedule,Date.now(),data.preset),sequence):duelPick(options)
 const chooseBeginner=(options,preferNew=false)=>{
  if(battle)return duelPick(options)
+ if(data.preset==='custom')return chooseStudy(options)
+ options=studyPool(options,schedule,Date.now(),data.preset)
  const result=v=>progressResult(data.practice,'0'+v.sense)
  if(preferNew){
   const fresh=options.filter(v=>!result(v))
@@ -1148,17 +1195,14 @@ function checkPrompt(){
  const word=dueWord(checks,tiles,Date.now())
  if(!word)return null
  // Reopen only this pair if the cycle already retired it.
- if(!beginnerState&&word.solved.size){
-  const mate=[...word.links][0]
-  for(const v of [word,mate]){
-   v.solved.clear()
-   if(!deck[v.lang].includes(v))deck[v.lang].push(v)
-  }
- }
+ if(!beginnerState&&word.solved.size)reopenPair(word)
  return {word,checkPrompt:true}
 }
 function beginCycle(pool){
  checks.clear()
+ schedule.clear()
+ retiredReviews.clear()
+ if(!battle)for(const word of pool[0])scheduleWord(word)
  if(!battle)for(const face of pool)for(const word of face){
   const record=data.history[word.lang+word.sense]
   if(record?.checkAt>0)checks.set(word.sense,{word,record})
@@ -1168,11 +1212,13 @@ function beginCycle(pool){
  fullDeck=pool
  deck=beginnerState?beginnerPool(pool,beginnerState):pool
  for(const face of deck)for(const word of face)word.solved.clear()
- practice=battle||beginner()?null:soloPicker(pool,data.practice,Date.now(),Math.random,Object.values(data.mix).some(Boolean)?data.mix:defaultMix,true)
+ const mix=data.preset==='custom'&&Object.values(data.mix).some(Boolean)?data.mix:defaultMix
+ practice=battle||beginner()&&data.preset!=='custom'?null:soloPicker(pool,data.practice,Date.now(),Math.random,mix,true)
 }
 function reserve(){
  if(preview===chosen&&chosen)clear()
  preview?.el.remove()
+ if(!battle&&!beginnerState)releaseReviews(Date.now())
  let result=checkPrompt()
  if(!result&&beginnerState){
   beginnerPressure(beginnerState,1-freeBoard())
@@ -1699,7 +1745,10 @@ function select(b,event){
    learn(a.v.lang?b.v:a.v,result)
    record(hinted?groups.slow:groups[result],a,b)
   }
-  if(!beginnerState)deck=retirePair(deck,a.v,b.v)
+  if(!beginnerState){
+   deck=retirePair(deck,a.v,b.v)
+   if(!battle)retiredReviews.set(a.v.sense,a.v)
+  }
   blocks=blocks.filter(t=>t!==a&&t!==b)
   for(const t of [a,b]){
    t.el.remove()
@@ -1971,6 +2020,7 @@ const labels=en?['P1','P2']:['先攻','後攻']
 let battle=null,versus=false,waiting=false,remainingWait=0
 function mode(value){
  versus=value
+ $('preset').hidden=value
  $('duration').hidden=value
  $('duelMode').hidden=!value
  $('solo').setAttribute('aria-pressed',String(!value))
@@ -2087,6 +2137,7 @@ function recoverPause(saved,all){
   beginCycle(all)
   sessionStudy={...saved.study,before:new Map(saved.study.before)}
   restore(unpackBoard(saved.board,all))
+  if(!beginnerState)for(const v of all[0])if(v.solved.size)retiredReviews.set(v.sense,v)
  }
  syncScreen()
  pauseMenu()
@@ -2192,7 +2243,7 @@ function newBoard(pool){
   deck=beginnerPool(pool,beginnerState)
   excluded=null
  }
- const opening=beginner()?[]:initial(deck,deck[0].length<40,practice?.choose??duelPick)
+ const opening=beginner()?[]:initial(deck,deck[0].length<40,chooseStudy)
  if(isCustom(data.level)&&opening.length>6)opening.splice(6)
  const easy=data.difficulty==='easy'
  if(easy){
@@ -2340,11 +2391,12 @@ function finish(title='ゲームオーバー'){
  recordFrame(true)
  if(replay)resultClips=replay.finish(maxCombo)
  replay=null
- popup(title,card+adviceCard()+award(points)+award(maxCombo,'',true)+recap(groups),{'正解モード':review,'再挑戦':start,'タイトルへ':home})
+ const policy=presetTitle+' · '+presets[data.preset][0]
+ popup(title,card+'<div class="resultPreset">'+policy+'</div>'+adviceCard()+award(points)+award(maxCombo,'',true)+recap(groups),{'正解モード':review,'再挑戦':start,'タイトルへ':home})
  const invite=friendButton()
  invite.id='inviteFriend'
  if(resultClips)modal.querySelector('.advice').append(movieButton(resultClips,{language:data.language,en,ko,kids:child||enKids,custom:isCustom(data.level),resumed:reopened,
-  hud:{colors:currentLook.colors,text:currentLook.text,background:currentLook.background,language:data.language,mode:ui(choices.duration[1].find(([id])=>id===data.duration)[1]),
+  hud:{preset:presets[data.preset][0],presetTitle,colors:currentLook.colors,text:currentLook.text,background:currentLook.background,language:data.language,mode:ui(choices.duration[1].find(([id])=>id===data.duration)[1]),
    labels:ko?['언어','학습 범위','난이도','모드']:en?['Language','Course','Difficulty','Mode']:child?['ことば','はんい','むずかしさ','モード']:['言語','学習範囲','難易度','モード'],
    width:$('boardInfo').offsetWidth,aspect:Math.min(innerWidth,innerHeight)/Math.max(innerWidth,innerHeight),limit:durationLimit,score:$('score').parentElement.firstChild.textContent,count:$('speed').textContent,
    time:$('timeTitle').textContent,cancel:cancelSelection.textContent,difficulty:$('playDifficulty').textContent,
