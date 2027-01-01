@@ -178,7 +178,7 @@ export const goals=[
  milestones.filter(n=>n>=3&&n<=10000&&n!==25),
  milestones.filter(n=>n<=10000&&![25,300].includes(n)),
  milestones.filter(n=>n<=5000),
- [20,50,100,200,500,750,1000,1500,2000,3000,4000,5000,7500,10000,15000,20000,25000,30000,40000,50000,60000,75000,90000,100000,125000,150000,200000]
+ [10,20,35,50,100,200,350,500,750,1000,1250,1500,2000,2500,3000,4000,5000,7500,10000,15000,20000,25000,30000,40000,50000,60000,75000,90000,100000,125000,150000,200000]
 ]
 export function rewardState(history,previous=[],legacy=0){
  const values=goals.map(()=>0)
@@ -965,7 +965,7 @@ const starter=[
  [1,3,5,7,8,9,15,16,23,24],[1,2],[1,2,4],[1,2,3],
  [1,2,3,4,6,9,12,17],[1,2],[1,2],[1,2],[1,2,3,4,5],[1]
 ].flatMap((ids,k)=>ids.map(i=>k*100+i))
-const upgrades=[1,2,1,2,1]
+const upgrades=[1,2,1,2,1,2,2,2,2,2]
 export function wardrobe(data){
  if(data.wardrobe)return data.wardrobe
  const legacy=data.effectIds||[],fixed=data.studioLook
@@ -989,7 +989,7 @@ export function drawPart(w,axis,random=Math.random){
  const n=w.parts.length-60+w.expanded
  const missing=catalog.filter(key=>!w.parts.includes(key))
  // Guarantee one expansion in each successive 12-draw window.
- if(w.expanded<5&&(!missing.length||random()<1/((w.expanded+1)*12-n))){
+ if(w.expanded<upgrades.length&&(!missing.length||random()<1/Math.max(1,(w.expanded+1)*12-n))){
   const plus=upgrades[w.expanded++]
   w.slots.push(...Array(plus).fill(null))
   return {plus}

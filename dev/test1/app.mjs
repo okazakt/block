@@ -2583,7 +2583,7 @@ function effectReward(){
  function controls(){
   actions.replaceChildren()
   const n=data.drawQueue.length
-  add(actions,'small',t('パーツ','Parts','파츠')+' '+w.parts.length+'/199 · '+tabs[11]+' '+w.slots.length+'/10')
+  add(actions,'small',t('パーツ','Parts','파츠')+' '+w.parts.length+'/199 · '+tabs[11]+' '+w.slots.length+'/20')
   if(!n)return
   add(actions,'strong',t('あと'+n+'回引けます','Draws left · '+n,'남은 횟수 '+n))
   const buttons=add(actions,'div')
@@ -2944,8 +2944,8 @@ function samples(){
  function favorites(panel){
   const random=t('ランダム','Random','랜덤'),empty=t('空き','Empty','빈칸')
   const note=add(panel,'small',t('登録した枠から抽選。ランダム枠は所持パーツを毎回組み合わせます。全枠が空ならランダムです。','Each filled slot gets an equal chance. Random mixes owned parts each time. All empty defaults to random.','등록한 슬롯에서 추첨해요. 랜덤은 보유 파츠를 매번 조합해요. 모두 비우면 랜덤이에요.'))
-  add(panel,'b',t('所持パーツ','Parts','보유 파츠')+' '+w.parts.length+'/199 · '+tabs[11]+' '+w.slots.length+'/10')
-  const status=add(panel,'small',t('ガチャで最大10枠まで拡張','Unlock up to 10 slots in draws','뽑기로 최대 10칸까지 확장'))
+  add(panel,'b',t('所持パーツ','Parts','보유 파츠')+' '+w.parts.length+'/199 · '+tabs[11]+' '+w.slots.length+'/20')
+  const status=add(panel,'small',t('ガチャで最大20枠まで拡張','Unlock up to 20 slots in draws','뽑기로 최대 20칸까지 확장'))
   status.setAttribute('aria-live','polite')
   w.slots.forEach((value,index)=>{
    const row=add(panel,'div')
