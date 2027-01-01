@@ -34,3 +34,23 @@ step([incoming],.1,200)
 assert.equal(incoming.y,80.25)
 assert.equal(landing(360,45,[],null,[{...support,y:10}]),null)
 assert.equal(landing(80,45,[],null,[{...support,y:10}]).x,90)
+
+import {recallWeight} from './growth.mjs'
+const tile=(lang,label)=>({v:{lang,label,sense:label,links:new Set()}})
+const cue=tile(0,'apple'),target=tile(1,'りんご')
+cue.v.links.add(target.v)
+target.v.links.add(cue.v)
+const candidates=['梨','桃','柿'].map(word=>tile(1,word))
+const when=500000
+const weight=(extras,history={})=>recallWeight(cue,target,[cue,target,...extras],history,when,false)
+assert.equal(weight([{glass:true},{frozen:true},tile(1,'りんご'),tile(0,'pear')]),0)
+assert.equal(weight([candidates[0],candidates[0]]),weight([candidates[0]]))
+assert(weight([candidates[0]])>weight([candidates[0]],{'0梨':{level:15}}))
+assert(weight(candidates,{'1梨':{lastWrong:when-5000}})<weight(candidates))
+assert.equal(weight(candidates),1)
+cue.phase='warning'
+assert.equal(recallWeight(target,cue,candidates,{},when,false),1)
+assert.equal(growthStep({},when,false,0).level,1)
+assert.equal(growthStep(old,when,false,0).level,1)
+assert.equal(growthStep(old,when,false,weight(candidates)).level,2)
+assert.equal(growthStep({...old,lastWrong:when-1000},when).level,1)
