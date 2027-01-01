@@ -32,7 +32,7 @@ import * as KO from './ko.mjs'
 import {installGuide} from './install.mjs'
 import * as EN from './en.mjs'
 import {languageFor,adultCourses,childCourses,showReadings,reading,guides,labels as childLabels} from './kids.mjs'
-import {autoGroups,autoPaths,autoDefaults,autoPool,autoProfile,englishKorean,kidsKorean,englishKidsKorean,isKoreanPicture,firstCorrect,progressResult,courses,koreanCourses,studyAdvice,buildCourse,japaneseDisplay} from './courses.mjs'
+import {autoGroups,autoPaths,autoDefaults,autoPool,autoProfile,englishKorean,kidsKorean,englishKidsKorean,isKoreanPicture,firstCorrect,progressResult,courses,koreanCourses,buildCourse,japaneseDisplay} from './courses.mjs'
 import {loadProgress,progressWriter,exportProgress,parseBackup,restoreProgress} from './progress.mjs'
 import {analytics,analysisView,numberText,answerColors} from './analytics.mjs'
 let statsStore,scored=false
@@ -1174,18 +1174,43 @@ function courseProgress(){
  const total=fullDeck[0].length,seen=total-counts.fresh,independent=counts.answered
  return {total,seen,independent,improved,first,counts}
 }
-function adviceCard(){
- const {quick,hinted,expired}=sessionStudy
- const {total,seen,independent,improved,first,counts}=courseProgress()
+function studyTip(fresh){
+ const {expired,quick}=sessionStudy
  const attempts=ok+ng+expired
- const tip=data.difficulty==='easy'&&attempts>=5&&ok/attempts<.6?
-  (en?(ko?'첫걸음에서 한 쌍부터 연습해 봐요.':'Try Beginner to practice one new pair at first.'):child?'「はじめて」で ひとくみから やってみよう！':'ビギナーなら、少ない単語からゆっくり覚えられます。挑戦してみましょう！'):
-  beginner()&&beginnerState?.expanded&&ok>=15&&ok/attempts>=.85?
-  (en?(ko?'잘했어요! 쉬움에서 더 많은 낱말을 만나 봐요.':'Great work! Try Easy to practice more words.'):child?'いいね！「かんたん」にも ちょうせんしてみよう！':'いい調子です！イージーで、もっとたくさんの単語に挑戦してみましょう！'):
-  beginner()?(ko?'같은 범위에서 각 짝을 떨어지기 전에 여러 번 맞혀 봐요.':en?'Stay on this course and try matching each pair several times before it lands.':child?'おなじ くみを なんども おちるまえに そろえてみよう！':'この範囲で繰り返し練習しましょう。どのペアも着地前に何度も消せるようになるのが目標です。'):''
- const message=automatic()?estimate(data.level).description:tip||(ko?KO.advice(ok,ng,hinted,expired,improved):en?EN.advice(ok,ng,hinted,expired,improved):child?(ok?'よくできたね！ こたえあわせも してみよう。':'こたえあわせで ペアを みてみよう！'):studyAdvice({level:data.level,difficulty:data.difficulty,ok,ng,expired,hinted,quick,seen,total,independent}))
+ const t=wording
+ const {preset}=data
+ const now=Date.now()
+ const dueNow=fullDeck[0].some(v=>{
+  const key='0'+v.sense
+  const at=nextReview(data.history[key],data.practice[key])
+  return at>0&&at<=now
+ })
+ if(attempts<5)return t(child?'こたえあわせで ことばを みてみよう！':'正解モードで気になったペアを確認し、同じ出題方針でもう一度試してみましょう。','Check the pairs in Answer mode and try the same preset again.','정답 모드에서 짝을 확인하고 같은 출제 방식으로 다시 해 보세요.')
+ if(expired>=attempts*.2){
+  if(beginnerState&&preset==='custom'&&data.rules.pace==='fast')
+   return t(child?'あたらしい ことばを ゆっくり だしてみよう。':'時間切れが多めです。カスタムの「新出ペース」を標準に戻してみましょう。','Several pairs timed out. Try Normal for New word pace in Custom.','시간 초과가 많아요. 맞춤에서 새 단어 속도를 표준으로 바꿔 보세요.')
+  return t(child?'ひかった ことばから さがそう！':'時間切れが多めです。点滅したブロックの相手から探してみましょう。','Several pairs timed out. Look for the flashing block’s partner first.','시간 초과가 많아요. 깜박이는 블록의 짝부터 찾아보세요.')
+ }
+ if(ng/attempts>=.2){
+  if(preset!=='review'&&dueNow)return t(child?'「おさらい」で もういちど あわせよう！':'誤答が多めです。次は「定着優先」で復習時期のペアを練習しましょう。','Try Review first to revisit pairs that are due after a tricky round.','오답이 많았어요. 다음에는 복습 우선으로 복습할 짝을 연습해 보세요.')
+  return t(child?'まちがえた ことばを あとで もういちど！':'正解モードで間違えたペアを確認し、少し時間を置いて再挑戦しましょう。','Check missed pairs in Answer mode, then try again after a break.','정답 모드에서 틀린 짝을 확인하고 잠시 후 다시 도전해 보세요.')
+ }
+ if(preset==='custom'&&beginnerState&&data.rules.pace!=='fast'&&quick>=ok*.6&&attempts>=10)
+  return t(child?'あたらしい ことばを もうすこし はやく だしてみよう！':'即答が多いので、カスタムの「新出ペース」を一段上げてみましょう。','Lots of quick matches! Raise New word pace one step in Custom.','즉답이 많아요! 맞춤에서 새 단어 속도를 한 단계 높여 보세요.')
+ if(dueNow&&preset!=='review'&&(preset==='newWords'||!fresh))
+  return t(child?'つぎは「おさらい」で おぼえているか ためそう！':'復習時期のペアがあります。次は「定着優先」で思い出せるか試しましょう。','Some pairs are due. Try Review first to test your recall.','복습할 짝이 있어요. 복습 우선으로 기억나는지 확인해 보세요.')
+ if(fresh&&preset!=='newWords'&&!dueNow&&attempts>=10&&ok/attempts>=.9)
+  return t(child?'「あたらしく」で もっと ことばに であおう！':'正解が安定しています。「新出優先」でまだ答えていないペアに挑戦しましょう。','You’re matching accurately. Try New first for more unseen pairs.','정확하게 맞히고 있어요. 새 단어 우선으로 새로운 짝에 도전해 보세요.')
+ if(dueNow&&preset==='review')return t(child?'「おさらい」で また あわせてみよう！':'まだ復習時期のペアがあります。「定着優先」を続けてみましょう。','More pairs are due. Keep using Review first.','아직 복습할 짝이 있어요. 복습 우선을 이어 가세요.')
+ if(fresh&&!dueNow&&preset==='newWords')return t(child?'「あたらしく」で つぎの ことばに ちょうせん！':'まだ未回答のペアがあります。「新出優先」を続けて、復習時期が来たら「バランス」に切り替えましょう。','Keep using New first for unseen pairs. Switch to Balanced when reviews are due.','새 단어 우선으로 새 짝을 더 만나고 복습할 때가 되면 균형으로 바꿔 보세요.')
+ if(fresh)return t(child?'「バランス」で あたらしい ことばと おさらいを いっしょに！':'「バランス」なら、新しいペアに取り組みながら復習時期に合わせておさらいできます。','Use Balanced to mix new pairs with reviews that are due.','균형으로 새 단어와 복습할 짝을 함께 연습해 보세요.')
+ return t(child?'すこし やすんで また おもいだせるかな？':'少し時間を置いてから「定着優先」で、覚えたペアを思い出せるか試しましょう。','Take a break, then try Review first to see what you remember.','잠시 쉬었다가 복습 우선으로 기억나는지 확인해 보세요.')
+}
+function adviceCard(){
+ const {total,improved,first,counts}=courseProgress()
  const progress=improved?'前回苦戦した'+numberText(improved)+'組に、今回はヒントなしで正解！ ':
   first?'新しく'+numberText(first)+'組に挑戦しました！ ':''
+ const message=(automatic()?estimate(data.level).description+(en?'. ':'。'):'')+studyTip(counts.fresh)
  return '<aside class="advice"><b>★ '+(en?(ko?'학습 도움말':'Study tip'):child?'ひとこと': '学習アドバイス')+'</b><div class="adviceLine">'+(child||en?'':progress)+message+'</div>'+rangeSummary(counts,total)+'</aside>'
 }
 async function presentResult(content){
@@ -1450,12 +1475,21 @@ function reserve(){
 }
 const skip=$('skip')
 function canSkip(){
- return active&&!supports.length&&!reviewing&&preview?.pos?.y>=0&&!pending.length&&(!lesson||lesson.kind==='skip')
+ if(!active||reviewing||!preview||pending.length||(lesson&&lesson.kind!=='skip'))return false
+ // A reveal can be the only obstruction above the board.
+ return preview.pos?.y>=0||!!(supports.length&&landing(preview.w,preview.h,blocks)?.y>=0)
 }
 skip.onclick=()=>{
  if(!canSkip())return
  sound.cue('skip')
  replay?.touch(elapsed,{control:'skip'})
+ if(supports.length){
+  supports.length=0
+  for(const burst of bursts)burst.growth=null
+  meters.remove()
+  step(blocks,0,0)
+  boardInfo()
+ }
  if(!spawn(true))return
  due=elapsed+currentPace().interval
  recordFrame(true)
