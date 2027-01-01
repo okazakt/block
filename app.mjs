@@ -1096,7 +1096,7 @@ function updateDanger(over){
 function aim(){
  dangerDirty=true
  if(!preview)return
- const pos=landing(preview.w,preview.h,blocks)
+ const pos=landing(preview.w,preview.h,blocks,null,supports)
  preview.entryCount=entryCount(preview.h)
  preview.pos=pos
  preview.x=pos?.x??preview.x??0
@@ -1214,7 +1214,7 @@ function spawn(skipped=false){
  b.el.classList.remove('waitingWord')
  b.y=0
  place(b,b.pos)
- step(blocks,0)
+ step(blocks,0,0,supports)
  if(b.fallback)generation.fallback++
  if(skipped&&beginnerState&&!lesson)beginnerSkip(beginnerState,elapsed)
  next=1-b.v.lang;reserve();save();return true
@@ -1236,7 +1236,7 @@ function penalize(tile,count){
 }
 function dropPenalties(){
  while(pending.length){
-  const {w,h}=pending[0],pos=landing(w,h,blocks)
+  const {w,h}=pending[0],pos=landing(w,h,blocks,null,supports)
   if(!pos||pos.y<0)return
   pending.shift()
   glassBlock({w,h,x:pos.x,y:Math.min(0,pos.y)})
@@ -1604,7 +1604,9 @@ function select(b,event){
   if(!sparks.isConnected){bursts=[];field.append(sparks)}
   const rect=({x,y,w,h,v,rare})=>({x,y,w,h,side:v.lang,rare})
   if(growth&&!meters.isConnected)rail.after(meters)
-  bursts.push({growth,pair:[rect(a),rect(b)],combo,start:elapsed})
+  const pair=[rect(a),rect(b)]
+  bursts.push({growth,pair,combo,start:elapsed})
+  if(growth)for(const tile of pair)if(tile.y>=0)supports.push({...tile,until:elapsed+growthTime})
   if(bursts.length>6)bursts.shift()
  }
  const msg=document.createElement('div')
@@ -1670,7 +1672,7 @@ function select(b,event){
    t.s.ok++;t.s.answerKind=result;t.s.success=answeredAt;t.s.ms+=early?0:elapsed-t.since
   }
   if(beginnerState)refreshCopies()
-  step(blocks,0)
+  step(blocks,0,0,supports)
   if(!preview||(!beginnerState&&!deck[preview.v.lang].includes(preview.v)))reserve()
   else aim()
  }else{
@@ -1805,7 +1807,7 @@ sparks.style.cssText='position:absolute;pointer-events:none;left:0;top:-78px;wid
 sparks.setAttribute('aria-hidden','true')
 const meters=sparks.cloneNode()
 meters.style.zIndex='auto'
-let gainTimer,bursts=[]
+let gainTimer,bursts=[],supports=[]
 function render(){
  if(bursts.length){
   bursts=bursts.filter(e=>sparks.isConnected&&elapsed>=e.start&&elapsed-e.start<Math.max(e.growth?growthTime:0,fireTime(e.combo)))
@@ -1862,9 +1864,11 @@ function advance(now){
  last=now
  // Substep long frames without letting the outgoing player exceed the turn limit.
  while(active&&!lesson&&elapsed<until){
-  const dt=Math.min(100,until-elapsed)
+  // End the physics slice exactly at a face reveal's expiry, even on slow frames.
+  const end=Math.min(elapsed+100,until,supports[0]?.until??Infinity)
+  const dt=end-elapsed
   statsStore.time(dt)
-  elapsed=Math.min(until,elapsed+dt)
+  elapsed=end
   if(!battle&&elapsed>=limit){
    render();finish(en?data.duration+(ko?'분 성공!':' minutes cleared!'):data.duration+'分間クリア！');return
   }
@@ -1884,14 +1888,18 @@ function simulate(dt){
   if(!preview&&!beginnerState)reserve()
   const moving=blocks.some(b=>!b.rest)
   // A stationary stack only changes on placement or removal (step(...,0)).
-  const over=moving?step(blocks,dt/1000,currentPace().speed):blocks.some(b=>b.y<line)
+  const over=moving?step(blocks,dt/1000,currentPace().speed,supports):blocks.some(b=>b.y<line)
   if(moving&&sound.config.choices.land!=='-'){
    for(const tile of blocks)if(tile.rest&&!tile.soundLanded){
     tile.soundLanded=true
     if(tile.landed)sound.cue('land')
    }
   }
-  if(moving&&preview&&(entryCount(preview.h)!==preview.entryCount||blocks.every(b=>b.rest)))aim()
+  if(supports.length&&supports[0].until<=elapsed){
+   while(supports.length&&supports[0].until<=elapsed)supports.shift()
+   aim()
+   recordFrame(true)
+  }else if(moving&&preview&&(entryCount(preview.h)!==preview.entryCount||blocks.every(b=>b.rest)))aim()
   if(moving&&over&&blocks.every(t=>t.rest))dangerDirty=true
   updateDanger(over)
   // Extra words use the normal deck and entry checks, with a separate timer.
@@ -2121,6 +2129,7 @@ function begin(saved=null){
  else{newBoard(all);recordFrame(true);resume()}
 }
 function newBoard(pool){
+ supports=[];bursts=[]
  guideAfter=0
  chosen=answer=null;rail.classList.remove('critical')
  field.replaceChildren(rail);preview=null;blocks=[];groups=Object.fromEntries(Object.keys(categories).map(key=>[key,new Map()]))
