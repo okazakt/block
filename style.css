@@ -68,6 +68,7 @@ header:has(#reviewHint) #pause{margin:0 7px 0 auto;width:65px;padding-inline:0}
 @media(prefers-reduced-motion:reduce){.tile.answer{animation:none}}
 .tile.warning{animation:warningPulse var(--pulse,1600ms) ease-in-out infinite;z-index:1}
 @keyframes warningPulse{50%{box-shadow:inset 0 0 0 4px #ff7900,0 0 9px #ff8a00}}
+#frame.holdingDrops .tile.warning,#frame.holdingDrops.selectedWarning:has(.chosen):after{animation-play-state:paused;box-shadow:inset 0 0 0 4px #ff7900,0 0 9px #ff8a00!important}
 .freezeNotice{top:92px;left:50%;transform:translateX(-50%);white-space:nowrap;border-radius:12px;background:#183561;color:white;text-shadow:none;padding:6px 14px;animation-duration:1.3s}
 @media(prefers-reduced-motion:reduce){.tile.warning{animation:none;box-shadow:inset 0 0 0 4px #ff7300}}
 body,#play,#play *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-user-drag:none}
@@ -156,7 +157,7 @@ dialog{max-width:var(--lw)}
 #seating input{appearance:none;-webkit-appearance:none;background:white;border:2px solid var(--ink);border-radius:50%;margin:0}
 #seating input:checked{background:#224480;box-shadow:inset 0 0 0 3px #ffdf47}
 button:focus-visible,#seating input:focus-visible{outline:3px solid #b65400;outline-offset:3px}
-html.pointerMode :is(button,input,select,textarea,dialog,[tabindex]):focus:not(.focusTile){outline:none}
+html:not(.keyboardMode) :is(button,input,select,textarea,dialog,[tabindex]):focus:not(.focusTile){outline:none}
 :where(button,input,select,textarea,[tabindex]){-webkit-tap-highlight-color:transparent}
 #language{padding:5px 10px 8px;font-size:14px;background:#ffdf47;box-shadow:inset 0 -4px #ffa320,0 3px var(--ink)}
 .award{margin:8px 0 14px;color:var(--ink);background:#ffe569;border:2px solid var(--ink);border-radius:12px;box-shadow:0 3px var(--ink);padding:8px;font-size:18px}
@@ -567,7 +568,10 @@ header [data-gain]::after{content:attr(data-gain);position:absolute;top:0;left:5
 .fxGrid button[aria-pressed=true]::after{content:'✓';position:absolute;top:-5px;right:-3px;background:var(--ink);color:#ffe24c;border-radius:50%;width:18px}
 .fxGrid button:disabled{opacity:.45}
 #gift{position:relative;font-size:19px;line-height:1;padding:6px 9px 9px}
-#gift.pending:after{content:'';position:absolute;right:-6px;top:-6px;background:#ee2647;border:2px solid white;width:12px;height:12px;border-radius:50%}
+.resultDraw{position:relative;width:100%;font-size:inherit}
+.drawPrize strong,.drawPrize small{display:block}
+.drawPrize strong{font-size:20px}
+.resultDraw.pending:after,#gift.pending:after{content:'';position:absolute;right:-6px;top:-6px;background:#ee2647;border:2px solid white;width:12px;height:12px;border-radius:50%}
 #samples>div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px 5px;margin:6px 0 18px}
 #samples button{padding:2px 0 8px;font-size:11px;margin:0;background:#93dafa}
 #samples button:nth-child(even){background:#ffbad1}

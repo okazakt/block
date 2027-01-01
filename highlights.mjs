@@ -92,7 +92,9 @@ export function highlights(){
    if(['end','finish','record'].includes(name))resultSound=name
    else if(!['pause','resume','menu'].includes(name))audio=[...audio.slice(-47),{t,name}]
   },
-  touch(t,pos){effects=[...effects.slice(1-effectLimit),{t,...pos,duration:420}]},
+  touch(t,pos){
+   if(pos.control==='skip')effects=effects.map(e=>e.growth?{...e,skipFace:true}:e)
+   effects=[...effects.slice(1-effectLimit),{t,...pos,duration:420}]},
   outcome(t,a,b,good,gained,combo=0,growth=null){
    effects=[...effects.slice(1-effectLimit),{t,pair:[cache.get(a),cache.get(b)],good,gained,combo,growth,duration:Math.max(growth?growthTime:660,fireTime(combo))}]
   },
@@ -519,7 +521,7 @@ function painter(canvas,kids,hud,sky=new Image()){
   box(0,-4,W*f.gauge,4,gold,0)
   if(f.critical)text('DANGER!',f.tiles.at(-1)?.x>130?62:293,-40,15)
   for(let x=0;x<W;x+=12)box(x,line,6,2,'#dc3854',0)
-  for(const e of f.effects)if(e.growth)drawGrowth(ctx,e.pair,e.growth,t-e.t,hud.colors||palettes[+!!kids])
+  for(const e of f.effects)if(e.growth&&!e.skipFace)drawGrowth(ctx,e.pair,e.growth,t-e.t,hud.colors||palettes[+!!kids])
   for(const [i,b] of f.tiles.entries()){
    tile(b,movieY(b,i,f,next,t))
   }
@@ -703,7 +705,7 @@ export function movieButton(clips,options,restart=0,sound){
  button.id='highlights'
  button.textContent='▶ '+tr(kids?'どうがを みる':'ダイジェスト動画','Highlights','하이라이트 영상')
  const note=document.createElement('small')
- note.textContent=tr(kids?'プレイどうがを ほぞんできるよ。タイトルに もどったり、もういちど あそんだりすると ほぞんできなくなるよ。':'プレイ動画が保存できます。結果画面を離れると、このプレイ動画は保存できなくなります。','Save your gameplay video here. You can’t save it after retrying or returning to the title.','플레이 영상을 저장할 수 있어요. 다시 도전하거나 타이틀로 돌아가면 저장할 수 없어요.')
+ note.textContent=tr(kids?'プレイどうがを ほぞんできるよ。タイトルに もどったり、もういちど あそんだりすると ほぞんできなくなるよ。':'プレイ動画が保存できます。再挑戦やタイトルに戻った後は保存できません。','Save your gameplay video here. You can’t save it after retrying or returning to the title.','플레이 영상을 저장할 수 있어요. 다시 도전하거나 타이틀로 돌아가면 저장할 수 없어요.')
  button.append(note)
  button.onclick=()=>{
   const dialog=document.createElement('dialog')

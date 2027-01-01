@@ -1,4 +1,4 @@
-import {drawsLeft,wardrobe,drawPart,ownsPart,baseLook,pairLooks,randomCostume,costume,goals,rarities,rewardState,bestLevel,courseBadge,memoryState,memoryList,studyPool,nextReview,flagMiss,dueWord,recallWeight,growthStep,growthTime,drawGrowth} from './growth.mjs'
+import {adaptivePool,drawsLeft,wardrobe,drawPart,ownsPart,baseLook,pairLooks,randomCostume,costume,goals,rarities,rewardState,bestLevel,courseBadge,memoryState,memoryList,studyPool,nextReview,flagMiss,dueWord,recallWeight,growthStep,growthTime,drawGrowth} from './growth.mjs'
 import {fireTime,fireworks} from './fireworks.mjs'
 import {preview as testEnvironment,storagePrefix} from './environment.mjs'
 import {appearance,appearancePanel,paintTheme} from './appearance.mjs'
@@ -32,7 +32,7 @@ import * as KO from './ko.mjs'
 import {installGuide} from './install.mjs'
 import * as EN from './en.mjs'
 import {languageFor,adultCourses,childCourses,showReadings,reading,guides,labels as childLabels} from './kids.mjs'
-import {autoGroups,autoPaths,autoDefaults,autoPool,autoProfile,englishKorean,kidsKorean,englishKidsKorean,isKoreanPicture,firstCorrect,progressResult,courses,koreanCourses,studyAdvice,buildCourse,japaneseDisplay} from './courses.mjs'
+import {autoGroups,autoPaths,autoDefaults,autoPool,autoProfile,englishKorean,kidsKorean,englishKidsKorean,isKoreanPicture,firstCorrect,progressResult,courses,koreanCourses,buildCourse,japaneseDisplay} from './courses.mjs'
 import {loadProgress,progressWriter,exportProgress,parseBackup,restoreProgress} from './progress.mjs'
 import {analytics,analysisView,numberText,answerColors} from './analytics.mjs'
 let statsStore,scored=false
@@ -435,16 +435,18 @@ const installation=installGuide({modal,popup,settings,en,child,ko})
 const wording=(ja,eng,kr)=>ko?kr:en?eng:ja
 const presetTitle=wording(child?'だしかた':'出題方針','Practice','출제 방식')
 const presets={
+ auto:[wording('⭐ おまかせ','⭐ Auto','⭐ 자동'),wording(child?'あそびかたに あわせて だすよ':'正解の速さや復習時期、盤面に合わせて調整','Adapt to recall speed, reviews and board space.','정답 속도와 복습 시기, 쌓인 블록에 맞춰 조절해요.')],
  balanced:[wording('バランス','Balanced','균형'),wording(child?'あたらしい ことばと おさらいを はんぶんずつ':'新しい単語と復習を半分ずつ','Mix new pairs and reviews equally.','새 단어와 복습을 반반씩 섞어요.')],
  newWords:[wording(child?'あたらしく':'新出優先','New first','새 단어 우선'),wording(child?'あたらしい ことばを たくさん':'新しい単語を約8割に','Aim for 80% new pairs.','새 단어를 약 80% 출제해요.')],
  review:[wording(child?'おさらい':'定着優先','Review first','복습 우선'),wording(child?'おぼえた ことばを もういちど':'復習時期を迎えた単語を約8割に','Aim for 80% reviews when due.','복습할 때가 된 단어를 약 80% 출제해요.')],
+ gacha:[wording(child?'🎁 ガチャ':'🎁 ガチャ優先','🎁 Draw first','🎁 뽑기 우선'),wording(child?'つぎの ガチャを めざそう':'次のガチャ目標に近づくペアを優先','Favor pairs that bring the next draw closer.','다음 뽑기 목표에 가까워지는 짝을 먼저 연습해요.')],
  custom:[wording('カスタム','Custom','맞춤'),wording('出題優先度と練習方法を調整','Tune priorities and practice rules','출제 비중과 연습 방식 조절')]
 }
-if(!Object.hasOwn(presets,data.preset))data.preset=Object.keys(defaultMix).some(k=>data.mix[k]!==defaultMix[k])?'custom':'balanced'
+if(!Object.hasOwn(presets,data.preset))data.preset=Object.keys(defaultMix).some(k=>data.mix[k]!==defaultMix[k])?'custom':'auto'
 function usePreset(id){
  data.preset=id
  $('preset').firstChild.textContent=presetTitle
- $('preset').lastChild.textContent=presets[id][0]
+ $('preset').lastChild.textContent=presets[id][0].replace(/^⭐ /,"")
 }
 usePreset(data.preset)
 $('preset').onclick=()=>{
@@ -1174,18 +1176,49 @@ function courseProgress(){
  const total=fullDeck[0].length,seen=total-counts.fresh,independent=counts.answered
  return {total,seen,independent,improved,first,counts}
 }
-function adviceCard(){
- const {quick,hinted,expired}=sessionStudy
- const {total,seen,independent,improved,first,counts}=courseProgress()
+function studyTip(fresh){
+ const {expired,quick}=sessionStudy
  const attempts=ok+ng+expired
- const tip=data.difficulty==='easy'&&attempts>=5&&ok/attempts<.6?
-  (en?(ko?'첫걸음에서 한 쌍부터 연습해 봐요.':'Try Beginner to practice one new pair at first.'):child?'「はじめて」で ひとくみから やってみよう！':'ビギナーなら、少ない単語からゆっくり覚えられます。挑戦してみましょう！'):
-  beginner()&&beginnerState?.expanded&&ok>=15&&ok/attempts>=.85?
-  (en?(ko?'잘했어요! 쉬움에서 더 많은 낱말을 만나 봐요.':'Great work! Try Easy to practice more words.'):child?'いいね！「かんたん」にも ちょうせんしてみよう！':'いい調子です！イージーで、もっとたくさんの単語に挑戦してみましょう！'):
-  beginner()?(ko?'같은 범위에서 각 짝을 떨어지기 전에 여러 번 맞혀 봐요.':en?'Stay on this course and try matching each pair several times before it lands.':child?'おなじ くみを なんども おちるまえに そろえてみよう！':'この範囲で繰り返し練習しましょう。どのペアも着地前に何度も消せるようになるのが目標です。'):''
- const message=automatic()?estimate(data.level).description:tip||(ko?KO.advice(ok,ng,hinted,expired,improved):en?EN.advice(ok,ng,hinted,expired,improved):child?(ok?'よくできたね！ こたえあわせも してみよう。':'こたえあわせで ペアを みてみよう！'):studyAdvice({level:data.level,difficulty:data.difficulty,ok,ng,expired,hinted,quick,seen,total,independent}))
+ const t=wording
+ const {preset}=data
+ const now=Date.now()
+ const dueNow=fullDeck[0].some(v=>{
+  const key='0'+v.sense
+  const at=nextReview(data.history[key],data.practice[key])
+  return at>0&&at<=now
+ })
+ if(preset==='auto'&&attempts>=5){
+  if(expired+ng>=attempts*.2)return t(child?'ひかった ことばから さがそう！':'おまかせでは、ミスが続くと新出を控えます。点滅したペアから探しましょう。','Auto eases up on new pairs after misses. Look for flashing blocks first.','자동은 실수가 이어지면 새 단어를 줄여요. 깜박이는 블록부터 찾아보세요.')
+  if(dueNow)return t(child?'おまかせで おさらいも しよう！':'復習時期のペアがあります。おまかせを続けて、時間を置いても思い出せるか試しましょう。','Stay on Auto to revisit pairs that are due.','자동으로 복습할 짝을 다시 맞혀 보세요.')
+  if(fresh)return t(child?'おまかせで つぎの ことばに あおう！':'おまかせでは即答が増えると新しいペアが出やすくなります。まずは正確に合わせましょう。','Auto adds more new pairs as you get quicker. Focus on accuracy first.','자동은 즉답이 늘면 새 단어를 늘려요. 먼저 정확하게 맞혀 보세요.')
+ }
+ if(preset==='gacha'&&attempts>=5&&ok/attempts>=.8)return t(child?'すこし やすんで また ガチャを めざそう！':'ガチャ優先でも復習時期は変わりません。時間を置いてから再挑戦すると、記憶レベルを上げるチャンスです。','Draw first keeps review intervals. Try again after a break to build memory levels.','뽑기 우선도 복습 간격은 같아요. 잠시 후 다시 도전해 기억 레벨을 올려 보세요.')
+ if(attempts<5)return t(child?'こたえあわせで ことばを みてみよう！':'正解モードで気になったペアを確認し、同じ出題方針でもう一度試してみましょう。','Check the pairs in Answer mode and try the same preset again.','정답 모드에서 짝을 확인하고 같은 출제 방식으로 다시 해 보세요.')
+ if(expired>=attempts*.2){
+  if(beginnerState&&preset==='custom'&&data.rules.pace==='fast')
+   return t(child?'あたらしい ことばを ゆっくり だしてみよう。':'時間切れが多めです。カスタムの「新出ペース」を標準に戻してみましょう。','Several pairs timed out. Try Normal for New word pace in Custom.','시간 초과가 많아요. 맞춤에서 새 단어 속도를 표준으로 바꿔 보세요.')
+  return t(child?'ひかった ことばから さがそう！':'時間切れが多めです。点滅したブロックの相手から探してみましょう。','Several pairs timed out. Look for the flashing block’s partner first.','시간 초과가 많아요. 깜박이는 블록의 짝부터 찾아보세요.')
+ }
+ if(ng/attempts>=.2){
+  if(preset!=='review'&&dueNow)return t(child?'「おさらい」で もういちど あわせよう！':'誤答が多めです。次は「定着優先」で復習時期のペアを練習しましょう。','Try Review first to revisit pairs that are due after a tricky round.','오답이 많았어요. 다음에는 복습 우선으로 복습할 짝을 연습해 보세요.')
+  return t(child?'まちがえた ことばを あとで もういちど！':'正解モードで間違えたペアを確認し、少し時間を置いて再挑戦しましょう。','Check missed pairs in Answer mode, then try again after a break.','정답 모드에서 틀린 짝을 확인하고 잠시 후 다시 도전해 보세요.')
+ }
+ if(preset==='custom'&&beginnerState&&data.rules.pace!=='fast'&&quick>=ok*.6&&attempts>=10)
+  return t(child?'あたらしい ことばを もうすこし はやく だしてみよう！':'即答が多いので、カスタムの「新出ペース」を一段上げてみましょう。','Lots of quick matches! Raise New word pace one step in Custom.','즉답이 많아요! 맞춤에서 새 단어 속도를 한 단계 높여 보세요.')
+ if(dueNow&&preset!=='review'&&(preset==='newWords'||!fresh))
+  return t(child?'つぎは「おさらい」で おぼえているか ためそう！':'復習時期のペアがあります。次は「定着優先」で思い出せるか試しましょう。','Some pairs are due. Try Review first to test your recall.','복습할 짝이 있어요. 복습 우선으로 기억나는지 확인해 보세요.')
+ if(fresh&&preset!=='newWords'&&!dueNow&&attempts>=10&&ok/attempts>=.9)
+  return t(child?'「あたらしく」で もっと ことばに であおう！':'正解が安定しています。「新出優先」でまだ答えていないペアに挑戦しましょう。','You’re matching accurately. Try New first for more unseen pairs.','정확하게 맞히고 있어요. 새 단어 우선으로 새로운 짝에 도전해 보세요.')
+ if(dueNow&&preset==='review')return t(child?'「おさらい」で また あわせてみよう！':'まだ復習時期のペアがあります。「定着優先」を続けてみましょう。','More pairs are due. Keep using Review first.','아직 복습할 짝이 있어요. 복습 우선을 이어 가세요.')
+ if(fresh&&!dueNow&&preset==='newWords')return t(child?'「あたらしく」で つぎの ことばに ちょうせん！':'まだ未回答のペアがあります。「新出優先」を続けて、復習時期が来たら「バランス」に切り替えましょう。','Keep using New first for unseen pairs. Switch to Balanced when reviews are due.','새 단어 우선으로 새 짝을 더 만나고 복습할 때가 되면 균형으로 바꿔 보세요.')
+ if(fresh)return t(child?'「バランス」で あたらしい ことばと おさらいを いっしょに！':'「バランス」なら、新しいペアに取り組みながら復習時期に合わせておさらいできます。','Use Balanced to mix new pairs with reviews that are due.','균형으로 새 단어와 복습할 짝을 함께 연습해 보세요.')
+ return t(child?'すこし やすんで また おもいだせるかな？':'少し時間を置いてから「定着優先」で、覚えたペアを思い出せるか試しましょう。','Take a break, then try Review first to see what you remember.','잠시 쉬었다가 복습 우선으로 기억나는지 확인해 보세요.')
+}
+function adviceCard(){
+ const {total,improved,first,counts}=courseProgress()
  const progress=improved?'前回苦戦した'+numberText(improved)+'組に、今回はヒントなしで正解！ ':
   first?'新しく'+numberText(first)+'組に挑戦しました！ ':''
+ const message=(automatic()?estimate(data.level).description+(en?'. ':'。'):'')+studyTip(counts.fresh)
  return '<aside class="advice"><b>★ '+(en?(ko?'학습 도움말':'Study tip'):child?'ひとこと': '学習アドバイス')+'</b><div class="adviceLine">'+(child||en?'':progress)+message+'</div>'+rangeSummary(counts,total)+'</aside>'
 }
 async function presentResult(content){
@@ -1343,7 +1376,14 @@ function scheduleWord(v){
  const key='0'+v.sense
  schedule.set(v.sense,nextReview(data.history[key],data.practice[key],customRules().early))
 }
+const adaptivePreset=()=>data.preset==='auto'||data.preset==='gacha'
 function studyOptions(options){
+ if(adaptivePreset()){
+  const now=Date.now()
+  const eligible=automatic()?autoPool(options,autoIndex,schedule,data.practice,sessionStudy.autoRecent||[],'custom',kidsLanguage(data.language),now):options
+  const targets=sessionStudy.targets??=[]
+  return adaptivePool(eligible,schedule,data.history,data.practice,sessionStudy.answers||[],1-freeBoard(),targets,data.preset==='gacha',now)
+ }
  if(!automatic())return studyPool(options,schedule,Date.now(),data.preset)
  return autoPool(options,autoIndex,schedule,data.practice,sessionStudy.autoRecent||[],data.preset,kidsLanguage(data.language))
 }
@@ -1366,6 +1406,11 @@ function beginnerKnown(v){
  return record.mastered??(['quick','answered','hinted'].includes(record.result)&&record.run>=3)
 }
 function trackAttempt(success,quick=false,misses=[],timeout=false){
+ if(!battle&&adaptivePreset()){
+  const answers=sessionStudy.answers??=[]
+  answers.push(success==null?0:quick?2:1)
+  if(answers.length>24)answers.shift()
+ }
  if(!beginnerState)return
  beginnerPressure(beginnerState,1-freeBoard())
  const ids=beginnerState.ids
@@ -1450,12 +1495,23 @@ function reserve(){
 }
 const skip=$('skip')
 function canSkip(){
- return active&&!reviewing&&preview?.pos?.y>=0&&!pending.length&&(!lesson||lesson.kind==='skip')
+ if(!active||reviewing||(lesson&&lesson.kind!=='skip'))return false
+ return supports.length>0||(!pending.length&&preview?.pos?.y>=0)
 }
 skip.onclick=()=>{
  if(!canSkip())return
  sound.cue('skip')
  replay?.touch(elapsed,{control:'skip'})
+ if(supports.length){
+  supports.length=0
+  for(const burst of bursts)burst.growth=null
+  meters.remove()
+  step(blocks,0,0)
+  aim()
+  render()
+  recordFrame(true)
+  return // Resume the existing countdown without consuming the waiting word.
+ }
  if(!spawn(true))return
  due=elapsed+currentPace().interval
  recordFrame(true)
@@ -1875,7 +1931,14 @@ function select(b,event){
   growth.distinct=true
  }
  if(growth&&!retry){
-  row.peakLevel=Math.max(bestLevel(row),growth.level)
+  const previousPeak=bestLevel(row)
+  row.peakLevel=Math.max(previousPeak,growth.level)
+  const targets=sessionStudy.targets
+  if(targets?.length&&row.peakLevel>previousPeak){
+   targets[0]=Math.max(targets[0],row.peakLevel)
+   for(const [i,level] of [1,3,7,11,15].entries())if(previousPeak<level&&row.peakLevel>=level)targets[i+1]++
+   targets[6]+=row.peakLevel-previousPeak
+  }
   if(growth.level>growth.lv){
    statsStore.growth('promoted')
    sessionStudy.raised??={}
@@ -2085,6 +2148,7 @@ function boardInfo(){
  if(skip.disabled!==disabled)skip.disabled=disabled
  if(skip.hidden!==reviewing)skip.hidden=reviewing
  if(cancelSelection.disabled!==!chosen)cancelSelection.disabled=!chosen
+ $('frame').classList.toggle('holdingDrops',supports.length>0)
  const warning=!reviewing&&chosen?.phase==='warning'
  $('frame').classList.toggle('selectedWarning',!!warning)
  if(warning){
@@ -2187,6 +2251,20 @@ function advance(now){
  if(battle&&elapsed>=limit)turnEnd()
 }
 function simulate(dt){
+  // The frame loop splits at each reveal boundary. Keep overlapping reveals
+  // on one pause, with no catch-up drop when the last face disappears.
+  if(supports.length){
+   // Pair age uses elapsed time, so credit the held slice to both tiles.
+   for(const a of blocks)if(a.mate&&!a.frozen)a.relief=a.mate.relief=(a.relief||0)+dt
+   due+=dt
+   while(supports.length&&supports[0].until<=elapsed)supports.shift()
+   if(!supports.length){
+    step(blocks,0,0)
+    aim()
+    recordFrame(true)
+   }
+   return
+  }
   // Keep the existing fraction of the countdown when the board changes.
   const factor=crowdFactor(blocks.length)
   if(!manualSpeed()&&!rail.classList.contains("critical"))due+=dt*(1-1/factor)
@@ -2202,11 +2280,7 @@ function simulate(dt){
     if(tile.landed)sound.cue('land')
    }
   }
-  if(supports.length&&supports[0].until<=elapsed){
-   while(supports.length&&supports[0].until<=elapsed)supports.shift()
-   aim()
-   recordFrame(true)
-  }else if(moving&&preview&&(entryCount(preview.h)!==preview.entryCount||blocks.every(b=>b.rest)))aim()
+  if(moving&&preview&&(entryCount(preview.h)!==preview.entryCount||blocks.every(b=>b.rest)))aim()
   if(moving&&over&&blocks.every(t=>t.rest))dangerDirty=true
   updateDanger(over)
   // Extra words use the normal deck and entry checks, with a separate timer.
@@ -2416,8 +2490,8 @@ function begin(saved=null){
  $('playRange').textContent=rangeName()
  $('playDifficulty').textContent=' / '+ui(difficulties[data.difficulty].label)
  scored=false
- if(!versus)syncEffects()
- sessionStudy=versus?null:{before:new Map(),firstSolved:0,quick:0,answered:0,hinted:0,expired:0}
+ const rewards=versus?null:syncEffects()
+ sessionStudy=versus?null:{targets:drawsLeft(wardrobe(data))>data.drawQueue.length?rewards.values:[],before:new Map(),firstSolved:0,quick:0,answered:0,hinted:0,expired:0}
  statsStore.start(versus?null:data.duration,data.difficulty,data.level)
  durationLimit=!versus&&[5,10].includes(data.duration)?data.duration*60000:Infinity
  lockPortrait()
@@ -2611,8 +2685,7 @@ function gifts(){
   el.textContent=title;el.onclick=action;hub.append(el)
  }
  button(wording('🎁 パーツガチャ','🎁 Part draw','🎁 파츠 뽑기')+' × '+data.drawQueue.length,()=>{
-  popup(giftTitle,'<div id="drawScreen"></div>',{'戻る':gifts})
-  $('drawScreen').append(effectReward())
+  openDraw(gifts)
  })
  button(wording('表情と着せ替え','Face studio','표정과 꾸미기'),samples)
  const hint=document.createElement('small')
@@ -2638,12 +2711,31 @@ function syncEffects(){
  giftBadge()
  return state
 }
+function openDraw(back){
+ popup(giftTitle,'<div id="drawScreen"></div>',{'戻る':back})
+ $('drawScreen').append(effectReward())
+}
+function resultDraw(button){
+ const body=modal.querySelector('.popupBody')
+ const offset=body.scrollTop
+ const nodes=[...modal.children]
+ const restoreResult=()=>{
+  modal.removeEventListener('cancel',cancel)
+  modal.replaceChildren(...nodes)
+  button.classList.toggle('pending',data.drawQueue.length>0)
+  button.focus({preventScroll:true})
+  body.scrollTop=offset
+ }
+ function cancel(e){e.preventDefault();restoreResult()}
+ modal.addEventListener('cancel',cancel)
+ openDraw(restoreResult)
+}
 function effectReward(){
  const {values,earned}=syncEffects()
  save()
  const t=wording
  const labels=t(['最高レベル','語彙の拡大','短期記憶','中期記憶','長期記憶','記憶の定着','総合育成'],['Top level','Vocabulary','Short-term','Mid-term','Long-term','Retention','Total levels'],['최고 레벨','어휘 확장','단기 기억','중기 기억','장기 기억','기억 정착','레벨 합계'])
- const {label:partName,tabs}=partLabels()
+ const {label:partName,tabs,categoryName}=partLabels()
  const w=wardrobe(data)
  const panel=document.createElement('div')
  panel.className='effectReward'
@@ -2684,7 +2776,9 @@ function effectReward(){
      const {rank,slot,id}=effect,look=baseLook()
      look[slot]=id
 
-     add(card,'strong',rarities[rank]+' · '+tabs[slot]+' · '+partName(slot,id))
+     add(card,'small',[tabs[slot],categoryName(slot,id)].filter(Boolean).join(' › '))
+     add(card,'strong',partName(slot,id))
+     add(card,'small',rarities[rank])
      const canvas=add(card,'canvas')
      canvas.width=368;canvas.height=104
      const g=canvas.getContext('2d')
@@ -2746,7 +2840,12 @@ function finish(title='ゲームオーバー'){
  const notice=document.createElement('div')
  notice.className='effectReward'
  const n=sessionStudy.draws
- notice.textContent=wording('🎁 今回の獲得 · ガチャ '+n+'回','🎁 Draws earned · '+n,'🎁 이번에 획득한 뽑기 · '+n)
+ const drawButton=document.createElement('button')
+ drawButton.className='resultDraw'
+ drawButton.classList.toggle('pending',data.drawQueue.length>0)
+ drawButton.onclick=()=>resultDraw(drawButton)
+ notice.append(drawButton)
+ drawButton.textContent=wording('🎁 今回の獲得 · ガチャ '+n+'回','🎁 Draws earned · '+n,'🎁 이번에 획득한 뽑기 · '+n)
  modal.querySelector('.resultPreset').after(notice)
  drawTutorial(notice)
  const invite=friendButton()
@@ -2994,13 +3093,30 @@ function partLabels(){
   ...Array.from({length:3},(_,r)=>Array.from({length:6},(_,i)=>6*r+i).filter(Boolean))
  ]
  const faceName=id=>id<24?names[0][id%6]:id<48?names[1][id-24]:extra[id-48]
- return {names,tabs,groups,sections,label:(k,i)=>k?names[k+1][i]:faceName(i),faceName}
+ const categories=tab=>![1,3,5].includes(tab)?[]:tab===5?[
+    [t('形と色','Shape & color','모양과 색'),[0,22,2,3,4,23]],
+    [t('表情としぐさ','Expressions','표정'),[24,9,8,26,7,10]],
+    [t('光とまつ毛','Light & lashes','빛과 속눈썹'),[1,12,13,14,15,16]],
+    [t('視線と力強さ','Gaze & energy','시선과 힘'),[17,18,19,20,21,6]],
+    [t('動物とデザイン','Animals & designs','동물과 디자인'),[5,25,11,27,28,29]]
+   ]:tab===1?[
+    [t('髪型','Hairstyles','머리 모양'),[0,16,15,24,22,1,17,18,19,21,20,26,23,3,25,2,4,27,28,29,30,31]],
+    [t('帽子と小物','Hats & accessories','모자와 소품'),[5,6,7,9,10,12,13,14,32]],
+    [t('職業・趣味','Roles & hobbies','직업과 취미'),[11,33,34,35,36]],
+    [t('動物','Animals','동물'),[8,37,38,39,40]],
+    [t('ファンタジー','Fantasy','판타지'),[41,42,43,44]]
+   ]:[
+    [t('ひげ・小物','Beards & accessories','수염과 소품'),[0,2,3,8,1,5,6,7]],
+    [t('口紅','Lipstick','립스틱'),[4,9,10,11,12,13]]
+   ]
+ const categoryName=(slot,id)=>slot?categories(slot).find(([,ids])=>ids.includes(id))?.[0]:groups[sections.findIndex(ids=>ids.includes(id))]
+ return {names,tabs,groups,sections,categories,categoryName,label:(k,i)=>k?names[k+1][i]:faceName(i),faceName}
 }
 function samples(){
  const t=wording
  popup(t('表情と着せ替え','Face studio','표정과 꾸미기'),'<div id="studio"></div><div id="samples"></div>',{'戻る':gifts})
  const root=$('samples'),studio=$('studio')
- const {names,tabs,groups,sections,faceName}=partLabels()
+ const {names,tabs,groups,sections,categories,faceName}=partLabels()
  const w=wardrobe(data),active=w.slots.find(Array.isArray)?.slice()||baseLook(),tiles=[]
  const add=(parent,tag,text='')=>{const el=document.createElement(tag);el.textContent=text;parent.append(el);return el}
  function canvas(parent){
@@ -3083,22 +3199,7 @@ function samples(){
    const settings=add(root,'article');settings.id='fxPicker'
    favorites(settings)
   }else if(tab===5||tab===3||tab===1){
-   const sets=tab===5?[
-    [t('形と色','Shape & color','모양과 색'),[0,22,2,3,4,23]],
-    [t('表情としぐさ','Expressions','표정'),[24,9,8,26,7,10]],
-    [t('光とまつ毛','Light & lashes','빛과 속눈썹'),[1,12,13,14,15,16]],
-    [t('視線と力強さ','Gaze & energy','시선과 힘'),[17,18,19,20,21,6]],
-    [t('動物とデザイン','Animals & designs','동물과 디자인'),[5,25,11,27,28,29]]
-   ]:tab===1?[
-    [t('髪型','Hairstyles','머리 모양'),[0,16,15,24,22,1,17,18,19,21,20,26,23,3,25,2,4,27,28,29,30,31]],
-    [t('帽子と小物','Hats & accessories','모자와 소품'),[5,6,7,9,10,12,13,14,32]],
-    [t('職業・趣味','Roles & hobbies','직업과 취미'),[11,33,34,35,36]],
-    [t('動物','Animals','동물'),[8,37,38,39,40]],
-    [t('ファンタジー','Fantasy','판타지'),[41,42,43,44]]
-   ]:[
-    [t('ひげ・小物','Beards & accessories','수염과 소품'),[0,2,3,8,1,5,6,7]],
-    [t('口紅','Lipstick','립스틱'),[4,9,10,11,12,13]]
-   ]
+   const sets=categories(tab)
    for(const [label,ids] of sets){
     add(root,'b',label);grid(ids.map(id=>names[tab+1][id]),ids)
    }
@@ -3136,9 +3237,16 @@ function samples(){
 // Use the same list for touch, mouse and keyboard while retaining each
 // control's existing values, disabled states and input/change handlers.
 // Dialog autofocus can trigger :focus-visible even after a tap.
-for(const event of ['pointerdown','touchstart','mousedown','keydown']){
- document.addEventListener(event,()=>document.documentElement.classList.toggle('pointerMode',event!=='keydown'),{capture:true,passive:true})
+const clearKeyboardMode=()=>document.documentElement.classList.remove('keyboardMode')
+for(const event of ['pointerdown','touchstart','mousedown','visibilitychange']){
+ document.addEventListener(event,clearKeyboardMode,{capture:true,passive:true})
 }
+window.addEventListener('blur',clearKeyboardMode)
+window.addEventListener('pagehide',clearKeyboardMode)
+document.addEventListener('keydown',e=>{
+ if(['Tab','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Home','End','PageUp','PageDown'].includes(e.key))
+  document.documentElement.classList.add('keyboardMode')
+},true)
 function gameOptions(select){
  if(select.disabled||!select.isConnected||document.querySelector('#gameOptions'))return
  const dialog=document.createElement('dialog')
