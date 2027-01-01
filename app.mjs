@@ -1,4 +1,4 @@
-import {wardrobe,drawPart,ownsPart,baseLook,pairLooks,randomCostume,costume,goals,rarities,rewardState,bestLevel,courseBadge,memoryState,memoryList,studyPool,nextReview,flagMiss,dueWord,recallWeight,growthStep,growthTime,drawGrowth} from './growth.mjs'
+import {drawsLeft,wardrobe,drawPart,ownsPart,baseLook,pairLooks,randomCostume,costume,goals,rarities,rewardState,bestLevel,courseBadge,memoryState,memoryList,studyPool,nextReview,flagMiss,dueWord,recallWeight,growthStep,growthTime,drawGrowth} from './growth.mjs'
 import {fireTime,fireworks} from './fireworks.mjs'
 import {preview as testEnvironment,storagePrefix} from './environment.mjs'
 import {appearance,appearancePanel,paintTheme} from './appearance.mjs'
@@ -2572,10 +2572,12 @@ function cleanRetiredParts(look){
 function syncEffects(){
  if(data.studioLook)cleanRetiredParts(data.studioLook)
  data.effectIds??=[]
- wardrobe(data)
+ const w=wardrobe(data)
  const state=rewardState(data.history,data.effectProgress,data.effectProgress?0:data.effectIds.length)
  data.effectProgress=state.earned
  data.drawQueue??=[]
+ data.drawQueue.length=Math.min(data.drawQueue.length,drawsLeft(w))
+ state.tickets=state.tickets.slice(0,drawsLeft(w)-data.drawQueue.length)
  data.drawQueue.push(...state.tickets)
  giftBadge()
  return state
@@ -2621,11 +2623,11 @@ function effectReward(){
      card.className='drawPrize'
      if(effect.plus){
       add(card,'strong',t('お気に入り枠','Favorite slots','즐겨찾기 슬롯')+' +'+effect.plus)
-      continue
+      if(effect.slot==null)continue
      }
      const {rank,slot,id}=effect,look=baseLook()
      look[slot]=id
-     if([2,5,6,7,9].includes(slot))look[0]=48
+
      add(card,'strong',rarities[rank]+' · '+tabs[slot]+' · '+partName(slot,id))
      const canvas=add(card,'canvas')
      canvas.width=368;canvas.height=104
@@ -2918,12 +2920,12 @@ function partLabels(){
  names.push(words('標準|ダークブラウン|ヘーゼル|グリーン|ブルー|グレー|バイオレット|ターコイズ|ピンク|ルビー|琥珀|オッドアイ|アイスブルー','Default|Brown|Hazel|Green|Blue|Gray|Violet|Turquoise|Pink|Ruby|Amber|Two-tone|Ice blue','기본|갈색|헤이즐|초록|파랑|회색|보라|청록|분홍|루비|호박색|오드아이|하늘색'),[t('なし','None','없음'),...effectNames()])
  const tabs=words('表情|髪・帽子|眼鏡など|口元|性格|瞳|眉毛|シャドウ|チーク|瞳の色|消去演出|お気に入り','Face|Hair|Glasses|Mouth|Personality|Eyes|Brows|Shadow|Blush|Eye color|Effects|Favorites','표정|머리|안경 등|입|성격|눈|눈썹|섀도|볼터치|눈 색|연출|즐겨찾기')
  const groups=words('いつもの顔|喜びと達成感|思いやりと照れ|好奇心と思考|不満と反発|悲しみと不安|驚きと遊び心|休息と体調|幼い・素直|元気・照れ屋|大人・クール','Everyday|Joy & achievement|Connection|Curiosity & thought|Frustration|Sadness & worry|Surprise & play|Rest & health|Little ones|Lively|Cool','일상|기쁨과 성취|교감|호기심과 생각|불만과 반발|슬픔과 불안|놀람과 장난|휴식과 컨디션|어린아이|장난꾸러기|차분한 어른')
- const extra=words('すまし顔|ほほえみ|ほっと一息|満ち足りた顔|きょろきょろ|わくわく|大はしゃぎ|誇らしい|やった！|はにかみ|見守る|気づかう|ありがとう|大好き|気まずい|なになに？|迷い中|ひらめき|負けない|集中|見とれる|苦手！|うんざり|本当かな？','Calm|Smile|Relief|Content|Looking|Eager|Excited|Proud|Victory|Shy|Caring|Concern|Thanks|Love|Awkward|Curious|Unsure|Idea|Grit|Focused|Awe|Disgust|Fed up|Doubt','담담|미소|안도|만족|두리번|기대|신남|뿌듯|해냈다|수줍음|다정함|걱정|고마움|사랑|어색함|호기심|망설임|번뜩임|투지|집중|감탄|질색|지루함|의심')
+ const extra=words('すまし顔|ニコニコ|ほっと一息|満ち足りた顔|きょろきょろ|わくわく|大はしゃぎ|誇らしい|やった！|はにかみ|見守る|気づかう|ありがとう|大好き|気まずい|なになに？|迷い中|ひらめき|負けない|集中|見とれる|苦手！|うんざり|本当かな？','Calm|Big smile|Relief|Content|Looking|Eager|Excited|Proud|Victory|Shy|Caring|Concern|Thanks|Love|Awkward|Curious|Unsure|Idea|Grit|Focused|Awe|Disgust|Fed up|Doubt','담담|활짝 웃음|안도|만족|두리번|기대|신남|뿌듯|해냈다|수줍음|다정함|걱정|고마움|사랑|어색함|호기심|망설임|번뜩임|투지|집중|감탄|질색|지루함|의심')
  // Keep the existing codes stable independently of presentation order.
  const sections=[
-  [49,48,50,51,52,53],[38,43,54,55,56,29],[57,58,59,60,61,62],[63,64,65,66,67,68],
+  [49,0,48,50,51,52,53],[38,43,54,55,56,29],[57,58,59,60,61,62],[63,64,65,66,67,68],
   [35,32,30,69,70,71],[31,26,28,36,33,34],[47,39,37,42,44,45],[46,25,27,24,41,40],
-  ...Array.from({length:3},(_,r)=>Array.from({length:6},(_,i)=>6*r+i))
+  ...Array.from({length:3},(_,r)=>Array.from({length:6},(_,i)=>6*r+i).filter(Boolean))
  ]
  const faceName=id=>id<24?names[0][id%6]:id<48?names[1][id-24]:extra[id-48]
  return {names,tabs,groups,sections,label:(k,i)=>k?names[k+1][i]:faceName(i),faceName}

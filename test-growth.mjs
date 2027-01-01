@@ -183,7 +183,7 @@ assert.equal(first.tickets.length,first.earned.reduce((a,b)=>a+b))
 assert.equal(rewardState(collection,undefined,3).tickets.length,first.tickets.length-3)
 assert.deepEqual(rewardState({},first.earned).tickets,[])
 assert.deepEqual(rewardState(collection,first.earned).tickets,[])
-assert.equal(goals.flat().length,150)
+assert.equal(goals.flat().length,200)
 
 import {randomCostume} from './growth.mjs'
 {
@@ -211,26 +211,7 @@ import {randomCostume} from './growth.mjs'
  console.log('Random costume counts',counts)
 }
 
-import {wardrobe,pairLooks,drawPart,ownsPart,baseLook} from './growth.mjs'
-for(const count of [0,1,11,12,48,59,60,100,144]){
- const data={effectIds:Array.from({length:count},(_,i)=>i+1)}
- const w=wardrobe(data)
- assert.equal(w.parts.length+w.expanded,60+count)
- if(!count)assert.deepEqual(w.slots,['random',null,null])
- for(let i=count;i<150;i++){
-  const result=drawPart(w,i%7)
-  assert.ok(result)
-  assert.equal(w.parts.length+w.expanded,61+i)
-  assert.equal(new Set(w.parts).size,w.parts.length)
-  if(i>=59)assert.ok(w.slots.length>=10)
-  if(i>=119&&count<=120)assert.equal(w.slots.length,20)
-  for(const item of pairLooks(w))item.forEach((id,k)=>assert.ok(ownsPart(w.parts,k,id)))
- }
- assert.equal(w.parts.length,200)
- assert.equal(w.slots.length,20)
- assert.equal(drawPart(w,0),undefined)
- assert.deepEqual(wardrobe(JSON.parse(JSON.stringify(data))),w)
-}
+import {drawsLeft,wardrobe,pairLooks,drawPart,ownsPart,baseLook} from './growth.mjs'
 {
  const a=baseLook(),b=baseLook();b[0]=0
  const w=wardrobe({studioLook:a})
@@ -241,19 +222,32 @@ for(const count of [0,1,11,12,48,59,60,100,144]){
  w.slots.fill(null)
  for(const look of pairLooks(w))look.forEach((id,k)=>assert.ok(ownsPart(w.parts,k,id)))
 }
+for(const rng of [()=>0,()=>.999999,Math.random]){
+ const w=wardrobe({})
+ assert.deepEqual(w.parts,[49,0])
+ assert.deepEqual(w.slots,['random',null,null])
+ assert.deepEqual(pairLooks(w,rng).map(l=>l[0]).sort(),[0,49])
+ for(let i=0;i<200;i++){
+  assert.equal(drawsLeft(w),200-i)
+  const result=drawPart(w,i%7,rng)
+  assert.ok(result)
+  assert.equal(new Set(w.parts).size,w.parts.length)
+  if(i>=151)assert.equal(w.slots.length,20)
+  if(i>=164)assert.equal(w.parts.filter(k=>k>=1000).length,4)
+  for(const item of pairLooks(w))item.forEach((id,k)=>assert.ok(ownsPart(w.parts,k,id)))
+ }
+ assert.equal(w.parts.length,200)
+ assert.equal(drawPart(w,0),undefined)
+ const data={wardrobe:{...w,mascots:false},drawQueue:[]}
+ assert.equal(drawsLeft(wardrobe(data)),58)
+ assert.equal(data.drawQueue.length,8)
+ assert.equal(wardrobe(data).slots.length,20)
+ assert.equal(data.drawQueue.length,8)
+}
 {
- const previous=goals.map(g=>g.length)
- previous[6]-=6
- const history=Object.fromEntries(Array.from({length:14000},(_,i)=>['0'+i,{level:15}]))
+ const previous=goals.map((g,i)=>g.length-(i>0&&i<6?10:0))
+ const history=Object.fromEntries(Array.from({length:20000},(_,i)=>['0'+i,{level:15}]))
  const updated=rewardState(history,previous)
- assert.equal(updated.tickets.length,6)
+ assert.equal(updated.tickets.length,50)
  assert.equal(rewardState(history,updated.earned).tickets.length,0)
- const w=wardrobe({effectIds:Array.from({length:144},(_,i)=>i+1)})
- w.slots[9]=baseLook()
- for(const axis of updated.tickets.slice(0,5))assert.equal(drawPart(w,axis).plus,2)
- assert.equal(drawPart(w,0).id,5)
- assert.equal(w.slots.length,20)
- assert.deepEqual(w.slots[9],baseLook())
- w.slots[19]=baseLook()
- assert.deepEqual(pairLooks(w,()=>.999)[0],baseLook())
 }
