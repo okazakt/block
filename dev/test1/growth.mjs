@@ -178,7 +178,7 @@ export const goals=[
  milestones.filter(n=>n>=3&&n<=10000&&n!==25),
  milestones.filter(n=>n<=10000&&![25,300].includes(n)),
  milestones.filter(n=>n<=5000),
- [10,20,35,50,100,200,350,500,750,1000,1250,1500,2000,2500,3000,4000,5000,7500,10000,15000,20000,25000,30000,40000,50000,60000,75000,90000,100000,125000,150000,200000]
+ [10,20,35,50,75,100,200,350,500,750,1000,1250,1500,2000,2500,3000,4000,5000,7500,10000,15000,20000,25000,30000,40000,50000,60000,75000,90000,100000,125000,150000,200000]
 ]
 export function rewardState(history,previous=[],legacy=0){
  const values=goals.map(()=>0)
@@ -892,7 +892,7 @@ export function randomCostume(random=Math.random,owned){
  const face=pick(faceIds.filter(i=>allowed(0,i)))
  const look=[face,0,0,0,pick([0,1,2,3,4,5,6,7,8].filter(i=>allowed(4,i))),0,0,0,0,0,0]
  const r=random(),limit=r<.55?1:r<.90?2:r<.99?3:4
- const slots=[[1,46,44],[2,10,7],[3,11,13],[5,21,29],[6,5,6],[7,3,6],[8,4,5],[9,10,12],[10,18,4]]
+ const slots=[[1,46,44],[2,10,7],[3,11,13],[5,21,29],[6,5,6],[7,3,6],[8,4,5],[9,10,12],[10,18,5]]
 
  const beard=()=>[2,3,8].includes(look[3])
  function compatible(slot,id){
@@ -946,6 +946,18 @@ function overlay(g,type,t){
   }else if(type===2){
    g.beginPath();g.moveTo(0,6);g.bezierCurveTo(-14,-3,-4,-9,0,-4);g.bezierCurveTo(4,-9,14,-3,0,6)
    g.strokeStyle='white';g.lineWidth=2;g.stroke();g.fillStyle=i===1?'#ff6892':'#da1645';g.fill()
+  }else if(type===5){
+   // Five rounded cherry blossom petals drifting past the cheeks.
+   g.rotate(s*a*3)
+   for(let j=0;j<5;j++){
+    g.rotate(Math.PI*2/5)
+    g.beginPath();g.moveTo(0,0)
+    g.bezierCurveTo(-5,-3,-3,-9,0,-6)
+    g.bezierCurveTo(3,-9,5,-3,0,0)
+    g.fillStyle=i===1?'#fff1fa':'#ffb6d7';g.fill()
+    g.strokeStyle='#ce497c';g.lineWidth=.8;g.stroke()
+   }
+   g.beginPath();g.arc(0,0,2,0,7);g.fillStyle='#ffcb36';g.fill()
   }else{
    g.beginPath();g.arc(0,0,6,0,7);g.fillStyle='#75effe99';g.fill();g.strokeStyle='white';g.lineWidth=1.5;g.stroke()
    g.fillStyle='white';g.fillRect(-3,-3,2,2)
@@ -956,8 +968,8 @@ function overlay(g,type,t){
 
 // Stable category/value keys keep the collection independent of display order.
 const faceIds=Array.from({length:66},(_,i)=>i<18?i:i+6)
-const catalog=[0,44,7,13,8,29,6,6,5,12,4].flatMap((max,k)=>
- (k===0?faceIds:k===10?[1,2,4]:Array.from({length:max},(_,i)=>i+1)).map(i=>k*100+i))
+const catalog=[0,44,7,13,8,29,6,6,5,12,5].flatMap((max,k)=>
+ (k===0?faceIds:k===10?[1,2,4,5]:Array.from({length:max},(_,i)=>i+1)).map(i=>k*100+i))
 export const ownsPart=(parts,k,i)=>k!==0&&!i||parts.includes(k*100+i)
 export const baseLook=()=>[49,0,0,0,0,0,0,0,0,0,0]
 const starter=[
