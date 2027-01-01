@@ -61,7 +61,7 @@ export function candidates(pool,board,excluded=null){
  for(const v of pool)if(!blocked.has(v))lists[+single.has(v)].push(v)
  return lists
 }
-export function initial(dict,partial=false,choose=pick){
+function openingTiles(dict,partial,choose){
  const out=[]
  for(const lang of [0,1]){
   const n=lang?config.initialJapaneseCount:config.initialEnglishCount
@@ -72,8 +72,31 @@ export function initial(dict,partial=false,choose=pick){
    out.push(v)
   }
  }
+ return out
+}
+// In small decks a single high-conflict word can exhaust the second side.
+// Prefer choices that leave the most options, without relaxing any exclusions.
+const minOpening=10
+function sparseOpening(dict){
+ return openingTiles(dict,true,options=>{
+  const available=new Set(options)
+  let best,lowest=Infinity
+  for(const word of options){
+   let degree=0
+   for(const other of word.ban)if(available.has(other))degree++
+   if(degree<lowest){best=word;lowest=degree}
+  }
+  return best
+ })
+}
+export function initial(dict,partial=false,choose=pick){
+ let out=openingTiles(dict,partial,choose)
+ if(partial&&out.length<minOpening&&dict[0].length>=minOpening&&dict[0].length<40){
+  const alternative=sparseOpening(dict)
+  if(alternative.length>out.length)out=alternative
+ }
  if(out.some(a=>out.some(b=>match(a,b))))throw Error('初期ペア')
- for(let i=out.length-1;i;i--){
+ for(let i=out.length-1;i>0;i--){
   const j=Math.floor(Math.random()*(i+1))
   ;[out[i],out[j]]=[out[j],out[i]]
  }
@@ -165,6 +188,19 @@ export function pairPhase(age){
 
 // Keep all spellings and translations connected by a shared answer on one side.
 export function splitDeck(deck){
+ const first=partitionDeck(deck)
+ if(deck[0].length<2*minOpening||deck[0].length>=80)return first
+ // Keep related words together. Retry only unusually constrained splits.
+ let best=first,score=0
+ for(let i=0;i<8;i++){
+  const teams=i?partitionDeck(deck):first
+  const size=Math.min(...teams.map(team=>sparseOpening(team).length))
+  if(size>=minOpening)return teams
+  if(size>score){best=teams;score=size}
+ }
+ return best
+}
+function partitionDeck(deck){
  const teams=[[[],[]],[[],[]]],seen=new Set(),allowed=new Set(deck.flat())
  const shuffled=[...deck[0]]
  for(let i=shuffled.length-1;i;i--){
