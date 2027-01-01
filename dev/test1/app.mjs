@@ -1,3 +1,4 @@
+import {growthStep,growthTime,drawGrowth} from './growth.mjs'
 import {fireTime,fireworks} from './fireworks.mjs'
 import {preview as testEnvironment,storagePrefix} from './environment.mjs'
 import {appearance,appearancePanel,paintTheme} from './appearance.mjs'
@@ -1593,17 +1594,30 @@ function select(b,event){
  sound.cue(!good?'miss':combo%5===0?'combo':a.phase==='warning'||b.phase==='warning'?'hinted':stage?'quick':'correct')
  points+=gained
  const celebrate=good&&!reducedMotion.matches
- replay?.outcome(elapsed,a,b,good,gained,celebrate?combo:0)
+ const answeredAt=Date.now()
+ const retry=a.mistakes>0||b.mistakes>0
+ const row=(a.v.lang?b:a).s
+ const growth=good&&!battle?growthStep(row,answeredAt,retry):null
+ if(growth&&!retry){row.level=growth.level;row.percent=growth.percent}
+ replay?.outcome(elapsed,a,b,good,gained,celebrate?combo:0,celebrate?growth:null)
  if(celebrate){
   if(!sparks.isConnected){bursts=[];field.append(sparks)}
-  const rect=({x,y,w,h})=>({x,y,w,h})
-  bursts.push({pair:[rect(a),rect(b)],combo,start:elapsed})
+  const rect=({x,y,w,h,v,rare})=>({x,y,w,h,side:v.lang,rare})
+  if(growth&&!meters.isConnected)rail.after(meters)
+  bursts.push({growth,pair:[rect(a),rect(b)],combo,start:elapsed})
   if(bursts.length>6)bursts.shift()
  }
  const msg=document.createElement('div')
  msg.className='pop';msg.textContent=good?'+'+numberText(gained):child?'× とうめい＋1':en?(ko?'× 유리 +1':'× Glass +1'):'× 透明＋1'
  msg.style.left=Math.min(b.x,235)+'px';msg.style.top=Math.max(50,b.y)+'px'
- field.append(msg);setTimeout(()=>msg.remove(),660)
+ if(growth&&celebrate){
+  const label=$('score').parentElement
+  label.dataset.gain=msg.textContent
+  clearTimeout(gainTimer)
+  gainTimer=setTimeout(()=>delete label.dataset.gain,600)
+  msg.textContent=''
+ }else field.append(msg)
+ setTimeout(()=>msg.remove(),660)
  if(good){
   const slow=lesson?.kind==='glass'
   if(!a.rare&&!b.rare){data.lessons.basic=true;if(en||target()==='ko')data.lessons[lessonKey()]=true;if(kanaGame())data.lessons.kana=true}
@@ -1632,12 +1646,11 @@ function select(b,event){
    msg.textContent+=en?(ko?' 속도 증가!':' Faster!'):'　速度UP'
    msg.style.left=Math.min(b.x,158)+'px'
   }
-  const answeredAt=Date.now()
+  if(msg.textContent&&!msg.isConnected)field.append(msg)
   const hinted=a.phase==='warning'||b.phase==='warning'
   const result=hinted?'hinted':stage?'quick':'answered'
   statsStore.event(result,a.v.sense)
   // Scoring and analytics count taps. Practice keeps the mistake until a fresh draw.
-  const retry=a.mistakes>0||b.mistakes>0
   if(!retry){
    // Hinted matches count as normal successes, including for mastery.
    trackAttempt(a.v.sense,result==='quick')
@@ -1790,10 +1803,19 @@ const sparks=document.createElement('canvas')
 sparks.width=W*2;sparks.height=(H+78)*2
 sparks.style.cssText='position:absolute;pointer-events:none;left:0;top:-78px;width:360px;height:728px;z-index:3'
 sparks.setAttribute('aria-hidden','true')
-let bursts=[]
+const meters=sparks.cloneNode()
+meters.style.zIndex='auto'
+let gainTimer,bursts=[]
 function render(){
  if(bursts.length){
-  bursts=bursts.filter(e=>sparks.isConnected&&elapsed>=e.start&&elapsed-e.start<fireTime(e.combo))
+  bursts=bursts.filter(e=>sparks.isConnected&&elapsed>=e.start&&elapsed-e.start<Math.max(e.growth?growthTime:0,fireTime(e.combo)))
+  if(meters.isConnected){
+   const g=meters.getContext('2d')
+   g.setTransform(2,0,0,2,0,156)
+   g.clearRect(0,-78,W,H+78)
+   for(const e of bursts)drawGrowth(g,e.pair,e.growth,elapsed-e.start,currentLook.colors)
+   if(!bursts.length)meters.remove()
+  }
   const ctx=sparks.getContext('2d')
   ctx.setTransform(2,0,0,2,0,156)
   ctx.clearRect(0,-78,W,H+78)
