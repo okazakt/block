@@ -1062,3 +1062,43 @@ export function pairLooks(w,random=Math.random){
  if(w.parts.length===2&&bothRandom&&left[0]===right[0])right[0]=left[0]===49?0:49
  return [left,right]
 }
+
+// Only use eligible words within the course band chosen by the course picker.
+// An attempt is 0 for a miss/timeout, 1 for a match, 2 for a quick match.
+export function adaptivePool(options,schedule,history,practice,recent,occupied,targets,gacha,now=Date.now(),random=Math.random){
+ const fresh=[],due=[],weak=[],long=[],overdue=[],bonus=[]
+ const n=recent.length
+ const errors=recent.filter(x=>!x).length
+ const pressure=occupied>=.5||errors>=Math.max(2,n*.2)
+ const gaps=targets.map((value,i)=>(goals[i].find(x=>x>value)??Infinity)-value)
+ let nearest=Infinity
+ for(const v of options){
+  const time=schedule.get(v.sense)||0
+  if(time>now)continue
+  const key='0'+v.sense,row=history[key],peak=bestLevel(row)
+  const lv=row?.level??(row?.ok?1:0)
+  if(!time)fresh.push(v)
+  else{
+   due.push(v)
+   if(['ng','expired'].includes(practice[key]?.result))weak.push(v)
+   if(lv===10)long.push(v)
+   if(now-time>=86400000)overdue.push(v)
+  }
+  if(!targets.length||lv<peak||lv>=15)continue
+  const axis=[0,1,3,7,11,15].indexOf(lv+1)
+  const gap=Math.min(gaps[6],lv>=targets[0]?gaps[0]:Infinity,axis>0?gaps[axis]:Infinity)
+  if(gap<nearest){nearest=gap;bonus.length=0}
+  if(gap===nearest)bonus.push(v)
+ }
+ if(!due.length&&!fresh.length)return options
+ if(!pressure&&Number.isFinite(nearest)&&bonus.length&&(gacha||nearest<=2)&&random()<(gacha ? .75 : .12))return bonus
+ const speed=recent.filter(x=>x===2).length/(n+6)
+ const backlog=Math.min(.2,due.length/200)
+ const share=pressure ? .12 : Math.min(.82,.45+.55*speed-errors/(n+6)-backlog)
+ const returning=n<6&&overdue.length
+ if(fresh.length&&(!due.length||random()<(returning?Math.min(.2,share):share)))return fresh
+ if(weak.length&&random()<(pressure ? .85 : .45))return weak
+ if(returning&&random()<.7)return overdue
+ if(long.length&&random()<.4)return long
+ return due
+}

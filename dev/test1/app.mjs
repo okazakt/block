@@ -1,4 +1,4 @@
-import {drawsLeft,wardrobe,drawPart,ownsPart,baseLook,pairLooks,randomCostume,costume,goals,rarities,rewardState,bestLevel,courseBadge,memoryState,memoryList,studyPool,nextReview,flagMiss,dueWord,recallWeight,growthStep,growthTime,drawGrowth} from './growth.mjs'
+import {adaptivePool,drawsLeft,wardrobe,drawPart,ownsPart,baseLook,pairLooks,randomCostume,costume,goals,rarities,rewardState,bestLevel,courseBadge,memoryState,memoryList,studyPool,nextReview,flagMiss,dueWord,recallWeight,growthStep,growthTime,drawGrowth} from './growth.mjs'
 import {fireTime,fireworks} from './fireworks.mjs'
 import {preview as testEnvironment,storagePrefix} from './environment.mjs'
 import {appearance,appearancePanel,paintTheme} from './appearance.mjs'
@@ -435,12 +435,14 @@ const installation=installGuide({modal,popup,settings,en,child,ko})
 const wording=(ja,eng,kr)=>ko?kr:en?eng:ja
 const presetTitle=wording(child?'だしかた':'出題方針','Practice','출제 방식')
 const presets={
+ auto:[wording('⭐ おまかせ','⭐ Auto','⭐ 자동'),wording(child?'あそびかたに あわせて だすよ':'正解の速さや復習時期、盤面に合わせて調整','Adapt to recall speed, reviews and board space.','정답 속도와 복습 시기, 쌓인 블록에 맞춰 조절해요.')],
  balanced:[wording('バランス','Balanced','균형'),wording(child?'あたらしい ことばと おさらいを はんぶんずつ':'新しい単語と復習を半分ずつ','Mix new pairs and reviews equally.','새 단어와 복습을 반반씩 섞어요.')],
  newWords:[wording(child?'あたらしく':'新出優先','New first','새 단어 우선'),wording(child?'あたらしい ことばを たくさん':'新しい単語を約8割に','Aim for 80% new pairs.','새 단어를 약 80% 출제해요.')],
  review:[wording(child?'おさらい':'定着優先','Review first','복습 우선'),wording(child?'おぼえた ことばを もういちど':'復習時期を迎えた単語を約8割に','Aim for 80% reviews when due.','복습할 때가 된 단어를 약 80% 출제해요.')],
+ gacha:[wording(child?'🎁 ガチャ':'🎁 ガチャ優先','🎁 Draw first','🎁 뽑기 우선'),wording(child?'つぎの ガチャを めざそう':'次のガチャ目標に近づくペアを優先','Favor pairs that bring the next draw closer.','다음 뽑기 목표에 가까워지는 짝을 먼저 연습해요.')],
  custom:[wording('カスタム','Custom','맞춤'),wording('出題優先度と練習方法を調整','Tune priorities and practice rules','출제 비중과 연습 방식 조절')]
 }
-if(!Object.hasOwn(presets,data.preset))data.preset=Object.keys(defaultMix).some(k=>data.mix[k]!==defaultMix[k])?'custom':'balanced'
+if(!Object.hasOwn(presets,data.preset))data.preset=Object.keys(defaultMix).some(k=>data.mix[k]!==defaultMix[k])?'custom':'auto'
 function usePreset(id){
  data.preset=id
  $('preset').firstChild.textContent=presetTitle
@@ -1185,6 +1187,12 @@ function studyTip(fresh){
   const at=nextReview(data.history[key],data.practice[key])
   return at>0&&at<=now
  })
+ if(preset==='auto'&&attempts>=5){
+  if(expired+ng>=attempts*.2)return t(child?'ひかった ことばから さがそう！':'おまかせでは、ミスが続くと新出を控えます。点滅したペアから探しましょう。','Auto eases up on new pairs after misses. Look for flashing blocks first.','자동은 실수가 이어지면 새 단어를 줄여요. 깜박이는 블록부터 찾아보세요.')
+  if(dueNow)return t(child?'おまかせで おさらいも しよう！':'復習時期のペアがあります。おまかせを続けて、時間を置いても思い出せるか試しましょう。','Stay on Auto to revisit pairs that are due.','자동으로 복습할 짝을 다시 맞혀 보세요.')
+  if(fresh)return t(child?'おまかせで つぎの ことばに あおう！':'おまかせでは即答が増えると新しいペアが出やすくなります。まずは正確に合わせましょう。','Auto adds more new pairs as you get quicker. Focus on accuracy first.','자동은 즉답이 늘면 새 단어를 늘려요. 먼저 정확하게 맞혀 보세요.')
+ }
+ if(preset==='gacha'&&attempts>=5&&ok/attempts>=.8)return t(child?'すこし やすんで また ガチャを めざそう！':'ガチャ優先でも復習時期は変わりません。時間を置いてから再挑戦すると、記憶レベルを上げるチャンスです。','Draw first keeps review intervals. Try again after a break to build memory levels.','뽑기 우선도 복습 간격은 같아요. 잠시 후 다시 도전해 기억 레벨을 올려 보세요.')
  if(attempts<5)return t(child?'こたえあわせで ことばを みてみよう！':'正解モードで気になったペアを確認し、同じ出題方針でもう一度試してみましょう。','Check the pairs in Answer mode and try the same preset again.','정답 모드에서 짝을 확인하고 같은 출제 방식으로 다시 해 보세요.')
  if(expired>=attempts*.2){
   if(beginnerState&&preset==='custom'&&data.rules.pace==='fast')
@@ -1368,7 +1376,14 @@ function scheduleWord(v){
  const key='0'+v.sense
  schedule.set(v.sense,nextReview(data.history[key],data.practice[key],customRules().early))
 }
+const adaptivePreset=()=>data.preset==='auto'||data.preset==='gacha'
 function studyOptions(options){
+ if(adaptivePreset()){
+  const now=Date.now()
+  const eligible=automatic()?autoPool(options,autoIndex,schedule,data.practice,sessionStudy.autoRecent||[],'custom',kidsLanguage(data.language),now):options
+  const targets=sessionStudy.targets??=[]
+  return adaptivePool(eligible,schedule,data.history,data.practice,sessionStudy.answers||[],1-freeBoard(),targets,data.preset==='gacha',now)
+ }
  if(!automatic())return studyPool(options,schedule,Date.now(),data.preset)
  return autoPool(options,autoIndex,schedule,data.practice,sessionStudy.autoRecent||[],data.preset,kidsLanguage(data.language))
 }
@@ -1391,6 +1406,11 @@ function beginnerKnown(v){
  return record.mastered??(['quick','answered','hinted'].includes(record.result)&&record.run>=3)
 }
 function trackAttempt(success,quick=false,misses=[],timeout=false){
+ if(!battle&&adaptivePreset()){
+  const answers=sessionStudy.answers??=[]
+  answers.push(success==null?0:quick?2:1)
+  if(answers.length>24)answers.shift()
+ }
  if(!beginnerState)return
  beginnerPressure(beginnerState,1-freeBoard())
  const ids=beginnerState.ids
@@ -1909,7 +1929,14 @@ function select(b,event){
   growth.distinct=true
  }
  if(growth&&!retry){
-  row.peakLevel=Math.max(bestLevel(row),growth.level)
+  const previousPeak=bestLevel(row)
+  row.peakLevel=Math.max(previousPeak,growth.level)
+  const targets=sessionStudy.targets
+  if(targets?.length&&row.peakLevel>previousPeak){
+   targets[0]=Math.max(targets[0],row.peakLevel)
+   for(const [i,level] of [1,3,7,11,15].entries())if(previousPeak<level&&row.peakLevel>=level)targets[i+1]++
+   targets[6]+=row.peakLevel-previousPeak
+  }
   if(growth.level>growth.lv){
    statsStore.growth('promoted')
    sessionStudy.raised??={}
@@ -2461,8 +2488,8 @@ function begin(saved=null){
  $('playRange').textContent=rangeName()
  $('playDifficulty').textContent=' / '+ui(difficulties[data.difficulty].label)
  scored=false
- if(!versus)syncEffects()
- sessionStudy=versus?null:{before:new Map(),firstSolved:0,quick:0,answered:0,hinted:0,expired:0}
+ const rewards=versus?null:syncEffects()
+ sessionStudy=versus?null:{targets:drawsLeft(wardrobe(data))>data.drawQueue.length?rewards.values:[],before:new Map(),firstSolved:0,quick:0,answered:0,hinted:0,expired:0}
  statsStore.start(versus?null:data.duration,data.difficulty,data.level)
  durationLimit=!versus&&[5,10].includes(data.duration)?data.duration*60000:Infinity
  lockPortrait()
