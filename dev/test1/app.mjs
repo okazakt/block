@@ -1,4 +1,4 @@
-import {costume,effectPool,drawEffect,goals,rarity,rarities,rewardState,bestLevel,courseBadge,memoryState,memoryList,studyPool,nextReview,flagMiss,dueWord,recallWeight,growthStep,growthTime,drawGrowth} from './growth.mjs'
+import {randomCostume,costume,effectPool,drawEffect,goals,rarity,rarities,rewardState,bestLevel,courseBadge,memoryState,memoryList,studyPool,nextReview,flagMiss,dueWord,recallWeight,growthStep,growthTime,drawGrowth} from './growth.mjs'
 import {fireTime,fireworks} from './fireworks.mjs'
 import {preview as testEnvironment,storagePrefix} from './environment.mjs'
 import {appearance,appearancePanel,paintTheme} from './appearance.mjs'
@@ -2958,9 +2958,9 @@ function samples(){
  const names=[
  words('ウインク|右上を見る|横目|眠そう|得意げ|大笑い','Wink|Look up|Glance|Sleepy|Smirk|Laugh','윙크|위 보기|곁눈질|졸림|으쓱|웃음'),
  words('すやすや|あくび|ぽろり|うたた寝|大泣き|うれし涙|悔し泣き|うるうる|ぷんぷん|青ざめる|震える|ふくれ顔|冷や汗|投げキス|にっこり|ぐるぐる|くしゃみ|鼻ちょうちん|ぺろり|歯見せ|お茶目|キス|無表情|びっくり','Asleep|Yawn|Tear|Nap|Sob|Joy|Frustrated|Teary|Angry|Dread|Shiver|Pout|Nervous|Pucker|Smile|Dizzy|Sneeze|Bubble|Tongue|Grin|Cheeky|Kiss|Blank|Shock','쿨쿨|하품|눈물|낮잠|엉엉|감격|분함|글썽|화남|창백|덜덜|뾰로통|진땀|뽀뽀|미소|빙글|재채기|콧방울|메롱|활짝|장난|키스|무표정|놀람'),
- words('なし|金髪|リーゼント|七三分け|アフロ|キャップ|中折れ帽|ニット帽|猫耳|リボン|ヘッドホン|コック帽|はちまき|ティアラ|バンダナ|ロング|ボブ|お団子|三つ編み|ツインテール|外ハネ|ポニーテール|ウェーブ|ベリーショート|センター分け|カーリー|まとめ髪','None|Blond|Pompadour|Side part|Afro|Cap|Fedora|Beanie|Cat ears|Bow|Headset|Chef|Headband|Tiara|Bandana|Long|Bob|Double buns|Braids|Pigtails|Flipped ends|Ponytail|Waves|Crop|Center part|Curly|Updo','없음|금발|리젠트|가르마|아프로|야구모자|중절모|비니|고양이 귀|리본|헤드폰|요리사|머리띠|티아라|반다나|긴 생머리|단발|양갈래 번|땋은 머리|트윈테일|바깥 컬|포니테일|웨이브|짧은 머리|가르마|곱슬|올림머리'),
- words('なし|サングラス|丸眼鏡|鼻眼鏡|赤い眼鏡|紫レンズ|片眼鏡|眼帯','None|Shades|Round|Disguise|Red frames|Violet|Monocle|Eye patch','없음|선글라스|동그란 안경|코안경|빨간 안경|보라 렌즈|외알안경|안대'),
- words('なし|マスク|口ひげ|無精ひげ|赤リップ|蝶ネクタイ|赤鼻|マフラー|仙人ひげ|桃色ツヤ|ワイン|コーラル|ベリー|プラム','None|Mask|Moustache|Stubble|Red lips|Bow tie|Red nose|Scarf|Sage beard|Pink gloss|Wine|Coral|Berry|Plum','없음|마스크|콧수염|짧은 수염|레드 립|나비넥타이|빨간 코|목도리|신선 수염|핑크 글로스|와인|코랄|베리|플럼')]
+ words('なし|金髪|リーゼント|七三分け|アフロ|キャップ|中折れ帽|ニット帽|猫耳|リボン|ヘッドホン|コック帽|はちまき|ティアラ|バンダナ|ロング|ボブ|お団子|三つ編み|ツインテール|外ハネ|ポニーテール|ウェーブ|ベリーショート|センター分け|カーリー|まとめ髪|ドレッド|編み込み|パーマ|姫カット|モヒカン|花飾り|探偵|画家|研究者|スポーツ選手|犬|うさぎ|キツネ|パンダ|妖精|魔法使い|天使|悪魔','None|Blond|Pompadour|Side part|Afro|Cap|Fedora|Beanie|Cat ears|Bow|Headset|Chef|Headband|Tiara|Bandana|Long|Bob|Double buns|Braids|Pigtails|Flipped ends|Ponytail|Waves|Crop|Center part|Curly|Updo|Locs|Crown braid|Perm|Hime cut|Mohawk|Flowers|Detective|Artist|Scientist|Athlete|Dog|Rabbit|Fox|Panda|Fairy|Wizard|Angel|Devil','없음|금발|리젠트|가르마|아프로|야구모자|중절모|비니|고양이 귀|리본|헤드폰|요리사|머리띠|티아라|반다나|긴 생머리|단발|양갈래 번|땋은 머리|트윈테일|바깥 컬|포니테일|웨이브|짧은 머리|가르마|곱슬|올림머리|드레드|땋은 왕관|펌|히메컷|모히칸|꽃장식|탐정|화가|과학자|운동선수|강아지|토끼|여우|판다|요정|마법사|천사|악마'),
+ words('なし|サングラス|丸眼鏡|鼻眼鏡|赤い眼鏡|紫レンズ|片眼鏡|眼帯|イヤリング|ピアス','None|Shades|Round|Disguise|Red frames|Violet|Monocle|Eye patch|Hoops|Studs','없음|선글라스|동그란 안경|코안경|빨간 안경|보라 렌즈|외알안경|안대|링 귀걸이|피어싱'),
+ words('なし|マスク|口ひげ|無精ひげ|赤リップ|蝶ネクタイ|赤鼻|マフラー|仙人ひげ|桃色ツヤ|ワイン|コーラル|ベリー|プラム|ネックレス','None|Mask|Moustache|Stubble|Red lips|Bow tie|Red nose|Scarf|Sage beard|Pink gloss|Wine|Coral|Berry|Plum|Necklace','없음|마스크|콧수염|짧은 수염|레드 립|나비넥타이|빨간 코|목도리|신선 수염|핑크 글로스|와인|코랄|베리|플럼|목걸이')]
  names.push(
  words('自然体|人見知り|元気いっぱい|いたずらっ子|負けず嫌い|自信家|のんびり|好奇心旺盛|おっとり','Natural|Shy|Energetic|Playful|Competitive|Confident|Laid-back|Curious|Gentle','자연스럽게|낯가림|활발함|장난꾸러기|승부욕|자신만만|느긋함|호기심|온화함'),
  words('素顔|きらめき|澄んだ瞳|切れ長|たれ目|猫の瞳|点目|ハート|白目|ジト目|バツ目|ドット絵|優しい瞳|つり目|うるみ目|短いまつ毛|長いまつ毛|主人公|熱血|まんまる|冷静|闘志|栗色|オッドアイ|笑い目|ふくろう|涙目|ロボット|ぐるぐる|三日月','Natural|Sparkle|Clear blue|Sharp|Soft|Cat eyes|Dots|Hearts|Wide|Deadpan|Crosses|Pixel|Downturned|Upturned|Dewy|Short lashes|Long lashes|Hero|Fired up|Round|Stoic|Fighter|Chestnut|Two-tone|Smiling|Owl|Tears|Robot|Spiral|Crescent','기본|반짝임|맑은 눈|날카로운 눈|처진 눈|고양이|점눈|하트|흰자|반쯤 감기|엑스|픽셀|순한 눈|올라간 눈|촉촉한 눈|짧은 속눈썹|긴 속눈썹|주인공|열혈|동그란 눈|냉정|투지|밤색|오드아이|눈웃음|부엉이|눈물|로봇|빙글|초승달'),
@@ -3019,10 +3019,13 @@ function samples(){
     [t('視線と力強さ','Gaze & energy','시선과 힘'),[17,18,19,20,21,6]],
     [t('動物とデザイン','Animals & designs','동물과 디자인'),[5,25,11,27,28,29]]
    ]:tab===1?[
-    [t('髪型','Hairstyles','머리 모양'),[0,16,15,24,22,1,17,18,19,21,20,26,23,3,25,2,4]],
-    [t('帽子と小物','Hats & accessories','모자와 소품'),[5,6,7,8,9,10,11,12,13,14]]
+    [t('髪型','Hairstyles','머리 모양'),[0,16,15,24,22,1,17,18,19,21,20,26,23,3,25,2,4,27,28,29,30,31]],
+    [t('帽子と小物','Hats & accessories','모자와 소품'),[5,6,7,9,10,12,13,14,32]],
+    [t('職業・趣味','Roles & hobbies','직업과 취미'),[11,33,34,35,36]],
+    [t('動物','Animals','동물'),[8,37,38,39,40]],
+    [t('ファンタジー','Fantasy','판타지'),[41,42,43,44]]
    ]:[
-    [t('ひげ・小物','Beards & accessories','수염과 소품'),[0,2,3,8,1,5,6,7]],
+    [t('ひげ・小物','Beards & accessories','수염과 소품'),[0,2,3,8,1,5,6,7,14]],
     [t('口紅','Lipstick','립스틱'),[4,9,10,11,12,13]]
    ]
    for(const [label,ids] of sets){
@@ -3037,7 +3040,7 @@ function samples(){
   update();root.parentElement.scrollTop=0
  }
  for(const i of [0,4,5,6,7,8,1,2,3])add(nav,'button',tabs[i]).onclick=()=>show(i)
- shuffle.onclick=()=>{active.forEach((_,i)=>active[i]=Math.floor(Math.random()*(i?names[i+1].length:sections.flat().length)));category.selectedIndex=0;show(tab)}
+ shuffle.onclick=()=>{active.splice(0,active.length,...randomCostume());category.selectedIndex=0;show(tab)}
  reset.onclick=()=>{active.fill(0,1);update()}
  show(0)
  let last=0
