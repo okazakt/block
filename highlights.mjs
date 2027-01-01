@@ -703,7 +703,7 @@ export function movieButton(clips,options,restart=0,sound){
  button.id='highlights'
  button.textContent='▶ '+tr(kids?'どうがを みる':'ダイジェスト動画','Highlights','하이라이트 영상')
  const note=document.createElement('small')
- note.textContent=tr(kids?'プレイどうがを ほぞんできるよ。タイトルに もどったり、もういちど あそんだりすると ほぞんできなくなるよ。':'プレイ動画が保存できます。結果画面を離れると、このプレイ動画は保存できなくなります。','Save your gameplay video here. You can’t save it after retrying or returning to the title.','플레이 영상을 저장할 수 있어요. 다시 도전하거나 타이틀로 돌아가면 저장할 수 없어요.')
+ note.textContent=tr(kids?'プレイどうがを ほぞんできるよ。タイトルに もどったり、もういちど あそんだりすると ほぞんできなくなるよ。':'プレイ動画が保存できます。再挑戦やタイトルに戻った後は保存できません。','Save your gameplay video here. You can’t save it after retrying or returning to the title.','플레이 영상을 저장할 수 있어요. 다시 도전하거나 타이틀로 돌아가면 저장할 수 없어요.')
  button.append(note)
  button.onclick=()=>{
   const dialog=document.createElement('dialog')

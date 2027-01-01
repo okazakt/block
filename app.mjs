@@ -1450,7 +1450,7 @@ function reserve(){
 }
 const skip=$('skip')
 function canSkip(){
- return active&&!reviewing&&preview?.pos?.y>=0&&!pending.length&&(!lesson||lesson.kind==='skip')
+ return active&&!supports.length&&!reviewing&&preview?.pos?.y>=0&&!pending.length&&(!lesson||lesson.kind==='skip')
 }
 skip.onclick=()=>{
  if(!canSkip())return
@@ -2187,6 +2187,18 @@ function advance(now){
  if(battle&&elapsed>=limit)turnEnd()
 }
 function simulate(dt){
+  // The frame loop splits at each reveal boundary. Keep overlapping reveals
+  // on one pause, with no catch-up drop when the last face disappears.
+  if(supports.length){
+   due+=dt
+   while(supports.length&&supports[0].until<=elapsed)supports.shift()
+   if(!supports.length){
+    step(blocks,0,0)
+    aim()
+    recordFrame(true)
+   }
+   return
+  }
   // Keep the existing fraction of the countdown when the board changes.
   const factor=crowdFactor(blocks.length)
   if(!manualSpeed()&&!rail.classList.contains("critical"))due+=dt*(1-1/factor)
@@ -2202,11 +2214,7 @@ function simulate(dt){
     if(tile.landed)sound.cue('land')
    }
   }
-  if(supports.length&&supports[0].until<=elapsed){
-   while(supports.length&&supports[0].until<=elapsed)supports.shift()
-   aim()
-   recordFrame(true)
-  }else if(moving&&preview&&(entryCount(preview.h)!==preview.entryCount||blocks.every(b=>b.rest)))aim()
+  if(moving&&preview&&(entryCount(preview.h)!==preview.entryCount||blocks.every(b=>b.rest)))aim()
   if(moving&&over&&blocks.every(t=>t.rest))dangerDirty=true
   updateDanger(over)
   // Extra words use the normal deck and entry checks, with a separate timer.
@@ -2611,8 +2619,7 @@ function gifts(){
   el.textContent=title;el.onclick=action;hub.append(el)
  }
  button(wording('🎁 パーツガチャ','🎁 Part draw','🎁 파츠 뽑기')+' × '+data.drawQueue.length,()=>{
-  popup(giftTitle,'<div id="drawScreen"></div>',{'戻る':gifts})
-  $('drawScreen').append(effectReward())
+  openDraw(gifts)
  })
  button(wording('表情と着せ替え','Face studio','표정과 꾸미기'),samples)
  const hint=document.createElement('small')
@@ -2638,12 +2645,31 @@ function syncEffects(){
  giftBadge()
  return state
 }
+function openDraw(back){
+ popup(giftTitle,'<div id="drawScreen"></div>',{'戻る':back})
+ $('drawScreen').append(effectReward())
+}
+function resultDraw(button){
+ const body=modal.querySelector('.popupBody')
+ const offset=body.scrollTop
+ const nodes=[...modal.children]
+ const restoreResult=()=>{
+  modal.removeEventListener('cancel',cancel)
+  modal.replaceChildren(...nodes)
+  button.classList.toggle('pending',data.drawQueue.length>0)
+  button.focus({preventScroll:true})
+  body.scrollTop=offset
+ }
+ function cancel(e){e.preventDefault();restoreResult()}
+ modal.addEventListener('cancel',cancel)
+ openDraw(restoreResult)
+}
 function effectReward(){
  const {values,earned}=syncEffects()
  save()
  const t=wording
  const labels=t(['最高レベル','語彙の拡大','短期記憶','中期記憶','長期記憶','記憶の定着','総合育成'],['Top level','Vocabulary','Short-term','Mid-term','Long-term','Retention','Total levels'],['최고 레벨','어휘 확장','단기 기억','중기 기억','장기 기억','기억 정착','레벨 합계'])
- const {label:partName,tabs}=partLabels()
+ const {label:partName,tabs,categoryName}=partLabels()
  const w=wardrobe(data)
  const panel=document.createElement('div')
  panel.className='effectReward'
@@ -2684,7 +2710,9 @@ function effectReward(){
      const {rank,slot,id}=effect,look=baseLook()
      look[slot]=id
 
-     add(card,'strong',rarities[rank]+' · '+tabs[slot]+' · '+partName(slot,id))
+     add(card,'small',[tabs[slot],categoryName(slot,id)].filter(Boolean).join(' › '))
+     add(card,'strong',partName(slot,id))
+     add(card,'small',rarities[rank])
      const canvas=add(card,'canvas')
      canvas.width=368;canvas.height=104
      const g=canvas.getContext('2d')
@@ -2746,7 +2774,12 @@ function finish(title='ゲームオーバー'){
  const notice=document.createElement('div')
  notice.className='effectReward'
  const n=sessionStudy.draws
- notice.textContent=wording('🎁 今回の獲得 · ガチャ '+n+'回','🎁 Draws earned · '+n,'🎁 이번에 획득한 뽑기 · '+n)
+ const drawButton=document.createElement('button')
+ drawButton.className='resultDraw'
+ drawButton.classList.toggle('pending',data.drawQueue.length>0)
+ drawButton.onclick=()=>resultDraw(drawButton)
+ notice.append(drawButton)
+ drawButton.textContent=wording('🎁 今回の獲得 · ガチャ '+n+'回','🎁 Draws earned · '+n,'🎁 이번에 획득한 뽑기 · '+n)
  modal.querySelector('.resultPreset').after(notice)
  drawTutorial(notice)
  const invite=friendButton()
@@ -2994,13 +3027,30 @@ function partLabels(){
   ...Array.from({length:3},(_,r)=>Array.from({length:6},(_,i)=>6*r+i).filter(Boolean))
  ]
  const faceName=id=>id<24?names[0][id%6]:id<48?names[1][id-24]:extra[id-48]
- return {names,tabs,groups,sections,label:(k,i)=>k?names[k+1][i]:faceName(i),faceName}
+ const categories=tab=>![1,3,5].includes(tab)?[]:tab===5?[
+    [t('形と色','Shape & color','모양과 색'),[0,22,2,3,4,23]],
+    [t('表情としぐさ','Expressions','표정'),[24,9,8,26,7,10]],
+    [t('光とまつ毛','Light & lashes','빛과 속눈썹'),[1,12,13,14,15,16]],
+    [t('視線と力強さ','Gaze & energy','시선과 힘'),[17,18,19,20,21,6]],
+    [t('動物とデザイン','Animals & designs','동물과 디자인'),[5,25,11,27,28,29]]
+   ]:tab===1?[
+    [t('髪型','Hairstyles','머리 모양'),[0,16,15,24,22,1,17,18,19,21,20,26,23,3,25,2,4,27,28,29,30,31]],
+    [t('帽子と小物','Hats & accessories','모자와 소품'),[5,6,7,9,10,12,13,14,32]],
+    [t('職業・趣味','Roles & hobbies','직업과 취미'),[11,33,34,35,36]],
+    [t('動物','Animals','동물'),[8,37,38,39,40]],
+    [t('ファンタジー','Fantasy','판타지'),[41,42,43,44]]
+   ]:[
+    [t('ひげ・小物','Beards & accessories','수염과 소품'),[0,2,3,8,1,5,6,7]],
+    [t('口紅','Lipstick','립스틱'),[4,9,10,11,12,13]]
+   ]
+ const categoryName=(slot,id)=>slot?categories(slot).find(([,ids])=>ids.includes(id))?.[0]:groups[sections.findIndex(ids=>ids.includes(id))]
+ return {names,tabs,groups,sections,categories,categoryName,label:(k,i)=>k?names[k+1][i]:faceName(i),faceName}
 }
 function samples(){
  const t=wording
  popup(t('表情と着せ替え','Face studio','표정과 꾸미기'),'<div id="studio"></div><div id="samples"></div>',{'戻る':gifts})
  const root=$('samples'),studio=$('studio')
- const {names,tabs,groups,sections,faceName}=partLabels()
+ const {names,tabs,groups,sections,categories,faceName}=partLabels()
  const w=wardrobe(data),active=w.slots.find(Array.isArray)?.slice()||baseLook(),tiles=[]
  const add=(parent,tag,text='')=>{const el=document.createElement(tag);el.textContent=text;parent.append(el);return el}
  function canvas(parent){
@@ -3083,22 +3133,7 @@ function samples(){
    const settings=add(root,'article');settings.id='fxPicker'
    favorites(settings)
   }else if(tab===5||tab===3||tab===1){
-   const sets=tab===5?[
-    [t('形と色','Shape & color','모양과 색'),[0,22,2,3,4,23]],
-    [t('表情としぐさ','Expressions','표정'),[24,9,8,26,7,10]],
-    [t('光とまつ毛','Light & lashes','빛과 속눈썹'),[1,12,13,14,15,16]],
-    [t('視線と力強さ','Gaze & energy','시선과 힘'),[17,18,19,20,21,6]],
-    [t('動物とデザイン','Animals & designs','동물과 디자인'),[5,25,11,27,28,29]]
-   ]:tab===1?[
-    [t('髪型','Hairstyles','머리 모양'),[0,16,15,24,22,1,17,18,19,21,20,26,23,3,25,2,4,27,28,29,30,31]],
-    [t('帽子と小物','Hats & accessories','모자와 소품'),[5,6,7,9,10,12,13,14,32]],
-    [t('職業・趣味','Roles & hobbies','직업과 취미'),[11,33,34,35,36]],
-    [t('動物','Animals','동물'),[8,37,38,39,40]],
-    [t('ファンタジー','Fantasy','판타지'),[41,42,43,44]]
-   ]:[
-    [t('ひげ・小物','Beards & accessories','수염과 소품'),[0,2,3,8,1,5,6,7]],
-    [t('口紅','Lipstick','립스틱'),[4,9,10,11,12,13]]
-   ]
+   const sets=categories(tab)
    for(const [label,ids] of sets){
     add(root,'b',label);grid(ids.map(id=>names[tab+1][id]),ids)
    }
@@ -3136,9 +3171,16 @@ function samples(){
 // Use the same list for touch, mouse and keyboard while retaining each
 // control's existing values, disabled states and input/change handlers.
 // Dialog autofocus can trigger :focus-visible even after a tap.
-for(const event of ['pointerdown','touchstart','mousedown','keydown']){
- document.addEventListener(event,()=>document.documentElement.classList.toggle('pointerMode',event!=='keydown'),{capture:true,passive:true})
+const clearKeyboardMode=()=>document.documentElement.classList.remove('keyboardMode')
+for(const event of ['pointerdown','touchstart','mousedown','visibilitychange']){
+ document.addEventListener(event,clearKeyboardMode,{capture:true,passive:true})
 }
+window.addEventListener('blur',clearKeyboardMode)
+window.addEventListener('pagehide',clearKeyboardMode)
+document.addEventListener('keydown',e=>{
+ if(['Tab','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Home','End','PageUp','PageDown'].includes(e.key))
+  document.documentElement.classList.add('keyboardMode')
+},true)
 function gameOptions(select){
  if(select.disabled||!select.isConnected||document.querySelector('#gameOptions'))return
  const dialog=document.createElement('dialog')
