@@ -535,3 +535,6 @@ header [data-gain]::after{content:attr(data-gain);position:absolute;top:0;left:5
 .memoryGrid div{background:#f6faff;color:#52617d;padding:4px 0;border-radius:7px;font-size:11px}
 .memoryGrid .filled{background:#fff;border-bottom:3px solid #288359;color:var(--ink)}
 .memoryGrid b{display:block;font-size:16px}
+#practiceRules{margin:14px 0;padding-top:12px;border-top:1px solid #afc4df}
+#practiceRules label{padding:5px 0;gap:5px;text-align:left;font-size:13px}
+#practiceRules select{width:48%;min-width:0;background:#fffdf3;border:2px solid var(--ink);border-radius:8px;color:var(--ink);font:inherit;padding:6px 2px}

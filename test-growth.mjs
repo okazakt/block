@@ -69,7 +69,7 @@ assert.equal(dueWord(queue,[],start+retryDelay),word)
 flagMiss(miss,stats,miss.checkAt+50,start)
 assert.equal(stats.level,7)
 flagMiss(miss,stats,miss.checkAt,miss.checkAt)
-assert.deepEqual(stats,{level:5,percent:0})
+assert.deepEqual(stats,{level:5,percent:0,carry:0})
 flagMiss(miss,stats,miss.checkAt,miss.checkAt)
 assert.equal(stats.level,2)
 flagMiss(miss,stats,miss.checkAt,miss.checkAt)
@@ -120,3 +120,44 @@ const totals=combineTargets([{date,promoted:2,demoted:0}],[{date,promoted:4,demo
 assert.equal(totals[0].promoted,6)
 assert.equal(totals[0].demoted,1)
 assert.equal(series([{date}],'day',new Date(date+'T12:00:00')).at(-1).promoted,undefined)
+
+import {practiceRules,beginnerStart,beginnerAttempt,beginnerDraw,beginnerPool,beginnerPressure} from './engine.mjs'
+assert.equal(nextReview({level:1,success:start},null,25),start+15000)
+assert.equal(nextReview({level:1,success:start},null,50),start+10000)
+assert.equal(nextReview(null,{result:'ng',time:start},50),start+180000)
+let saved={level:8,success:start}
+for(let i=1;i<=6;i++){
+ const now=start+i*3600000
+ saved={...growthStep(saved,now),success:now}
+ if(i===3)assert.equal(saved.percent,50)
+}
+assert.equal(saved.level,9)
+assert.equal(practiceRules({copies:0,width:20}).copies,4)
+const demo=[[],[]]
+for(let i=0;i<20;i++){
+ const sides=[0,1].map(lang=>({sense:'s'+i,lang,ban:new Set()}))
+ for(const v of sides){v.links=new Set([sides[1-v.lang]]);demo[v.lang].push(v)}
+}
+const choose=words=>words[0]
+for(const cap of [1,2,3,4,5,6]){
+ const state=beginnerStart(demo,choose,undefined,practiceRules({copies:cap,width:1}))
+ const active=beginnerPool(demo,state),board=[]
+ for(let i=0;i<cap;i++){
+  const v=beginnerDraw(active,board,state,0)
+  assert(v)
+  board.push({v,mate:{v:active[1][0]}},{v:active[1][0],mate:{v}})
+ }
+ assert.equal(beginnerDraw(active,board,state,0),null)
+ const first=state.focus[0]
+ for(let i=0;i<2;i++)beginnerAttempt(state,first,demo,choose,true)
+ assert.notEqual(state.focus[0],first)
+}
+for(const pace of ['fast','normal','slow']){
+ const state=beginnerStart(demo,choose,undefined,practiceRules({adaptive:false,width:3,pace}))
+ beginnerPressure(state,.9)
+ assert(!state.crowded)
+ for(const id of ['s0','s1','s0'])beginnerAttempt(state,id,demo,choose)
+ assert.equal(state.memory.s0.mastered,pace==='fast')
+ for(let i=0;i<2;i++)beginnerAttempt(state,null,demo,choose,false,['s1'])
+ assert.equal(state.limit,3)
+}
