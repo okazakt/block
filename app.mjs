@@ -2958,16 +2958,16 @@ function samples(){
  const names=[
  words('ウインク|右上を見る|横目|眠そう|得意げ|大笑い','Wink|Look up|Glance|Sleepy|Smirk|Laugh','윙크|위 보기|곁눈질|졸림|으쓱|웃음'),
  words('すやすや|あくび|ぽろり|うたた寝|大泣き|うれし涙|悔し泣き|うるうる|ぷんぷん|青ざめる|震える|ふくれ顔|冷や汗|投げキス|にっこり|ぐるぐる|くしゃみ|鼻ちょうちん|ぺろり|歯見せ|お茶目|キス|無表情|びっくり','Asleep|Yawn|Tear|Nap|Sob|Joy|Frustrated|Teary|Angry|Dread|Shiver|Pout|Nervous|Pucker|Smile|Dizzy|Sneeze|Bubble|Tongue|Grin|Cheeky|Kiss|Blank|Shock','쿨쿨|하품|눈물|낮잠|엉엉|감격|분함|글썽|화남|창백|덜덜|뾰로통|진땀|뽀뽀|미소|빙글|재채기|콧방울|메롱|활짝|장난|키스|무표정|놀람'),
- words('なし|金髪|リーゼント|七三分け|アフロ|キャップ|中折れ帽|ニット帽|猫耳|リボン|ヘッドホン|コック帽|はちまき','None|Blond|Pompadour|Side part|Afro|Cap|Fedora|Beanie|Cat ears|Bow|Headset|Chef|Band','없음|금발|리젠트|가르마|아프로|야구모자|중절모|비니|고양이 귀|리본|헤드폰|요리사|머리띠'),
- words('なし|サングラス|丸眼鏡|鼻眼鏡|赤い眼鏡|まつ毛|片眼鏡|眼帯|チーク','None|Shades|Round|Disguise|Red frames|Lashes|Monocle|Eye patch|Blush','없음|선글라스|동그란 안경|코안경|빨간 안경|속눈썹|외알안경|안대|볼터치'),
- words('なし|マスク|口ひげ|あごひげ|口紅|そばかす|蝶ネクタイ|赤鼻|マフラー','None|Mask|Moustache|Beard|Lipstick|Freckles|Bow tie|Red nose|Scarf','없음|마스크|콧수염|턱수염|립스틱|주근깨|나비넥타이|빨간 코|목도리')]
+ words('なし|金髪|リーゼント|七三分け|アフロ|キャップ|中折れ帽|ニット帽|猫耳|リボン|ヘッドホン|コック帽|はちまき|ティアラ|バンダナ','None|Blond|Pompadour|Side part|Afro|Cap|Fedora|Beanie|Cat ears|Bow|Headset|Chef|Headband|Tiara|Bandana','없음|금발|리젠트|가르마|아프로|야구모자|중절모|비니|고양이 귀|리본|헤드폰|요리사|머리띠|티아라|반다나'),
+ words('なし|サングラス|丸眼鏡|鼻眼鏡|赤い眼鏡|紫レンズ|片眼鏡|眼帯|チーク','None|Shades|Round|Disguise|Red frames|Violet|Monocle|Eye patch|Blush','없음|선글라스|동그란 안경|코안경|빨간 안경|보라 렌즈|외알안경|안대|볼터치'),
+ words('なし|マスク|口ひげ|無精ひげ|赤リップ|そばかす|蝶ネクタイ|赤鼻|マフラー|仙人ひげ|桃色ツヤ|ワイン|コーラル|ハート|プラム','None|Mask|Moustache|Stubble|Red lips|Freckles|Bow tie|Red nose|Scarf|Sage beard|Pink gloss|Wine|Coral|Heart|Plum','없음|마스크|콧수염|짧은 수염|레드 립|주근깨|나비넥타이|빨간 코|목도리|신선 수염|핑크 글로스|와인|코랄|하트|플럼')]
  names.push(
  words('自然体|人見知り|元気いっぱい|いたずらっ子|負けず嫌い|自信家|のんびり|好奇心旺盛|おっとり','Natural|Shy|Energetic|Playful|Competitive|Confident|Laid-back|Curious|Gentle','자연스럽게|낯가림|활발함|장난꾸러기|승부욕|자신만만|느긋함|호기심|온화함'),
- words('素顔|少女漫画|澄んだ瞳|切れ長|たれ目|猫の瞳|点目|ハート|白目|ジト目|バツ目|ドット絵','Natural|Manga|Clear blue|Sharp|Soft|Cat eyes|Dots|Hearts|Wide|Deadpan|Crosses|Pixel','기본|순정 만화|맑은 눈|날카로운 눈|처진 눈|고양이|점눈|하트|흰자|반쯤 감기|엑스|픽셀'),
- words('なし|ナチュラル|ボリューム|上下まつ毛|プラム','None|Natural|Volume|Top & bottom|Plum','없음|자연스럽게|풍성하게|위아래|자두색'),
+ words('素顔|少女漫画|澄んだ瞳|切れ長|たれ目|猫の瞳|点目|ハート|白目|ジト目|バツ目|ドット絵|たれ目|つり目|うるみ目|短いまつ毛|長いまつ毛|主人公|熱血|まんまる|冷静|闘志','Natural|Manga|Clear blue|Sharp|Soft|Cat eyes|Dots|Hearts|Wide|Deadpan|Crosses|Pixel|Downturned|Upturned|Dewy|Short lashes|Long lashes|Hero|Fired up|Round|Stoic|Fighter','기본|순정 만화|맑은 눈|날카로운 눈|처진 눈|고양이|점눈|하트|흰자|반쯤 감기|엑스|픽셀|처진 눈|올라간 눈|촉촉한 눈|짧은 속눈썹|긴 속눈썹|주인공|열혈|동그란 눈|냉정|투지'),
+ words('なし|平行眉|太眉|アーチ眉|プラム|困り眉|きりっと','None|Straight|Bold|Arched|Plum|Worried|Sharp','없음|일자|굵은 눈썹|아치|자두색|팔자|강렬함'),
  words('なし|ライラック|ローズ|ブルー|ブラウン|スモーキー|ミント','None|Lilac|Rose|Blue|Brown|Smoky|Mint','없음|라일락|로즈|파랑|갈색|스모키|민트'),
  words('なし|ふんわり|照れ線|ハート|オレンジ|そばかす','None|Soft pink|Blush lines|Hearts|Orange|Freckles','없음|연분홍|빗금|하트|주황|주근깨'))
- const tabs=words('表情|髪・帽子|眼鏡など|口元|性格|瞳|まつ毛|シャドウ|チーク','Face|Hair|Glasses|Mouth|Personality|Eyes|Lashes|Shadow|Blush','표정|머리|안경 등|입|성격|눈|속눈썹|섀도|볼터치')
+ const tabs=words('表情|髪・帽子|眼鏡など|口元|性格|瞳|眉毛|シャドウ|チーク','Face|Hair|Glasses|Mouth|Personality|Eyes|Brows|Shadow|Blush','표정|머리|안경 등|입|성격|눈|눈썹|섀도|볼터치')
  const groups=words('いつもの顔|喜びと達成感|思いやりと照れ|好奇心と思考|不満と反発|悲しみと不安|驚きと遊び心|休息と体調|幼い・素直|元気・照れ屋|大人・クール|年配・穏やか','Everyday|Joy & achievement|Connection|Curiosity & thought|Frustration|Sadness & worry|Surprise & play|Rest & health|Little ones|Lively|Cool|Gentle elders','일상|기쁨과 성취|교감|호기심과 생각|불만과 반발|슬픔과 불안|놀람과 장난|휴식과 컨디션|어린아이|장난꾸러기|차분한 어른|온화한 어르신')
  const extra=words('すまし顔|ほほえみ|ほっと一息|満ち足りた顔|きょろきょろ|わくわく|大はしゃぎ|誇らしい|やった！|はにかみ|見守る|気づかう|ありがとう|大好き|気まずい|なになに？|迷い中|ひらめき|負けない|集中|見とれる|苦手！|うんざり|本当かな？','Calm|Smile|Relief|Content|Looking|Eager|Excited|Proud|Victory|Shy|Caring|Concern|Thanks|Love|Awkward|Curious|Unsure|Idea|Grit|Focused|Awe|Disgust|Fed up|Doubt','담담|미소|안도|만족|두리번|기대|신남|뿌듯|해냈다|수줍음|다정함|걱정|고마움|사랑|어색함|호기심|망설임|번뜩임|투지|집중|감탄|질색|지루함|의심')
  // Keep the existing codes stable independently of presentation order.
@@ -3011,7 +3011,19 @@ function samples(){
     tiles.push({g,i,card})
    })
   }
-  if(tab)grid(names[tab+1])
+  if(tab===5||tab===3){
+   const sets=tab===5?[
+    [t('少女漫画風','Shōjo manga','순정 만화풍'),[1,12,13,14,15,16]],
+    [t('少年漫画風','Shōnen manga','소년 만화풍'),[17,18,19,20,21]],
+    [t('その他の瞳','Other eyes','다른 눈'),[0,2,3,4,5,6,7,8,9,10,11]]
+   ]:[
+    [t('ひげ・小物','Beards & accessories','수염과 소품'),[0,2,3,9,1,5,6,7,8]],
+    [t('口紅','Lipstick','립스틱'),[4,10,11,12,13,14]]
+   ]
+   for(const [label,ids] of sets){
+    add(root,'b',label);grid(ids.map(id=>names[tab+1][id]),ids)
+   }
+  }else if(tab)grid(names[tab+1])
   else groups.forEach((label,r)=>{
    if(category.selectedIndex&&category.selectedIndex!==r+1)return
    add(root,'b',label)
