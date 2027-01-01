@@ -1,4 +1,4 @@
-import {randomCostume,costume,effectPool,drawEffect,goals,rarity,rarities,rewardState,bestLevel,courseBadge,memoryState,memoryList,studyPool,nextReview,flagMiss,dueWord,recallWeight,growthStep,growthTime,drawGrowth} from './growth.mjs'
+import {rewardHats,randomCostume,costume,effectPool,drawEffect,goals,rarity,rarities,rewardState,bestLevel,courseBadge,memoryState,memoryList,studyPool,nextReview,flagMiss,dueWord,recallWeight,growthStep,growthTime,drawGrowth} from './growth.mjs'
 import {fireTime,fireworks} from './fireworks.mjs'
 import {preview as testEnvironment,storagePrefix} from './environment.mjs'
 import {appearance,appearancePanel,paintTheme} from './appearance.mjs'
@@ -1816,7 +1816,8 @@ function select(b,event){
  if(growth&&sessionStudy){
   // Store the chosen animation on the replay event, not in a global renderer.
   const pool=sessionStudy.pool??=effectPool(data.effectIds,data.effectSettings)
-  if(pool.length){
+  if(data.studioLook)growth.look=data.studioLook.slice()
+  else if(pool.length){
    const first=Math.floor(Math.random()*pool.length)
    growth.effect=pool[first]
    if(pool.length>1)growth.partner=pool[(first+1+Math.floor(Math.random()*(pool.length-1)))%pool.length]
@@ -2529,19 +2530,12 @@ function reportPlay(outcome){
   quick_count:sessionStudy.quick,recovered_count:improved,new_count:first,
   seen_pct:Math.round(100*seen/total),independent_pct:Math.round(100*independent/total)})
 }
-const effectNames=()=>wording(['ほしのまなざし','ハートの笑顔','天使のつばさ','虹のフィナーレ'],['Starry Eyes','Heart Smile','Angel Wings','Rainbow Finale'],['별빛 눈동자','하트 미소','천사의 날개','무지개 피날레'])
-function effectLabel(id){
- if(id<=4)return wording('基本','Classic','기본')
- const n=Math.floor((id-5)/4)
- const palette=wording(['レモン','ミント','ピンク','水色','ライラック'],['Lemon','Mint','Pink','Sky','Lilac'],['레몬','민트','분홍','하늘','라일락'])
- const style=wording(['粒','泡','雨','波','帯','紙吹雪','流れ星'],['Drops','Bubbles','Rain','Wave','Bands','Confetti','Trail'],['알갱이','거품','비','파도','띠','꽃가루','꼬리'])
- return palette[n%5]+' '+style[Math.floor(n/5)]
-}
-function effectSettings(){
+const hairNames=()=>wording('なし|金髪|リーゼント|七三分け|アフロ|キャップ|中折れ帽|ニット帽|猫耳|リボン|ヘッドホン|コック帽|はちまき|ティアラ|バンダナ|ロング|ボブ|お団子|三つ編み|ツインテール|外ハネ|ポニーテール|ウェーブ|ベリーショート|センター分け|カーリー|まとめ髪|ドレッド|編み込み|パーマ|姫カット|モヒカン|花飾り|探偵|画家|研究者|スポーツ選手|犬|うさぎ|キツネ|パンダ|妖精|魔法使い|天使|悪魔','None|Blond|Pompadour|Side part|Afro|Cap|Fedora|Beanie|Cat ears|Bow|Headset|Chef|Headband|Tiara|Bandana|Long|Bob|Double buns|Braids|Pigtails|Flipped ends|Ponytail|Waves|Crop|Center part|Curly|Updo|Locs|Crown braid|Perm|Hime cut|Mohawk|Flowers|Detective|Artist|Scientist|Athlete|Dog|Rabbit|Fox|Panda|Fairy|Wizard|Angel|Devil','없음|금발|리젠트|가르마|아프로|야구모자|중절모|비니|고양이 귀|리본|헤드폰|요리사|머리띠|티아라|반다나|긴 생머리|단발|양갈래 번|땋은 머리|트윈테일|바깥 컬|포니테일|웨이브|짧은 머리|가르마|곱슬|올림머리|드레드|땋은 왕관|펌|히메컷|모히칸|꽃장식|탐정|화가|과학자|운동선수|강아지|토끼|여우|판다|요정|마법사|천사|악마').split('|')
+const effectNames=()=>wording(['きらめく星','ハート','虹','シャボン玉'],['Twinkling stars','Hearts','Rainbows','Bubbles'],['반짝이는 별','하트','무지개','비눗방울'])
+const effectLabel=id=>hairNames()[rewardHats[Math.floor((id-1)/4)]]
+function effectSettings(root,active){
  const t=wording
  const prefs=data.effectSettings??={custom:false,groups:{}}
- popup(t('消去演出の設定','Matching effects','블록 제거 연출'),'<div id="fxPicker"></div>',{'戻る':gifts})
- const root=$('fxPicker')
  function add(parent,tag,label=''){
   const node=document.createElement(tag)
   node.textContent=label;parent.append(node)
@@ -2554,6 +2548,17 @@ function effectSettings(){
   select.onchange=()=>{change(!!select.selectedIndex);save();update()}
   return select
  }
+ const use=add(root,'button',t('この組み合わせでプレイ','Use this look','이 조합으로 플레이'))
+ const random=add(root,'button',t('獲得済みからランダム','Shuffle unlocked looks','획득한 조합 무작위'))
+ const current=add(root,'small')
+ function status(){
+  current.textContent=data.studioLook?t('保存した組み合わせを使用中','Saved look active','저장한 조합 사용 중'):t('ランダムを使用中','Shuffle active','무작위 사용 중')
+  use.setAttribute('aria-pressed',!!data.studioLook)
+  random.setAttribute('aria-pressed',!data.studioLook)
+ }
+ use.onclick=()=>{data.studioLook=active.slice();save();status();update()}
+ random.onclick=()=>{delete data.studioLook;save();status();update()}
+ status()
  const all=t('全体ランダム','Random from all','전체 무작위')
  const mode=choice(root,[all,t('カテゴリ別','By category','카테고리별')],prefs.custom,v=>prefs.custom=v)
  mode.setAttribute('aria-label',t('表示方法','Selection mode','표시 방식'))
@@ -2601,7 +2606,8 @@ function effectSettings(){
   }
  }
  function update(){
-  groups.hidden=!prefs.custom||!data.effectIds.length
+  mode.hidden=count.hidden=!!data.studioLook
+  groups.hidden=!!data.studioLook||!prefs.custom||!data.effectIds.length
   const n=effectPool(data.effectIds,prefs).length
   count.textContent=!data.effectIds.length?t('ガチャで演出を獲得すると選べます','Unlock effects to choose them.','연출을 획득하면 선택할 수 있어요.'):n?t(n+'個からランダム','Random from '+n,n+'개 중 무작위'):t('通常の消去演出のみ','Base effect only','기본 연출만')
   for(const section of groups.querySelectorAll('.fxCategory'))section.refresh()
@@ -2627,8 +2633,7 @@ function gifts(){
   popup(giftTitle,'<div id="drawScreen"></div>',{'戻る':gifts})
   $('drawScreen').append(effectReward())
  })
- button(wording('消去演出の設定','Matching effects','블록 제거 연출'),effectSettings)
- if(testEnvironment||location.hostname==='127.0.0.1')button(wording('表情と着せ替え','Face studio','표정과 꾸미기'),samples)
+ button(wording('表情と着せ替え','Face studio','표정과 꾸미기'),samples)
 }
 
 function syncEffects(){
@@ -2958,7 +2963,7 @@ function samples(){
  const names=[
  words('ウインク|右上を見る|横目|眠そう|得意げ|大笑い','Wink|Look up|Glance|Sleepy|Smirk|Laugh','윙크|위 보기|곁눈질|졸림|으쓱|웃음'),
  words('すやすや|あくび|ぽろり|うたた寝|大泣き|うれし涙|悔し泣き|うるうる|ぷんぷん|青ざめる|震える|ふくれ顔|冷や汗|投げキス|にっこり|ぐるぐる|くしゃみ|鼻ちょうちん|ぺろり|歯見せ|お茶目|キス|無表情|びっくり','Asleep|Yawn|Tear|Nap|Sob|Joy|Frustrated|Teary|Angry|Dread|Shiver|Pout|Nervous|Pucker|Smile|Dizzy|Sneeze|Bubble|Tongue|Grin|Cheeky|Kiss|Blank|Shock','쿨쿨|하품|눈물|낮잠|엉엉|감격|분함|글썽|화남|창백|덜덜|뾰로통|진땀|뽀뽀|미소|빙글|재채기|콧방울|메롱|활짝|장난|키스|무표정|놀람'),
- words('なし|金髪|リーゼント|七三分け|アフロ|キャップ|中折れ帽|ニット帽|猫耳|リボン|ヘッドホン|コック帽|はちまき|ティアラ|バンダナ|ロング|ボブ|お団子|三つ編み|ツインテール|外ハネ|ポニーテール|ウェーブ|ベリーショート|センター分け|カーリー|まとめ髪|ドレッド|編み込み|パーマ|姫カット|モヒカン|花飾り|探偵|画家|研究者|スポーツ選手|犬|うさぎ|キツネ|パンダ|妖精|魔法使い|天使|悪魔','None|Blond|Pompadour|Side part|Afro|Cap|Fedora|Beanie|Cat ears|Bow|Headset|Chef|Headband|Tiara|Bandana|Long|Bob|Double buns|Braids|Pigtails|Flipped ends|Ponytail|Waves|Crop|Center part|Curly|Updo|Locs|Crown braid|Perm|Hime cut|Mohawk|Flowers|Detective|Artist|Scientist|Athlete|Dog|Rabbit|Fox|Panda|Fairy|Wizard|Angel|Devil','없음|금발|리젠트|가르마|아프로|야구모자|중절모|비니|고양이 귀|리본|헤드폰|요리사|머리띠|티아라|반다나|긴 생머리|단발|양갈래 번|땋은 머리|트윈테일|바깥 컬|포니테일|웨이브|짧은 머리|가르마|곱슬|올림머리|드레드|땋은 왕관|펌|히메컷|모히칸|꽃장식|탐정|화가|과학자|운동선수|강아지|토끼|여우|판다|요정|마법사|천사|악마'),
+ hairNames(),
  words('なし|サングラス|丸眼鏡|鼻眼鏡|赤い眼鏡|紫レンズ|片眼鏡|眼帯|イヤリング|ピアス','None|Shades|Round|Disguise|Red frames|Violet|Monocle|Eye patch|Hoops|Studs','없음|선글라스|동그란 안경|코안경|빨간 안경|보라 렌즈|외알안경|안대|링 귀걸이|피어싱'),
  words('なし|マスク|口ひげ|無精ひげ|赤リップ|蝶ネクタイ|赤鼻|マフラー|仙人ひげ|桃色ツヤ|ワイン|コーラル|ベリー|プラム|ネックレス','None|Mask|Moustache|Stubble|Red lips|Bow tie|Red nose|Scarf|Sage beard|Pink gloss|Wine|Coral|Berry|Plum|Necklace','없음|마스크|콧수염|짧은 수염|레드 립|나비넥타이|빨간 코|목도리|신선 수염|핑크 글로스|와인|코랄|베리|플럼|목걸이')]
  names.push(
@@ -2967,16 +2972,17 @@ function samples(){
  words('なし|平行眉|太眉|アーチ眉|プラム|困り眉|きりっと','None|Straight|Bold|Arched|Plum|Worried|Sharp','없음|일자|굵은 눈썹|아치|자두색|팔자|강렬함'),
  words('なし|ライラック|ローズ|ブルー|ブラウン|スモーキー|ミント','None|Lilac|Rose|Blue|Brown|Smoky|Mint','없음|라일락|로즈|파랑|갈색|스모키|민트'),
  words('なし|ふんわり|照れ線|ハート|オレンジ|そばかす','None|Soft pink|Blush lines|Hearts|Orange|Freckles','없음|연분홍|빗금|하트|주황|주근깨'))
- const tabs=words('表情|髪・帽子|眼鏡など|口元|性格|瞳|眉毛|シャドウ|チーク','Face|Hair|Glasses|Mouth|Personality|Eyes|Brows|Shadow|Blush','표정|머리|안경 등|입|성격|눈|눈썹|섀도|볼터치')
- const groups=words('いつもの顔|喜びと達成感|思いやりと照れ|好奇心と思考|不満と反発|悲しみと不安|驚きと遊び心|休息と体調|幼い・素直|元気・照れ屋|大人・クール|年配・穏やか','Everyday|Joy & achievement|Connection|Curiosity & thought|Frustration|Sadness & worry|Surprise & play|Rest & health|Little ones|Lively|Cool|Gentle elders','일상|기쁨과 성취|교감|호기심과 생각|불만과 반발|슬픔과 불안|놀람과 장난|휴식과 컨디션|어린아이|장난꾸러기|차분한 어른|온화한 어르신')
+ names.push(words('標準|ダークブラウン|ヘーゼル|グリーン|ブルー|グレー|バイオレット|ターコイズ|ピンク|ルビー|琥珀|オッドアイ|アイスブルー','Default|Brown|Hazel|Green|Blue|Gray|Violet|Turquoise|Pink|Ruby|Amber|Two-tone|Ice blue','기본|갈색|헤이즐|초록|파랑|회색|보라|청록|분홍|루비|호박색|오드아이|하늘색'),[t('なし','None','없음'),...effectNames()])
+ const tabs=words('表情|髪・帽子|眼鏡など|口元|性格|瞳|眉毛|シャドウ|チーク|瞳の色|消去演出|プレイ設定','Face|Hair|Glasses|Mouth|Personality|Eyes|Brows|Shadow|Blush|Eye color|Effects|Play','표정|머리|안경 등|입|성격|눈|눈썹|섀도|볼터치|눈 색|연출|플레이')
+ const groups=words('いつもの顔|喜びと達成感|思いやりと照れ|好奇心と思考|不満と反発|悲しみと不安|驚きと遊び心|休息と体調|幼い・素直|元気・照れ屋|大人・クール','Everyday|Joy & achievement|Connection|Curiosity & thought|Frustration|Sadness & worry|Surprise & play|Rest & health|Little ones|Lively|Cool','일상|기쁨과 성취|교감|호기심과 생각|불만과 반발|슬픔과 불안|놀람과 장난|휴식과 컨디션|어린아이|장난꾸러기|차분한 어른')
  const extra=words('すまし顔|ほほえみ|ほっと一息|満ち足りた顔|きょろきょろ|わくわく|大はしゃぎ|誇らしい|やった！|はにかみ|見守る|気づかう|ありがとう|大好き|気まずい|なになに？|迷い中|ひらめき|負けない|集中|見とれる|苦手！|うんざり|本当かな？','Calm|Smile|Relief|Content|Looking|Eager|Excited|Proud|Victory|Shy|Caring|Concern|Thanks|Love|Awkward|Curious|Unsure|Idea|Grit|Focused|Awe|Disgust|Fed up|Doubt','담담|미소|안도|만족|두리번|기대|신남|뿌듯|해냈다|수줍음|다정함|걱정|고마움|사랑|어색함|호기심|망설임|번뜩임|투지|집중|감탄|질색|지루함|의심')
  // Keep the existing codes stable independently of presentation order.
  const sections=[
   [49,48,50,51,52,53],[38,43,54,55,56,29],[57,58,59,60,61,62],[63,64,65,66,67,68],
   [35,32,30,69,70,71],[31,26,28,36,33,34],[47,39,37,42,44,45],[46,25,27,24,41,40],
-  ...Array.from({length:4},(_,r)=>Array.from({length:6},(_,i)=>6*r+i))
+  ...Array.from({length:3},(_,r)=>Array.from({length:6},(_,i)=>6*r+i))
  ]
- const active=tabs.map((_,i)=>i?0:49),tiles=[]
+ const active=data.studioLook?.slice()??tabs.slice(0,11).map((_,i)=>i?0:49),tiles=[]
  const add=(parent,tag,text='')=>{const el=document.createElement(tag);el.textContent=text;parent.append(el);return el}
  function canvas(parent){
   const c=add(parent,'canvas')
@@ -2996,7 +3002,7 @@ function samples(){
  const faceName=id=>id<24?names[0][id%6]:id<48?names[1][id-24]:extra[id-48]
  function update(){
   start=performance.now()
-  code.textContent=tab?names[tab+1][active[tab]]:faceName(active[0])
+  code.textContent=tab===11?tabs[11]:tab?names[tab+1][active[tab]]:faceName(active[0])
   for(const item of tiles)item.card.setAttribute('aria-pressed',active[tab]===item.i)
  }
  function show(i){
@@ -3011,7 +3017,10 @@ function samples(){
     tiles.push({g,i,card})
    })
   }
-  if(tab===5||tab===3||tab===1){
+  if(tab===11){
+   const settings=add(root,'article');settings.id='fxPicker'
+   effectSettings(settings,active)
+  }else if(tab===5||tab===3||tab===1){
    const sets=tab===5?[
     [t('形と色','Shape & color','모양과 색'),[0,22,2,3,4,23]],
     [t('表情としぐさ','Expressions','표정'),[24,9,8,26,7,10]],
@@ -3039,9 +3048,9 @@ function samples(){
   })
   update();root.parentElement.scrollTop=0
  }
- for(const i of [0,4,5,6,7,8,1,2,3])add(nav,'button',tabs[i]).onclick=()=>show(i)
+ for(const i of [0,4,5,9,6,7,8,1,2,3,10,11])add(nav,'button',tabs[i]).onclick=()=>show(i)
  shuffle.onclick=()=>{active.splice(0,active.length,...randomCostume());category.selectedIndex=0;show(tab)}
- reset.onclick=()=>{active.fill(0,1);update()}
+ reset.onclick=()=>{active.fill(0,1);show(tab)}
  show(0)
  let last=0
  function animate(now){
