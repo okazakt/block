@@ -62,10 +62,27 @@ export function drawGrowth(g,pair,step,ms,colors){
 function face(j,t,lv,w){
  const pixel=(x,y,w,h,c=ink)=>{g.fillStyle=c;g.fillRect(x,y,w,h)}
  const crowned=lv===15
+ const fx=step.effect||0,p=clamp((t-.74)/.5)
+ const pulse=Math.sin(p*Math.PI)
+ if(fx===4){
+  const bands=['#ff6c8f','#ffcb39','#9cf982','#51edff','#cfa4ff']
+  for(let i=0;i<bands.length;i++){
+   g.strokeStyle=bands[i];g.lineWidth=2
+   g.beginPath();g.arc(0,12,29-i*2,Math.PI*(1+Math.max(0,p-.65)),Math.PI*(1+Math.min(1,p*3)))
+   g.stroke()
+  }
+ }
  g.save();g.translate(0,crowned?5:0)
  for(const side of [-1,1]){
   const x=side*12
-  if(j&&stage!==0||stage===0&&t>.95||!j&&t>.95&&t<1.03){
+  if(fx===1&&p>.14){
+   star(x,-3,5+2*pulse,gold,p*Math.PI)
+  }else if(fx===2&&p>.1){
+   const color='#c81c50'
+   pixel(x-5,-6,4,3,color);pixel(x+1,-6,4,3,color)
+   pixel(x-5,-4,10,3,color);pixel(x-3,-1,6,2,color);pixel(x-1,1,2,2,color)
+   pixel(x-4,-5,2,2,'white')
+  }else if(j&&stage!==0||stage===0&&t>.95||!j&&t>.95&&t<1.03){
    pixel(x-5,-4,10,4);pixel(x-2,-7,4,4)
   }else{pixel(x-3,-8,6,10);pixel(x-2,-7,2,3,'white')}
   pixel(x-5,4,10,4,'#ffabb7')
@@ -73,6 +90,17 @@ function face(j,t,lv,w){
  if(stage===0&&t<.95)pixel(-3,3,6,6)
  else{pixel(-6,2,12,5);pixel(-3,7,6,3);if(j)pixel(-3,6,6,3,'#ff8999')}
  g.restore()
+ if(fx===3){
+  for(const side of [-1,1]){
+   g.save();g.translate(side*15,10);g.scale(side,1)
+   g.rotate(-.28-.48*Math.sin(p*Math.PI*2))
+   for(let i=0;i<3;i++)pixel(0,-9+4*i,12-i*3,4,i===1?'#b4faff':'white')
+   g.restore()
+  }
+ }
+ if(fx===4||fx===2){
+  for(const side of [-1,1])star(side*(w/2-9),13-p*26,3+pulse*2,fx===4?'white':gold,p*3)
+ }
  if(crowned){
   pixel(-11,-13,22,5,'#c27b08');pixel(-11,-14,22,4,gold)
   for(const x of [-11,-2,7])pixel(x,-18,4,5,gold)
@@ -118,6 +146,7 @@ export function flagMiss(record,levelRow,now,shown){
  const confirmed=record.checkAt>0&&shown>=record.checkAt&&now>=shown
  const loss=confirmed?(record.confirmed?3:2):0
  if(loss&&levelRow?.level>1){
+  levelRow.peakLevel=bestLevel(levelRow)
   levelRow.level=Math.max(1,levelRow.level-loss)
   levelRow.percent=0
   levelRow.carry=0
@@ -174,4 +203,36 @@ export function memoryList(rows,filter,order){
   items.sort((a,b)=>sign*(a.level-b.level||a.percent-b.percent))
  }else if(order==='due')items.sort((a,b)=>(a.due||Infinity)-(b.due||Infinity))
  return items
+}
+
+// Only the front record owns a pair's progress. Achievements survive demotion.
+export function bestLevel(row){
+ if(!row)return 0
+ const valid=n=>Number.isInteger(n)&&n>0&&n<=15?n:0
+ return Math.max(valid(row.peakLevel),valid(row.level),row.ok?1:0)
+}
+const unlocks=[[1,10],[2,15],[3,25],[5,40]]
+export function rewardState(history){
+ const counts=unlocks.map(()=>0)
+ for(const key in history){
+  if(key[0]!=='0')continue
+  const level=bestLevel(history[key])
+  for(let i=0;i<unlocks.length&&level>=unlocks[i][0];i++)counts[i]++
+ }
+ const tier=unlocks.findIndex(([,goal],i)=>counts[i]<goal)
+ if(tier<0)return {tier:unlocks.length}
+ const [level,goal]=unlocks[tier]
+ return {tier,level,goal,count:counts[tier]}
+}
+export function courseBadge(keys,history){
+ const unique=new Set(keys)
+ const levels=Array.from(unique,k=>bestLevel(history[k]))
+ let rank=0,missing=0
+ for(const [level,percent] of [[1,50],[2,80],[4,90],[6,100]]){
+  const reached=levels.filter(n=>n>=level).length
+  if(!levels.length||reached*100<levels.length*percent)break
+  rank++
+  missing=levels.length-reached
+ }
+ return {rank,missing}
 }
