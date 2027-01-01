@@ -247,6 +247,30 @@ export function pace(mode,correct){
  return {level,interval:3000/factor,speed:200*factor}
 }
 
+// Solo survival: [ten-pair steps, spawn interval in ms, descent in px/s].
+// Each difficulty enters the curve at its existing opening pace.
+const survivalCurve=[
+ [0,9000,80],[1,7000,105],[2,5000,135],[3,4000,150],[5,3000,200],
+ [8,2000,265],[12,1500,320],[18,1000,390],[25,750,465]
+]
+const survivalStart={beginner:0,easy:1,normal:3,hard:5}
+export function gamePace(mode,correct,duration,duel,kids,manualStep){
+ if(!duel&&duration==='endless')return manualPaces[manualStep-1]
+ if(duel||duration!==0)return pace(mode,correct)
+ const level=Math.floor(correct/10)
+ const step=survivalStart[mode]+level*(kids ? 0.8 : 1)
+ for(let i=1;i<survivalCurve.length;i++){
+  const [end,interval,speed]=survivalCurve[i]
+  if(step>end)continue
+  const [start,ms,px]=survivalCurve[i-1]
+  const fraction=(step-start)/(end-start)
+  return {level,interval:ms+(interval-ms)*fraction,speed:px+(speed-px)*fraction}
+ }
+ const [end,interval,speed]=survivalCurve.at(-1)
+ const extra=step-end
+ return {level,interval:interval/(1+extra/21),speed:speed+10*extra}
+}
+
 // Only the incoming tile's first descent earns the full bonus.
 export function pairScore(age,falling,mistakes=0){
  const remaining=Math.max(0,1-age/config.freezeAfter)

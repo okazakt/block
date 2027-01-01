@@ -36,7 +36,7 @@ import {autoGroups,autoPaths,autoDefaults,autoPool,autoProfile,englishKorean,kid
 import {loadProgress,progressWriter,exportProgress,parseBackup,restoreProgress} from './progress.mjs'
 import {analytics,analysisView,numberText,answerColors} from './analytics.mjs'
 let statsStore,scored=false
-import {practiceDefaults,practiceRules,beginnerPressure,beginnerSkip,clearBeginnerSkip,beginnerPick,linkCopies,beginnerDraw,beginnerPool,beginnerStart,beginnerAttempt,manualPaces,duelPick,assistedTap,decodeProgress,defaultMix,nearestGlass,warningPeriod,previousPractice,notePractice,soloPicker,config as C,initial,draw,step,match,W,H,line,maxTileHeight,priorityPartner,rescueWord,landing,pairPhase,excludeRecent,retirePair,difficulties,setDifficulty,splitDeck,pairAge,advancePair,pace,pairScore,crowdFactor,studyRows,reviewList} from './engine.mjs'
+import {practiceDefaults,practiceRules,beginnerPressure,beginnerSkip,clearBeginnerSkip,beginnerPick,linkCopies,beginnerDraw,beginnerPool,beginnerStart,beginnerAttempt,manualPaces,duelPick,assistedTap,decodeProgress,defaultMix,nearestGlass,warningPeriod,previousPractice,notePractice,soloPicker,config as C,initial,draw,step,match,W,H,line,maxTileHeight,priorityPartner,rescueWord,landing,pairPhase,excludeRecent,retirePair,difficulties,setDifficulty,splitDeck,pairAge,advancePair,gamePace,pairScore,crowdFactor,studyRows,reviewList} from './engine.mjs'
 const silverRate=0.01
 const $=id=>document.getElementById(id)
 const modal=$('modal'),field=$('field')
@@ -989,7 +989,7 @@ const manualSpeed=()=>!battle&&data.duration==='endless'
 const speedKey=()=>beginner()?'beginnerSpeed':'speedStep'
 const speedLimit=()=>manualPaces.length
 if(!Number.isInteger(data.beginnerSpeed)||!manualPaces[data.beginnerSpeed-1])data.beginnerSpeed=1
-const currentPace=()=>manualSpeed()?manualPaces[data[speedKey()]-1]:pace(data.difficulty,ok)
+const currentPace=()=>gamePace(data.difficulty,ok,data.duration,!!battle,child||enKids,data[speedKey()])
 const generation={fallback:0,held:0}
 let fullDeck,deck,blocks,elapsed,due,next,chosen,ok,ng,points,combo,maxCombo,groups,active=false,last,locked,pending
 const ctx=document.createElement('canvas').getContext('2d')
