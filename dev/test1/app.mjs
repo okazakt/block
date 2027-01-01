@@ -2623,7 +2623,7 @@ function effectReward(){
      card.className='drawPrize'
      if(effect.plus){
       add(card,'strong',t('お気に入り枠','Favorite slots','즐겨찾기 슬롯')+' +'+effect.plus)
-      if(effect.slot==null)continue
+      continue
      }
      const {rank,slot,id}=effect,look=baseLook()
      look[slot]=id
