@@ -1,4 +1,4 @@
-import {rewardState,bestLevel,courseBadge,memoryState,memoryList,studyPool,nextReview,flagMiss,dueWord,recallWeight,growthStep,growthTime,drawGrowth} from './growth.mjs'
+import {drawEffects,rarities,rewardState,bestLevel,courseBadge,memoryState,memoryList,studyPool,nextReview,flagMiss,dueWord,recallWeight,growthStep,growthTime,drawGrowth} from './growth.mjs'
 import {fireTime,fireworks} from './fireworks.mjs'
 import {preview as testEnvironment,storagePrefix} from './environment.mjs'
 import {appearance,appearancePanel,paintTheme} from './appearance.mjs'
@@ -1813,7 +1813,7 @@ function select(b,event){
   recallWeight(a,b,preview?[...blocks,preview]:blocks,data.history,answeredAt,stage)):null
  if(growth&&sessionStudy.effects){
   // Store the chosen animation on the replay event, not in a global renderer.
-  growth.effect=1+(ok%sessionStudy.effects)
+  growth.effect=data.effectIds[ok%sessionStudy.effects]
  }
  if(growth&&!retry){
   row.peakLevel=Math.max(bestLevel(row),growth.level)
@@ -2357,7 +2357,8 @@ function begin(saved=null){
  $('playRange').textContent=rangeName()
  $('playDifficulty').textContent=' / '+ui(difficulties[data.difficulty].label)
  scored=false
- sessionStudy=versus?null:{effects:rewardState(data.history).tier,before:new Map(),firstSolved:0,quick:0,answered:0,hinted:0,expired:0}
+ if(!versus)syncEffects()
+ sessionStudy=versus?null:{effects:data.effectIds.length,before:new Map(),firstSolved:0,quick:0,answered:0,hinted:0,expired:0}
  statsStore.start(versus?null:data.duration,data.difficulty,data.level)
  durationLimit=!versus&&[5,10].includes(data.duration)?data.duration*60000:Infinity
  lockPortrait()
@@ -2520,8 +2521,14 @@ function reportPlay(outcome){
   quick_count:sessionStudy.quick,recovered_count:improved,new_count:first,
   seen_pct:Math.round(100*seen/total),independent_pct:Math.round(100*independent/total)})
 }
+function syncEffects(){
+ const state=rewardState(data.history)
+ data.effectIds=drawEffects(data.effectIds,state.tier)
+ return state
+}
 function effectReward(){
- const {tier,goal,count,level}=rewardState(data.history)
+ const {tier,goal,count,level}=syncEffects()
+ save()
  const t=wording
  const names=t(['ほしのまなざし','ハートの笑顔','天使のつばさ','虹のフィナーレ'],['Starry Eyes','Heart Smile','Angel Wings','Rainbow Finale'],['별빛 눈동자','하트 미소','천사의 날개','무지개 피날레'])
  const panel=document.createElement('div')
@@ -2532,14 +2539,14 @@ function effectReward(){
   return el
  }
  if(tier>(sessionStudy.effects??tier)){
-  line('strong',t('演出を獲得！ ','Unlocked! ','연출 획득! ')+names.slice(sessionStudy.effects,tier).join(' · '))
+  line('strong',t('演出を獲得！ ','Unlocked! ','연출 획득! ')+data.effectIds.slice(sessionStudy.effects,tier).map(id=>rarities[id-1]+' · '+names[id-1]).join(' / '))
   line('small',t('次のプレイから登場します','Appears from your next game.','다음 게임부터 등장해요.'))
  }
  if(!goal){
   line('b',t('すべての消去演出を獲得！','All matching effects unlocked!','모든 연출을 획득했어요!'))
   return panel
  }
- line('b',t(child?'つぎの おたのしみ':'次の消去演出','Next matching effect','다음 연출')+'  ·  '+names[tier])
+ line('b',t(child?'つぎの ガチャまで':'次の演出ガチャまで','Next effect draw','다음 연출 뽑기까지'))
  const condition=t('全教材でLv.'+level+'に到達','Reached Lv.'+level+' across courses','전체 교재에서 Lv.'+level+' 달성')
  const unit=t(child?'くみ':'組',' pairs','쌍')
  const left=goal-count
@@ -2722,6 +2729,7 @@ Promise.all(['conflicts.json','senses.json','packs/counts.json','packs/progress.
   const db=await statsStore.connection()
   await loadProgress(db,data)
   writer=progressWriter(db,data,storageWarning)
+  syncEffects()
  }catch{
   popup('学習記録を開けません',(ko?'다른 게임 탭을 닫고 저장 공간을 확인한 뒤 새로고침하세요.':en?'Close other game tabs, check browser storage and reload.':'ほかのタブのゲームを閉じ、保存設定と空き容量を確認してから再読み込みしてください。'),{'再読み込み':()=>location.reload()})
   return

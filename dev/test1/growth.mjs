@@ -236,3 +236,19 @@ export function courseBadge(keys,history){
  }
  return {rank,missing}
 }
+
+// One draw per milestone. Remove owned effects and normalize the weights again.
+export const rarities=['NORMAL','RARE','SUPER RARE','EPIC']
+export function drawEffects(owned,tier,random=Math.random){
+ const weights=[55,30,12,3]
+ const ids=weights.map((_,i)=>i+1)
+ // Older versions awarded the first N effects in order.
+ if(!Array.isArray(owned))return ids.slice(0,tier)
+ const result=[...new Set(owned.filter(id=>ids.includes(id)))]
+ while(result.length<tier&&result.length<ids.length){
+  const pool=ids.filter(id=>!result.includes(id))
+  let roll=random()*pool.reduce((sum,id)=>sum+weights[id-1],0)
+  result.push(pool.find(id=>(roll-=weights[id-1])<0)??pool.at(-1))
+ }
+ return result
+}
