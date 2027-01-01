@@ -564,3 +564,14 @@ header [data-gain]::after{content:attr(data-gain);position:absolute;top:0;left:5
 .fxGrid button[aria-pressed=true]{background:var(--ink);color:white}
 .fxGrid button[aria-pressed=true]::after{content:'✓';position:absolute;top:-5px;right:-3px;background:var(--ink);color:#ffe24c;border-radius:50%;width:18px}
 .fxGrid button:disabled{opacity:.45}
+#gift{position:relative;font-size:19px;line-height:1;padding:6px 9px 9px}
+#gift.pending:after{content:'';position:absolute;right:-6px;top:-6px;background:#ee2647;border:2px solid white;width:12px;height:12px;border-radius:50%}
+#samples>div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px 5px;margin:6px 0 18px}
+#samples button{padding:2px 0 8px;font-size:11px;margin:0;background:#93dafa}
+#samples button:nth-child(even){background:#ffbad1}
+#samples canvas{display:block;width:100%}
+#sourceRow{margin-top:20px;padding-top:10px;border-top:2px solid #d4dfef}
+#modal select{appearance:none;-webkit-appearance:none;cursor:pointer;padding-right:23px!important;background-image:linear-gradient(45deg,transparent 50%,var(--ink) 50%),linear-gradient(135deg,var(--ink) 50%,transparent 50%)!important;background-position:calc(100% - 13px) 50%,calc(100% - 8px) 50%!important;background-size:5px 5px!important;background-repeat:no-repeat!important}
+#gameOptions .popupBody{overflow:auto;padding:0 6px 12px}
+#gameOptions button{padding:10px 4px;font-size:15px}
+#gameOptions button[aria-pressed=true]{background:#234480;color:white;box-shadow:inset 0 3px #4166ab,0 4px var(--ink)}

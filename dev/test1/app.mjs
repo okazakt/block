@@ -1,4 +1,4 @@
-import {effectPool,drawEffect,goals,rarity,rarities,rewardState,bestLevel,courseBadge,memoryState,memoryList,studyPool,nextReview,flagMiss,dueWord,recallWeight,growthStep,growthTime,drawGrowth} from './growth.mjs'
+import {portrait,effectPool,drawEffect,goals,rarity,rarities,rewardState,bestLevel,courseBadge,memoryState,memoryList,studyPool,nextReview,flagMiss,dueWord,recallWeight,growthStep,growthTime,drawGrowth} from './growth.mjs'
 import {fireTime,fireworks} from './fireworks.mjs'
 import {preview as testEnvironment,storagePrefix} from './environment.mjs'
 import {appearance,appearancePanel,paintTheme} from './appearance.mjs'
@@ -394,7 +394,7 @@ const presets={
  balanced:[wording('バランス','Balanced','균형'),wording(child?'あたらしい ことばと おさらいを はんぶんずつ':'新しい単語と復習を半分ずつ','Mix new pairs and reviews equally.','새 단어와 복습을 반반씩 섞어요.')],
  newWords:[wording(child?'あたらしく':'新出優先','New first','새 단어 우선'),wording(child?'あたらしい ことばを たくさん':'新しい単語を約8割に','Aim for 80% new pairs.','새 단어를 약 80% 출제해요.')],
  review:[wording(child?'おさらい':'定着優先','Review first','복습 우선'),wording(child?'おぼえた ことばを もういちど':'復習時期を迎えた単語を約8割に','Aim for 80% reviews when due.','복습할 때가 된 단어를 약 80% 출제해요.')],
- custom:[wording('カスタム','Custom','맞춤'),wording(child?'せっていで かえられるよ':'設定の「出題優先度」の配分を使う','Use your priorities in Settings.','설정의 출제 비중을 적용해요.')]
+ custom:[wording('カスタム','Custom','맞춤'),wording('出題優先度と練習方法を調整','Tune priorities and practice rules','출제 비중과 연습 방식 조절')]
 }
 if(!Object.hasOwn(presets,data.preset))data.preset=Object.keys(defaultMix).some(k=>data.mix[k]!==defaultMix[k])?'custom':'balanced'
 function usePreset(id){
@@ -410,7 +410,7 @@ $('preset').onclick=()=>{
   button.setAttribute('aria-pressed',id===data.preset)
   desc.textContent=note
   button.append(name,desc)
-  button.onclick=()=>{usePreset(id);save();modal.close()}
+  button.onclick=()=>{usePreset(id);save();if(id==='custom')customPractice();else modal.close()}
   $('options').append(button)
  }
  $('presetHint').textContent=wording(child?'ことばが すくないときは ほかの ことばも でるよ。':'割合は両方の候補があるときの目安です。ビギナーでは練習する単語を選ぶときに使います。','Ratios apply when both groups are available. In Beginner, this guides the choice of practice words.','두 종류가 모두 있을 때의 비율이에요. 첫걸음에서는 연습 단어를 고를 때 적용해요.')
@@ -482,8 +482,33 @@ function ruleControls(){
  $('priority').append(panel)
  return refresh
 }
+function customPractice(){
+ popup(presets.custom[0],'<div id="priority"><h3>'+(en?(ko?'출제 비중｜혼자 하기':'Solo priorities'):child?'でやすさ｜ひとりのとき':'出題優先度｜ひとり用')+'</h3><div id="mix"></div><small id="mixNote"></small></div>',{'戻る':()=>$('preset').onclick()})
+ const sliders=[]
+ function refresh(){
+  const total=Object.values(data.mix).reduce((sum,w)=>sum+w,0)
+  for(const [key,input,output] of sliders){
+   input.value=data.mix[key]
+   output.textContent=input.value+'　'+(total?(100*input.value/total).toFixed(1)+'%':'—')
+  }
+  $('mixNote').textContent=en?(ko?'숫자가 클수록 자주 나와요. 모두 0이면 기본값을 사용해요. 내려앉기 전에 맞히면 즉답이에요.':'Higher values make these pairs appear more often. Set all to zero to use the defaults. Early means matched before landing.'):child?'すうじが おおきいほど よく でるよ。':(total?'重み 0〜10 と配分の目安。':'全項目が0のため標準配分を使います。')+'直近の結果で分類します。即答は着地前、通常正解は着地後からヒント前です。出せる分類に配分し、候補がなければ他の単語で補います。ペアの補充と同じゲーム内の再出題は別枠です。'
+ }
+ for(const [key,name] of Object.entries(mixNames)){
+  const label=document.createElement('label'),input=document.createElement('input'),output=document.createElement('output')
+  input.type='range';input.min=0;input.max=10;input.step=1;input.setAttribute('aria-label',ui(name))
+  input.oninput=()=>{data.mix[key]=Number(input.value);usePreset('custom');refresh();save()}
+  sliders.push([key,input,output])
+  label.append(ui(name),input,output);$('mix').append(label)
+ }
+ refresh()
+ const refreshRules=ruleControls()
+ const defaults=document.createElement('button')
+ defaults.textContent=child?'もとに もどす':(en?(ko?'출제 비중 초기화':'Reset priorities'):'出題優先度を初期値に戻す')
+ defaults.onclick=()=>{data.mix={...defaultMix};data.rules={...practiceDefaults};refreshRules();usePreset('custom');refresh();save()}
+ $('priority').append(defaults)
+}
 function settings(){
- popup('設定','<button id="settingsLanguage"></button><div id="priority"><h3>'+(en?(ko?'출제 비중｜혼자 하기':'Solo priorities'):child?'でやすさ｜ひとりのとき':'出題優先度｜ひとり用')+'</h3><div id="mix"></div><small id="mixNote"></small></div><div id="sourceRow"></div>')
+ popup('設定','<button id="settingsLanguage"></button><div id="sourceRow"></div>')
  $('settingsLanguage').textContent='🌐 '+(en?(ko?'언어':'Language'):child?'ことば':'言語')+'　'+data.language
  $('settingsLanguage').onclick=()=>openLanguage(settings)
  installation.addSettings($('settingsLanguage'))
@@ -512,30 +537,6 @@ function settings(){
   stop=soundPanel($('audioPanel'),sound,ko?2:en?1:0,child||enKids)
   modal.addEventListener('close',stop,{once:true})
  }
- const sliders=[]
- function refresh(){
-  const total=Object.values(data.mix).reduce((sum,w)=>sum+w,0)
-  for(const [key,input,output] of sliders){
-   input.value=data.mix[key]
-   output.textContent=input.value+'　'+(total?(100*input.value/total).toFixed(1)+'%':'—')
-  }
-  $('mixNote').textContent=en?(ko?'숫자가 클수록 자주 나와요. 모두 0이면 기본값을 사용해요. 내려앉기 전에 맞히면 즉답이에요.':'Higher values make these pairs appear more often. Set all to zero to use the defaults. Early means matched before landing.'):child?'すうじが おおきいほど よく でるよ。':(total?'重み 0〜10 と配分の目安。':'全項目が0のため標準配分を使います。')+'直近の結果で分類します。即答は着地前、通常正解は着地後からヒント前です。出せる分類に配分し、候補がなければ他の単語で補います。ペアの補充と同じゲーム内の再出題は別枠です。'
- }
- for(const [key,name] of Object.entries(mixNames)){
-  const label=document.createElement('label'),input=document.createElement('input'),output=document.createElement('output')
-  input.type='range';input.min=0;input.max=10;input.step=1;input.setAttribute('aria-label',ui(name))
-  input.oninput=()=>{data.mix[key]=Number(input.value);usePreset('custom');refresh();save()}
-  sliders.push([key,input,output])
-  label.append(ui(name),input,output);$('mix').append(label)
- }
- refresh()
- const refreshRules=ruleControls()
- const defaults=document.createElement('button')
- defaults.textContent=child?'もとに もどす':(en?(ko?'출제 비중 초기화':'Reset priorities'):'出題優先度を初期値に戻す')
- defaults.onclick=()=>{data.mix={...defaultMix};data.rules={...practiceDefaults};refreshRules();usePreset('balanced');refresh();save()}
- const exception=document.createElement('small')
- exception.textContent=wording(child?'かえると カスタムに、もどすと バランスに なるよ。':'変更するとカスタム、初期値に戻すとバランスになります。','Editing selects Custom. Reset selects Balanced.','변경하면 맞춤, 초기화하면 균형으로 바뀌어요.')
- $('priority').append(exception,defaults)
  const sourceButton=document.createElement('button')
  sourceButton.textContent=(child?'きょうざいについて':(en?(ko?'학습 자료 출처 및 이용 조건':'Sources & licenses'):'教材の出典・ライセンス'))
  sourceButton.onclick=showSources
@@ -556,11 +557,7 @@ function settings(){
  contact.textContent=wording('Xでのご要望・不具合報告','Suggestions & bug reports on X','X로 건의 및 오류 신고')
  const instructions=document.createElement('small')
  instructions.textContent=wording('下のタグをコピーして、投稿に添えてください。','Copy a tag below and add it to your post.','아래 태그를 복사해 게시물에 넣어 주세요.')
- const fxButton=document.createElement('button')
- fxButton.id='fxButton'
- fxButton.textContent=wording('消去演出の設定','Matching effects','블록 제거 연출')
- fxButton.onclick=effectSettings
- $('sourceRow').append(effectReward(),fxButton,backup,sourceButton,reset,friendButton(),feedback)
+ $('sourceRow').append(backup,sourceButton,reset,friendButton(),feedback)
  feedback.append(contact,instructions,
   tagButton(wording('要望タグをコピー','Copy request tag','요청 태그 복사'),'#pairwords_req'),
   tagButton(wording('不具合タグをコピー','Copy bug tag','버그 태그 복사'),'#pairwords_bug'))
@@ -890,7 +887,8 @@ function openHistory(){
   if(filter.value==='due')order.value='due'
   redraw()
  }
- order.onchange=redraw
+ if(['low','high','due'].includes(data.historyOrder))order.value=data.historyOrder
+ order.onchange=()=>{data.historyOrder=order.value;save();redraw()}
  redraw()
  showStudy()
 }
@@ -1818,7 +1816,12 @@ function select(b,event){
  if(growth&&sessionStudy){
   // Store the chosen animation on the replay event, not in a global renderer.
   const pool=sessionStudy.pool??=effectPool(data.effectIds,data.effectSettings)
-  if(pool.length)growth.effect=pool[Math.floor(Math.random()*pool.length)]
+  if(pool.length){
+   const first=Math.floor(Math.random()*pool.length)
+   growth.effect=pool[first]
+   if(pool.length>1)growth.partner=pool[(first+1+Math.floor(Math.random()*(pool.length-1)))%pool.length]
+  }
+  growth.distinct=true
  }
  if(growth&&!retry){
   row.peakLevel=Math.max(bestLevel(row),growth.level)
@@ -2530,7 +2533,7 @@ const effectNames=()=>wording(['ほしのまなざし','ハートの笑顔','天
 function effectSettings(){
  const t=wording
  const prefs=data.effectSettings??={custom:false,groups:{}}
- popup(t('消去演出の設定','Matching effects','블록 제거 연출'),'<div id="fxPicker"></div>',{'戻る':settings})
+ popup(t('消去演出の設定','Matching effects','블록 제거 연출'),'<div id="fxPicker"></div>',{'戻る':gifts})
  const root=$('fxPicker')
  function add(parent,tag,label=''){
   const node=document.createElement(tag)
@@ -2597,12 +2600,35 @@ function effectSettings(){
  update()
 }
 
+const giftTitle=wording('プレゼント','Gifts','선물')
+$('gift').onclick=gifts
+function giftBadge(){
+ const n=data.drawQueue.length
+ $('gift').classList.toggle('pending',n>0)
+ $('gift').setAttribute('aria-label',giftTitle+' · '+n)
+}
+function gifts(){
+ popup(giftTitle,'<div id="giftHub"></div>')
+ const hub=$('giftHub')
+ function button(title,action){
+  const el=document.createElement('button')
+  el.textContent=title;el.onclick=action;hub.append(el)
+ }
+ button(wording('🎁 演出ガチャ','🎁 Effect draw','🎁 연출 뽑기')+' × '+data.drawQueue.length,()=>{
+  popup(giftTitle,'<div id="drawScreen"></div>',{'戻る':gifts})
+  $('drawScreen').append(effectReward())
+ })
+ button(wording('消去演出の設定','Matching effects','블록 제거 연출'),effectSettings)
+ if(testEnvironment||location.hostname==='127.0.0.1')button(wording('表情サンプル','Face samples','표정 샘플'),samples)
+}
+
 function syncEffects(){
  data.effectIds??=[]
  const state=rewardState(data.history,data.effectProgress,data.effectProgress?0:data.effectIds.length)
  data.effectProgress=state.earned
  data.drawQueue??=[]
  data.drawQueue.push(...state.tickets)
+ giftBadge()
  return state
 }
 function effectReward(){
@@ -2637,7 +2663,7 @@ function effectReward(){
      if(!id)break
      data.effectIds.push(id);data.drawQueue.shift();ids.push(id)
     }
-    save();controls();prizes.replaceChildren()
+    save();giftBadge();controls();prizes.replaceChildren()
     const colors=appearance(child||enKids).colors
     for(const effect of ids){
      const card=add(prizes,'div')
@@ -2698,7 +2724,14 @@ function finish(title='ゲームオーバー'){
  replay=null
  const policy=presetTitle+' · '+presets[data.preset][0]
  popup(title,card+'<div class="resultPreset">'+policy+'</div>'+adviceCard()+award(points)+award(maxCombo,'',true)+recap(groups),{'正解モード':review,'再挑戦':start,'タイトルへ':home})
- modal.querySelector('.resultPreset').after(effectReward())
+ const rewards=syncEffects()
+ sessionStudy.draws??=rewards.tickets.length
+ save()
+ const notice=document.createElement('div')
+ notice.className='effectReward'
+ const n=sessionStudy.draws
+ notice.textContent=wording('🎁 今回の獲得 · ガチャ '+n+'回','🎁 Draws earned · '+n,'🎁 이번에 획득한 뽑기 · '+n)
+ modal.querySelector('.resultPreset').after(notice)
  const invite=friendButton()
  invite.id='inviteFriend'
  if(resultClips)modal.querySelector('.advice').append(movieButton(resultClips,{language:data.language,en,ko,kids:child||enKids,custom:isCustom(data.level),resumed:reopened,
@@ -2850,6 +2883,7 @@ Promise.all(['conflicts.json','senses.json','packs/counts.json','packs/progress.
   await loadProgress(db,data)
   writer=progressWriter(db,data,storageWarning)
   syncEffects()
+  $('gift').disabled=false
  }catch{
   popup('学習記録を開けません',(ko?'다른 게임 탭을 닫고 저장 공간을 확인한 뒤 새로고침하세요.':en?'Close other game tabs, check browser storage and reload.':'ほかのタブのゲームを閉じ、保存設定と空き容量を確認してから再読み込みしてください。'),{'再読み込み':()=>location.reload()})
   return
@@ -2897,6 +2931,7 @@ Promise.all(['conflicts.json','senses.json','packs/counts.json','packs/progress.
   for(const key of Object.keys(choices))if(key!=='level'||returnLevel==null)bindChoice($(key),key)
   await loadGame(saved)
  }else if(!modal.open){
+  if(testEnvironment&&location.hash==="#faces"){samples();return}
   installation.start()
   if(usage.shouldAskOnLaunch()){
    const ask=()=>{if(usage.undecided&&!modal.open&&!$('home').hidden)analyticsChoice(()=>modal.close())}
@@ -2905,3 +2940,78 @@ Promise.all(['conflicts.json','senses.json','packs/counts.json','packs/progress.
   }
  }
 }).catch(()=>popup('教材を読み込めません',(en?(ko?'인터넷 연결을 확인하고 새로고침해 주세요.':'Check your internet connection and reload.'):'通信を確認し、再読み込みしてください。')))
+
+function samples(){
+ const t=wording
+ popup(t('表情サンプル','Face samples','표정 샘플'),'<div id="samples"></div>',{'戻る':gifts})
+ const root=$('samples'),tiles=[]
+ const rows=t(['幼い・素直','元気・照れ屋','大人・クール','年配・おだやか'],['Little ones','Playful','Cool adults','Gentle elders'],['어린아이','장난꾸러기','차분한 어른','온화한 어르신'])
+ const labels=t(['ウインク','右上を見る','横目','眠そう','得意げ','大笑い'],['Wink','Look up','Side glance','Sleepy','Smirk','Laugh'],['윙크','위 보기','곁눈질','졸림','으쓱','웃음'])
+ rows.forEach((title,r)=>{
+  const h=document.createElement('b'),grid=document.createElement('div')
+  h.textContent=title;root.append(h,grid)
+  labels.forEach((name,k)=>{
+   const id=r*6+k,card=document.createElement('button'),c=document.createElement('canvas')
+   c.width=156;c.height=96
+   card.append(c,String.fromCharCode(65+r)+(k+1)+' '+name)
+   grid.append(card)
+   const g=c.getContext('2d');g.scale(2,2);g.translate(39,24)
+   const tile={id,g,start:performance.now()+100*k}
+   card.onclick=()=>tile.start=performance.now()
+   tiles.push(tile)
+  })
+ })
+ function animate(now){
+  if(!root.isConnected)return
+  for(const {id,g,start} of tiles){
+   const phase=Math.max(0,now-start)%1800/1800
+   g.clearRect(-39,-24,78,48)
+   portrait(g,id,phase)
+  }
+  requestAnimationFrame(animate)
+ }
+ requestAnimationFrame(animate)
+}
+
+// Use the same list for touch, mouse and keyboard while retaining each
+// control's existing values, disabled states and input/change handlers.
+function gameOptions(select){
+ if(select.disabled||!select.isConnected||document.querySelector('#gameOptions'))return
+ const dialog=document.createElement('dialog')
+ dialog.id='gameOptions'
+ const title=document.createElement('h2')
+ title.textContent=select.getAttribute('aria-label')||select.closest('label')?.firstChild?.nodeValue?.trim()||wording('選択','Choose','선택')
+ const list=document.createElement('div')
+ list.className='popupBody'
+ dialog.append(title,list)
+ for(const o of select.options){
+  if(o.hidden)continue
+  const button=document.createElement('button')
+  button.textContent=o.text;button.disabled=o.disabled
+  button.setAttribute('aria-pressed',o.selected)
+  button.onclick=()=>{
+   dialog.close()
+   if(o.selected||!select.isConnected)return
+   select.selectedIndex=o.index
+   for(const type of ['input','change'])select.dispatchEvent(new Event(type,{bubbles:true}))
+  }
+  list.append(button)
+ }
+ const close=document.createElement('button')
+ close.className='yellow';close.textContent=ui('戻る');close.onclick=()=>dialog.close()
+ dialog.append(close)
+ dialog.onclose=()=>dialog.remove()
+ document.body.append(dialog);dialog.showModal()
+ const current=list.querySelector('[aria-pressed=true]')
+ current?.focus({preventScroll:true})
+ if(current)list.scrollTop=current.offsetTop-list.offsetTop-list.clientHeight/2
+}
+for(const event of ['mousedown','touchend','click','keydown']){
+ modal.addEventListener(event,e=>{
+  const select=e.target.closest('select')
+  if(!select||select.multiple||select.disabled)return
+  if(event==='keydown'&&!['Enter',' ','ArrowUp','ArrowDown','F4'].includes(e.key))return
+  e.preventDefault()
+  if(event!=='mousedown')gameOptions(select)
+ },{capture:true,passive:false})
+}
