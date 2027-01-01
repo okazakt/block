@@ -123,10 +123,9 @@ export function floor(b,blocks){
  for(const a of blocks)if(a!==b&&a.y>=b.y+b.h-.001&&a.x<b.x+b.w&&b.x<a.x+a.w)y=Math.min(y,a.y)
  return y-b.h
 }
-export function step(blocks,seconds,speed=config.fallSpeed,supports=[]){
- // Clearing tiles stop motion but never count as a settled landing or overflow.
+export function step(blocks,seconds,speed=config.fallSpeed){
  for(const b of blocks.sort((a,b)=>b.y-a.y)){
-  const end=supports.length?Math.min(floor(b,blocks),floor(b,supports)):floor(b,blocks)
+  const end=floor(b,blocks)
   b.y=Math.min(end,b.y+seconds*speed)
   b.rest=b.y===end&&(end+b.h===H||blocks.some(a=>a.rest&&a.y===end+b.h&&a.x<b.x+b.w&&b.x<a.x+a.w))
   if(b.rest)b.landed=true
@@ -135,18 +134,17 @@ export function step(blocks,seconds,speed=config.fallSpeed,supports=[]){
 }
 
 // Predict the final stack, including blocks still falling.
-export function landing(width,height,board,target=null,supports=[]){
+export function landing(width,height,board,target=null){
  const top=new Array(W).fill(H)
  for(const a of [...board].sort((a,b)=>b.y-a.y)){
   const y=Math.min(...top.slice(a.x,a.x+a.w))-a.h
   top.fill(y,a.x,a.x+a.w)
  }
  let best=null,overflow=null
- const settled=!supports.length&&board.every(a=>a.rest)
+ const settled=board.every(a=>a.rest)
  for(let x=0;x<=W-width;x++){
   const y=Math.min(...top.slice(x,x+width))-height
   const distance=target===null?-y:Math.abs(x+width/2-target)
-  if(supports.some(a=>a.y<height&&x<a.x+a.w&&a.x<x+width))continue
   if(board.some(a=>a.y<height&&x<a.x+a.w&&a.x<x+width)){
    // If the entire entry is blocked, wait for movement to end before
    // placing the incoming block flush against the fixed stack.
