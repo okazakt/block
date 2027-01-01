@@ -236,3 +236,80 @@ export function firstCorrect(history,practice,key,result){
  const other=alternate.get(key)
  return !solved(key)&&(!other||!solved(other))
 }
+
+// Distinct IDs keep records per language/age while sharing the original sense keys.
+export const autoPaths={
+ 90:[21,22,31,32,33,41,42,43,45,46,62],
+ 91:[15,16,11,12,13,21,22,31,32,33],
+ 190:[101,103,102,104,111,121,112,122,113,123,114,124,125],
+ 191:[105,101,103,102,104,106,107,108,109,110,117,118],
+ 290:[201,202,203,204,205],291:[221,222,223],
+ 390:[301,302,303,304,305],391:[321,322,323],
+ 490:[401,403,402,404,411,433,412,434,413,435,414],
+ 491:[401,403,402,404,417,418,423],
+ 590:[501,503,504,505],591:[501,523],690:[601]
+}
+export const autoGroups={
+ JP:{en:90,ko:290},'JPこども':{en:91,ko:291},
+ EN:{en:190,ko:390},'EN-kids':{en:191,ko:391},
+ KO:{ja:490,english:590},'KO-kids':{ja:491,english:591,hangul:690}
+}
+export const autoDefaults={JP:90,'JPこども':91,EN:190,'EN-kids':191,KO:490,'KO-kids':690}
+
+// Estimate readiness from distinct pairs, never from repeated taps on a single pair.
+// Quick answers can move experienced learners ahead without crediting unseen words.
+export function autoProfile(stages,practice,history,kids=false){
+ const scores=stages.map(keys=>{
+  let successes=0,fast=0,errors=0,stable=0
+  for(const key of keys){
+   const p=practice[key],row=history[key]
+   if(p?.result==='ng'||p?.result==='expired'){errors++;continue}
+   if(!p?.result&&!row?.ok&&!row?.level)continue
+   successes++
+   if(p?.result==='quick')fast++
+   if(row?.level>=3||p?.mastered)stable++
+  }
+  const accuracy=successes/Math.max(1,successes+errors)
+  const goal=Math.min(keys.length,kids?32:20)
+  const evidence=Math.max((successes+stable*.5)/Math.max(1,goal),fast/(kids?12:6))
+  return Math.min(1,evidence,accuracy/(kids?.85:.8))
+ })
+ let index=0
+ for(let i=0;i<scores.length;i++)if(scores[i]>=1)index=Math.min(i+1,scores.length-1)
+ return {index,percent:Math.floor(scores[index]*100)}
+}
+
+export function autoPool(options,index,schedule,practice,recent,preset,kids,now=Date.now(),random=Math.random){
+ const due=[],weak=[],current=[],next=[],earlier=[],later=[],waiting=[]
+ const struggling=recent.slice(-6).filter(ok=>!ok).length>=2
+ for(const v of options){
+  const time=schedule.get(v.sense)
+  if(time>now){waiting.push(v);continue}
+  if(time){
+   const result=practice['0'+v.sense]?.result
+   if(result==='ng'||result==='expired')weak.push(v)
+   else due.push(v)
+  }else if(v.band===index)current.push(v)
+  else if(v.band<index)earlier.push(v)
+  else if(v.band===index+1)next.push(v)
+  else later.push(v)
+ }
+ // Let the regular custom picker apply its own category weights across
+ // eligible reviews and a single sampled band of new material.
+ if(preset==='custom'){
+  const fresh=current.length?current:earlier.length?earlier:next
+  const probe=recent.length&&!struggling&&next.length&&random()<(kids?.05:.15)
+  const selected=probe?next:earlier.length&&random()<.1?earlier:fresh
+  if(due.length||weak.length||selected.length)return due.concat(weak,selected)
+ }
+ const fresh=preset==='newWords'?80:preset==='review'?20:50
+ const challenge=struggling||!recent.length?0:kids?5:15
+ const probe=challenge*fresh/50
+ const weights=struggling?[35,40,20,0,5]:[.625*(100-fresh),.375*(100-fresh),fresh*.9-probe,probe,fresh*.1]
+ const buckets=[due,weak,current,next,earlier]
+ let r=random()*weights.reduce((sum,w,i)=>sum+(buckets[i].length?w:0),0)
+ for(const [i,list] of buckets.entries())if(list.length&&(r-=weights[i])<0)return list
+ if(waiting.length)return waiting
+ if(next.length)return next
+ return later.length?later:options
+}
