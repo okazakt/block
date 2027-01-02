@@ -1,3 +1,4 @@
+import {drawJelly,settleMs} from './jelly.mjs'
 import {rotation,recordContrast} from './variation.mjs'
 import {adaptivePool,drawsLeft,wardrobe,drawPart,ownsPart,baseLook,pairLooks,randomCostume,costume,goals,rarities,partRank,rewardState,bestLevel,courseBadge,memoryState,memoryList,studyPool,nextReview,flagMiss,dueWord,recallWeight,growthStep,growthTime,drawGrowth} from './growth.mjs'
 import {fireTime,fireworks} from './fireworks.mjs'
@@ -1104,7 +1105,6 @@ function make(v){
  const b={el,v,w,h,y:0,rest:false,mistakes:0,shown:Date.now()}
  el.onpointerdown=e=>{if(e.isPrimary&&e.button===0){e.stopPropagation();select(b,e)}}
  el.onclick=e=>{e.stopPropagation();if(e.detail===0)select(b)}
- el.onanimationend=e=>{if(e.animationName==='landSoft')el.classList.remove('landingFlex')}
  return b
 }
 let sequence=0,unpairedDrops=0,excluded=null,practice
@@ -1607,6 +1607,7 @@ function transformStones(tiles){
   glass.el.style.visibility='hidden'
   t.el.classList.remove('frozen','rare','warning','bad')
   t.el.classList.add('glass','thawed','reviewWord')
+  paintSurface(frozenReviews.get(glass))
   supports.push({x:t.x,y:t.y,w:t.w,h:t.h,until:elapsed+growthTime,glass})
  }
  if(!preview)reserve()
@@ -1924,7 +1925,6 @@ const pressEffects=new WeakMap()
 function indentTile(el,event){
  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return
  pressEffects.get(el)?.()
- el.classList.remove("airborne","landingFlex")
  const point=boardPoint(event,el.getBoundingClientRect(),angle)
  const x=Math.max(.22,Math.min(.78,point.x/W))
  const y=Math.max(.38,Math.min(.62,point.y/H))
@@ -1937,9 +1937,8 @@ function indentTile(el,event){
  }
  const flat=top.map(p=>p.split(' ')[0]+' 0%')
  el.style.setProperty('--flat','polygon('+flat.concat(bottom.map(p=>p.split(' ')[0]+' 100%')).join(',')+')')
- el.style.setProperty('--press-edge',getComputedStyle(el).borderColor)
  el.style.setProperty('--dent','polygon('+top.concat(bottom).join(',')+')')
- el.style.setProperty('--press-point',x*100+'% '+y*100+'%')
+ release.point={x,y}
  el.classList.add('pressFace')
  const controller=new AbortController()
  const options={capture:true,signal:controller.signal}
@@ -1949,7 +1948,6 @@ function indentTile(el,event){
   clearTimeout(timer)
   el.classList.remove('pressFace','indented')
   for(const key of ['--flat','--dent'])el.style.removeProperty(key)
-  el.style.removeProperty('--press-point')
   pressEffects.delete(el)
  }
  function release(e){
@@ -1965,7 +1963,7 @@ function indentTile(el,event){
  pressEffects.set(el,cleanup)
  for(const name of ['pointerup','pointercancel','blur'])window.addEventListener(name,release,options)
  // Resolve the flat shape before starting the transition.
- getComputedStyle(el,'::after').clipPath
+ getComputedStyle(el.querySelector('.gel')||el).clipPath
  const started=performance.now()
  el.classList.add('indented')
  return release
@@ -2048,7 +2046,7 @@ function select(b,event){
    writer.mark(check.word)
   }
  }
- replay?.outcome(elapsed,a,b,good,gained,celebrate?combo:0,celebrate?growth:null)
+ replay?.outcome(elapsed,a,b,good,gained,celebrate?combo:0,celebrate?growth:null,celebrate&&releasePress?{...releasePress.point,ms:matchPressMs}:null)
  // Commit the match immediately, retaining only its inert visuals for the press.
  const showPress=celebrate&&releasePress
  if(celebrate){
@@ -2295,39 +2293,43 @@ function finishPress(burst){
  if(!burst.faces)return
  for(const el of burst.faces){
   pressEffects.get(el)?.()
- el.classList.remove("airborne","landingFlex")
   el.remove()
  }
  burst.faces=null
 }
-// The visual surface moves independently of the translated hit box and label.
-const flights=new WeakMap()
-function updateFlight(b,speed){
+// An independent, non-interactive layer keeps hit boxes and text fixed.
+const surfaces=new WeakMap()
+function paintSurface(b,speed=0){
  const el=b.el
- const previous=flights.get(el)
- if(b.rest&&!previous)return
- if(reducedMotion.matches||b.frozen||b.rare||b.glass){
-  if(previous){flights.delete(el);el.classList.remove('airborne','landingFlex')}
-  return
+ if(b.rare||b.frozen)return
+ let surface=surfaces.get(el)
+ if(!surface){
+  const canvas=document.createElement('canvas')
+  canvas.width=b.w*2;canvas.height=b.h*2
+  canvas.className='gel'
+  canvas.setAttribute('aria-hidden','true')
+  const g=canvas.getContext('2d')
+  g.scale(2,2)
+  el.append(canvas);el.classList.add('jelly')
+  surface={g}
+  surfaces.set(el,surface)
  }
- if(!b.rest){
-  if(!previous){
-   el.classList.remove('landingFlex')
-   if(!pressEffects.has(el))el.style.setProperty('--press-edge',getComputedStyle(el).borderColor)
-  }
-  if(!previous||previous.speed!==speed){
-   const strength=Math.min(1,Math.max(0,(speed-90)/210))
-   el.style.setProperty('--waist',Math.min(3,b.w*.04)*strength+'px')
-   el.style.setProperty('--squash',String(.82-.08*strength))
-   el.style.setProperty('--spread',String(1+Math.min(.045,2/b.w)))
-   flights.set(el,{speed})
-  }
-  if(!pressEffects.has(el)&&!el.classList.contains('airborne'))el.classList.add('airborne')
-  return
- }
- flights.delete(el)
- el.classList.remove('airborne')
- if(!pressEffects.has(el))el.classList.add('landingFlex')
+ const strength=Math.max(0,Math.min(1,(speed-80)/240))
+ const prev=el.gelMotion
+ let motion=prev
+ if(b.glass||reducedMotion.matches)motion=null
+ else if(!b.rest&&speed){
+  if(prev?.air!==strength)motion={air:strength}
+ }else if(prev?.air!=null)motion={land:elapsed,force:.65+.35*prev.air}
+ else if(prev?.land!=null&&elapsed-prev.land>=settleMs)motion=null
+ el.gelMotion=motion
+ const side=b.v?.lang??b.thawSide
+ const color=side==null?'clear':currentLook.colors[+side]
+ if(surface.color===color&&surface.glass===b.glass&&motion===prev&&motion?.land==null)return
+ surface.color=color;surface.glass=b.glass
+ const {g}=surface
+ g.clearRect(0,0,b.w,b.h)
+ drawJelly(g,1,1,b.w-2,b.h-2,color,motion,elapsed,b.glass)
 }
 function render(){
  if(bursts.length){
@@ -2350,16 +2352,17 @@ function render(){
   for(const e of bursts)fireworks(ctx,e.pair,e.combo,elapsed-e.start)
   if(!bursts.length)sparks.remove()
  }
- if(active)recordFrame()
+ if(preview)paintSurface(preview)
  boardInfo()
  updateGauge()
  let fallSpeed
  for(const b of blocks){
-  if(!b.rest||flights.has(b.el))updateFlight(b,fallSpeed??=currentPace().speed)
+  paintSurface(b,b.rest?0:(fallSpeed??=currentPace().speed))
   if(b.drawY===b.y&&b.drawX===b.x)continue
   b.drawX=b.x;b.drawY=b.y
   b.el.style.transform='translate('+(b.x+1)+'px,'+(b.y+1)+'px)'
  }
+ if(active)recordFrame()
  showText('speed',ui('正解'))
  showText('score',points)
  showText('count',ok)
