@@ -66,11 +66,15 @@ header:has(#reviewHint) #pause{margin:0 7px 0 auto;width:65px;padding-inline:0}
 .tile.answer{z-index:3;outline:4px solid #fff;outline-offset:-4px;box-shadow:0 0 0 3px #00ad72,0 0 17px 6px #34ff97,inset 0 0 10px #7bffad;animation:glow .75s ease-in-out infinite alternate}
 @keyframes glow{to{filter:brightness(1.35);box-shadow:0 0 0 3px #00ab64,0 0 22px 9px #38ff8e}}
 @media(prefers-reduced-motion:reduce){.tile.answer{animation:none}}
-.tile.warning{animation:warningPulse var(--pulse,1600ms) ease-in-out infinite;z-index:1}
+.tile.warning{z-index:1}
+.tile.warning:not(.frozen)::after{
+ content:'';position:absolute;inset:-1px;border-radius:inherit;pointer-events:none;z-index:1;
+ animation:warningPulse var(--pulse,1600ms) ease-in-out infinite
+}
 @keyframes warningPulse{50%{box-shadow:inset 0 0 0 4px #fff,0 0 9px #fff}}
-#frame.holdingDrops .tile.warning,#frame.holdingDrops.selectedWarning:has(.chosen):after{animation-play-state:paused;box-shadow:inset 0 0 0 4px #fff,0 0 9px #fff!important}
+#frame.holdingDrops .tile.warning::after,#frame.holdingDrops.selectedWarning:has(.chosen):after{animation-play-state:paused;box-shadow:inset 0 0 0 4px #fff,0 0 9px #fff!important}
 .freezeNotice{top:92px;left:50%;transform:translateX(-50%);white-space:nowrap;border-radius:12px;background:#183561;color:white;text-shadow:none;padding:6px 14px;animation-duration:1.3s}
-@media(prefers-reduced-motion:reduce){.tile.warning{animation:none;box-shadow:inset 0 0 0 4px #fff}}
+@media(prefers-reduced-motion:reduce){.tile.warning:not(.frozen)::after{animation:none;box-shadow:inset 0 0 0 4px #fff}}
 body,#play,#play *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-user-drag:none}
 #play,#play *{touch-action:none}
 html:has(#play:not([hidden])):not(:has(dialog[open])),
@@ -292,7 +296,7 @@ body.dangerPulse::before,body.dangerPulse #frame::before{
  animation:dangerPulse var(--danger-period) ease-in-out infinite
 }
 @keyframes dangerPulse{0%,100%{opacity:0}50%{opacity:.32}}
-#field:has(.blocked) .tile.warning{animation-play-state:paused}
+#field:has(.blocked) .tile.warning::after{animation-play-state:paused}
 #field:not(.reviewing) .tile.blocked{z-index:15;animation:blocked 550ms ease-in-out 4}
 @keyframes blocked{
  0%,100%{opacity:1;filter:brightness(1.3);box-shadow:0 0 12px 4px #fff}

@@ -2264,8 +2264,8 @@ function boardInfo(){
   const frame=$('frame')
   frame.style.setProperty('--pulse',chosen.period+'ms')
   if(frameWarning!==chosen){
-   const pulse=chosen.el.getAnimations?.().find(a=>a.animationName==='warningPulse')
-   const border=frame.getAnimations?.({subtree:true}).find(a=>a.effect.pseudoElement==='::after'&&a.animationName==='warningPulse')
+   const pulse=chosen.el.getAnimations?.({subtree:true}).find(a=>a.animationName==='warningPulse')
+   const border=frame.getAnimations?.({subtree:true}).find(a=>a.effect.target===frame&&a.effect.pseudoElement==='::after'&&a.animationName==='warningPulse')
    if(border&&pulse?.startTime!=null)border.startTime=pulse.startTime
   }
  }
@@ -2314,10 +2314,10 @@ function paintSurface(b,speed=0){
   surface={g}
   surfaces.set(el,surface)
  }
- const strength=Math.max(0,Math.min(1,(speed-80)/240))
+ const strength=Math.max(b.glass?.45:0,Math.min(1,(speed-80)/240))
  const prev=el.gelMotion
  let motion=prev
- if(b.glass||reducedMotion.matches)motion=null
+ if(reducedMotion.matches)motion=null
  else if(!b.rest&&speed){
   if(prev?.air!==strength)motion={air:strength}
  }else if(prev?.air!=null)motion={land:elapsed,force:.65+.35*prev.air}
