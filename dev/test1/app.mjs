@@ -1925,11 +1925,11 @@ function indentTile(el,event){
  pressEffects.get(el)?.()
  const point=boardPoint(event,el.getBoundingClientRect(),angle)
  const x=Math.max(.22,Math.min(.78,point.x/W))
- const y=Math.max(.2,Math.min(.8,point.y/H))
+ const y=Math.max(.38,Math.min(.62,point.y/H))
  const top=[],bottom=[]
  for(let j=0;j<=24;j++){
   const u=j/24
-  const depth=26*Math.exp(-((u-x)**2)/.052)*Math.sin(Math.PI*u)**.5
+  const depth=46*Math.exp(-((u-x)**2)/.09)*Math.sin(Math.PI*u)**.32
   top.push(u*100+'% '+depth*(1-y)+'%')
   bottom.unshift(u*100+'% '+(100-depth*y)+'%')
  }
@@ -1953,13 +1953,18 @@ function indentTile(el,event){
  function release(e){
   if(e.pointerId!=null&&e.pointerId!==event.pointerId)return
   controller.abort()
-  el.classList.remove('indented')
-  timer=setTimeout(cleanup,330)
+  // Let even a quick tap reach the full dent without delaying selection.
+  const remaining=Math.max(0,115-(performance.now()-started))
+  timer=setTimeout(()=>{
+   el.classList.remove('indented')
+   timer=setTimeout(cleanup,300)
+  },remaining)
  }
  pressEffects.set(el,cleanup)
  for(const name of ['pointerup','pointercancel','blur'])window.addEventListener(name,release,options)
  // Resolve the flat shape before starting the transition.
  getComputedStyle(el,'::after').clipPath
+ const started=performance.now()
  el.classList.add('indented')
 }
 function select(b,event){
