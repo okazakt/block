@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><title>TEST | PairWords ｜ ぷにぷにブロック</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:linear-gradient(#66bcff,#c7f3ff 70%,#91dfcd);min-height:100svh;color:#172e59;font:bold 14px system-ui,sans-serif;text-align:center}
+main{width:min(94%,430px);margin:auto;padding:18px 0}
+small{font:900 13px monospace;letter-spacing:2px}
+h1{margin:3px auto 6px;font-size:clamp(23px,7vw,30px);text-shadow:0 2px white}
+p{margin:0 0 16px;font-size:13px;line-height:1.65}
+section,footer button{border:3px solid #172e59;border-radius:18px;background:#fffdf2;box-shadow:0 5px #172e59}
+section{margin-bottom:16px;padding:9px 5px 0;background:linear-gradient(#fffdf2 32%,#e2f4ff)}
+header{display:flex;align-items:center;gap:7px;padding:0 7px;font-size:clamp(13px,4vw,17px)}
+b{border-radius:9px;background:#203f78;color:white;width:26px;line-height:26px}
+span{margin-left:auto;font-size:clamp(10px,3vw,13px);color:#486487}
+article{position:relative;aspect-ratio:360/108}
+canvas{position:absolute;left:-6%;width:112%;height:180%;top:-40%;pointer-events:none;z-index:1}
+button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+article button{position:absolute;inset:14% auto 14% 8%;width:36%;border:0;background:none;touch-action:none;user-select:none;-webkit-touch-callout:none;border-radius:20px}
+article button+button{left:56%}
+button:focus:not(:focus-visible){outline:none}
+footer{display:flex;gap:10px}
+footer button{padding:12px 2px;flex:1}
+#play{background:#ffdf4a;flex:2;font-size:16px}
+footer button:active{transform:translateY(3px);box-shadow:0 2px #172e59}
+[aria-pressed=true]{background:#244780;color:white}
+aside{margin:17px;font:12px monospace}
+html{overflow-x:hidden}
+</style>
+<main>
+<small>PAIR WORDS　/　LAB</small>
+<h1>ぷにぷにブロック</h1>
+<p>長押しでへこみ、離すとぷるん！<br>同じ段の左右を順にタップすると弾けます。</p>
+<div id="rows"></div>
+<footer><button id="play">▶　3案を同時に再生</button><button id="slow" aria-pressed="false">ゆっくり</button></footer>
+<aside>v1.53.45.t</aside>
+</main>
+<script>
+const clamp=x=>Math.max(0,Math.min(1,x)), tau=2*Math.PI
+let clock=0,last=performance.now(),speed=1
+const samples=['クリアゼリー','もちもちスライム','シャボンジェル'].map((name,k)=>{
+ const section=document.createElement('section')
+ section.innerHTML='<header><b>'+ 'ABC'[k]+'</b>'+name+'<span>'+['つやつや・軽い反動','深いへこみ・大きな揺れ','透ける膜・泡の飛沫'][k]+'</span></header><article><canvas width="1200" height="580"></canvas><button aria-label="bubble"></button><button aria-label="あわ"></button></article>'
+ document.querySelector('#rows').append(section)
+ const ctx=section.querySelector('canvas').getContext('2d')
+ ctx.translate(600,290);ctx.scale(3,3)
+ const pair=[...section.querySelectorAll('button')].map((button,i)=>{
+  const t={x:0,y:0,selected:false,at:-Infinity,release:-Infinity}
+  function move(e){
+   const r=button.getBoundingClientRect()
+   t.x=(clamp((e.clientX-r.left)/r.width)-.5)*86
+   t.y=(clamp((e.clientY-r.top)/r.height)-.5)*48
+  }
+  button.onpointerdown=e=>{
+   if(row.match!=null||row.demo!=null||t.down)return
+   button.setPointerCapture(e.pointerId);t.pointer=e.pointerId;move(e);press(t)
+  }
+  button.onpointermove=e=>{if(t.down&&e.pointerId===t.pointer)move(e)}
+  button.onlostpointercapture=button.onpointerup=e=>{
+   if(t.down&&e.pointerId===t.pointer)release(row,t,e.type==='pointerup')
+  }
+  button.onclick=e=>{if(!e.detail&&row.match==null&&row.demo==null){press(t);release(row,t,true)}}
+  return t
+ })
+ const row={ctx,pair,k}
+ return row
+})
+function press(t){t.down=true;t.at=clock}
+function release(row,t,select){
+ t.down=false;t.release=clock
+ if(select)t.selected=!t.selected
+ if(row.pair.every(a=>a.selected)){row.match=clock;row.demo=null}
+}
+document.querySelector('#slow').onclick=e=>{
+ speed=speed===1?.4:1;e.currentTarget.setAttribute('aria-pressed',speed!==1)
+}
+document.querySelector('#play').onclick=()=>{
+ for(const row of samples){
+  row.demo=clock;row.match=null
+  row.pair.forEach(t=>Object.assign(t,{selected:false,down:false,x:0,y:0,release:-Infinity,pointer:null}))
+ }
+}
+function draw(c,t,k,i,age){
+ const blue=!i,ink='#152952',white='#fff',tone=blue?'#008aff':'#ff3863'
+ function oval(x,y,w,h,color,a=0){
+  c.beginPath();c.ellipse(x,y,w,h,a,0,tau);c.fillStyle=color;c.fill()
+ }
+ function line(points,color,w){
+  c.beginPath();for(const p of points)c.lineTo(...p)
+  c.strokeStyle=color;c.lineWidth=w;c.lineCap='round';c.stroke()
+ }
+ const pop=age-1240
+ if(pop>=0){
+  const u=clamp(pop/[510,620,660][k])
+  if(u===1)return
+  c.globalAlpha=(1-u)**2
+  oval(0,0,61+31*u,37+36*u,'#ffffff77')
+  c.lineWidth=4*(1-u);c.strokeStyle=white;c.stroke()
+  c.globalAlpha=1-u*u
+  const n=[15,10,23][k]
+  for(let j=0;j<n;j++){
+   const a=tau*j/n+i*.26,d=(1-(1-u)**4)*(.58+.42*Math.sin(j*71)**2)
+   const x=Math.cos(a)*(31+59*d),y=Math.sin(a)*(18+57*d)+25*u*u
+   const r=(1-u*.75)*(2+j%5)*(k===1?1.45:1)
+   oval(x,y,r,r,k===2?'#ffffff88':tone+'ba')
+   c.lineWidth=1;c.strokeStyle=k===2&&j%2?'#ad80ff':tone;c.stroke()
+   oval(x-r*.3,y-r*.4,r*.32,r*.24,white)
+  }
+  return
+ }
+ const elapsed=clock-t.release
+ const push=t.down?clamp((clock-t.at)/105):elapsed>1400?0:Math.exp(-elapsed/[135,225,110][k])*Math.cos(elapsed/[33,49,25][k])
+ const f=push*[.23,.38,.18][k],inflate=clamp((pop+105)/105)**2
+ if(t.selected&&age<0){
+  c.beginPath();c.roundRect(-69,-42,138,84,23)
+  c.strokeStyle='#b67500';c.lineWidth=7;c.stroke();c.strokeStyle='#ffdf21';c.lineWidth=5;c.stroke()
+ }
+ c.scale(1+f*.29+inflate*.15,1-f*.48+inflate*.26)
+ const edge=blue?'#104b9b':'#a31d49'
+ const path=new Path2D()
+ for(let j=0;j<=180;j++){
+  const a=tau*j/180,p=v=>Math.sign(v)*Math.abs(v)**[.39,.5,.61][k]
+  const x=61*p(Math.cos(a)),y=35*p(Math.sin(a))
+  path.lineTo(x,y-f*y*Math.exp(-((x-t.x)**2)/650)*(1+t.y*y/1400))
+ }
+ path.closePath()
+ c.shadowColor='#12366645';c.shadowBlur=9;c.shadowOffsetY=8
+ const g=c.createLinearGradient(0,-35,0,35)
+ const palette=[
+ blue?['#c9ffff','#42c7ff','#0075e9','#0049b7','#60edff']:['#fff4fb','#ff9bb5','#f73167','#c70849','#ffbdbf'],
+ blue?['#89dfff','#419fff','#2179ee','#1761d5','#164cb0']:['#ffafbb','#ff7687','#f74661','#de254a','#bf1744'],
+ blue?['#f8ffff','#a8eeffaf','#79c8ff9c','#a8a1ffbb','#57ffff']:['#fffdda','#ffcfe8ac','#ff94c69f','#ffa7b7bb','#fff793']
+ ][k]
+ palette.forEach((v,j)=>g.addColorStop([0,.18,.53,.86,1][j],v))
+ c.fillStyle=g;c.fill(path);c.shadowColor='transparent'
+ c.strokeStyle=k===2?blue?'#318dca':'#db568e':edge;c.lineWidth=2;c.stroke(path)
+ c.save();c.clip(path)
+ c.scale(.94,.88);c.strokeStyle=k===2?white:'#ffffff63';c.lineWidth=1.6;c.stroke(path)
+ oval(-26,-23,k===1?11:19,3.4,'#ffffffcf',-.12)
+ oval(-49,-15,3,5,'#fff9',.45)
+ if(k!==1){
+  oval(38,23,13,2.3,'#ffffffb0',-.27)
+  for(let j=0;j<4;j++){
+   oval(33+j*5,-20+j%2*5,1+j*.48,1+j*.48,'#ffffff60')
+   c.strokeStyle=white;c.lineWidth=.7;c.stroke()
+  }
+ }
+ c.restore()
+ if(t.down){
+  const shade=c.createRadialGradient(t.x,t.y,1,t.x,t.y,24)
+  shade.addColorStop(0,'#091d5844');shade.addColorStop(1,'#091d5800')
+  oval(t.x,t.y,24,24,shade)
+ }
+ c.translate(t.x*f*.26,4*f)
+ c.textAlign='center';c.textBaseline='middle'
+ c.fillStyle=k===2?ink:white;c.shadowColor=k===2?white:'#00246080';c.shadowOffsetY=1
+ if(age<0){c.font='bold 22px system-ui';c.fillText(blue?'bubble':'あわ',0,1);return}
+ if(age<640){
+  const pct=Math.round(54+36*clamp(age/500))
+  c.font='bold 15px system-ui';c.fillText('Lv.3  '+pct+'%',0,-6)
+  line([[-36,11],[36,11]],ink,9);line([[-36,11],[-36+.72*pct,11]],'#ffe444',6)
+ }else{
+  c.shadowColor='transparent'
+  const blink=Math.sin(Math.PI*clamp((age-730)/360))
+  oval(-19,-4,4,8,ink)
+  if(i&&blink>.25)line([[13,-2],[19,-7],[25,-2]],ink,4)
+  else oval(19,-4,4,8,ink)
+  for(const s of [-1,1])oval(24*s,6,6,2.5,'#ffadbc')
+  line([[-7,7],[0,10+blink*4],[7,7]],ink,4)
+ }
+}
+function frame(now){
+ clock+=(now-last)*speed;last=now
+ for(const row of samples){
+  const {ctx:c,k,pair}=row
+  if(row.drawn&&row.demo==null&&row.match==null&&pair.every(t=>!t.down&&clock-t.release>1450))continue
+  row.drawn=true
+  if(row.demo!=null)pair.forEach((t,i)=>{
+   const a=clock-row.demo-i*770
+   if(a>=0&&!t.down&&!t.selected)press(t)
+   if(a>=410&&t.down)release(row,t,true)
+  })
+  let age=row.match==null?-1:clock-row.match
+  if(age>2070){row.match=null;age=-1;pair.forEach(t=>t.selected=false)}
+  c.clearRect(-201,-98,402,196)
+  pair.forEach((t,i)=>{c.save();c.translate(i?86:-86,0);draw(c,t,k,i,age);c.restore()})
+ }
+ requestAnimationFrame(frame)
+}
+requestAnimationFrame(frame)
+</script></html>
