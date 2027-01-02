@@ -26,7 +26,7 @@ document.addEventListener('click',e=>{
 import {highlights,movieButton,canSuggestMovie,boardPoint,pendingMovie,forgetMovie} from './highlights.mjs'
 let replay,reopened,resultClips
 function recordFrame(force=false){
- replay?.capture(elapsed,frozenReviews.size?blocks.map(b=>frozenReviews.get(b)||b):blocks,preview,chosen,points,combo,force,ok,due,currentPace().interval,rail.classList.contains("critical"),!canSkip())
+ replay?.capture(elapsed,frozenReviews.size?blocks.filter(b=>!frozenReviews.has(b)).concat([...frozenReviews.values()]):blocks,preview,chosen,points,combo,force,ok,due,currentPace().interval,rail.classList.contains("critical"),!canSkip())
 }
 import {library,customManager,isCustom,customSense,customDeck} from './custom.mjs'
 import * as KO from './ko.mjs'
@@ -1587,8 +1587,11 @@ function endHolds(now){
  while(supports.length&&supports[0].until<=now){
   const {glass}=supports.shift()
   if(!glass)continue
-  frozenReviews.get(glass).el.remove()
+  const review=frozenReviews.get(glass)
+  review.el.remove()
   frozenReviews.delete(glass)
+  glass.el.style.visibility=''
+  if(review.clearAfter)fadeGlass(glass,false)
  }
 }
 function transformStones(tiles){
@@ -1597,16 +1600,25 @@ function transformStones(tiles){
  for(const t of tiles){
   practice?.expired(t.v,sequence)
   const glass=glassBlock(t)
-  frozenReviews.set(glass,t)
-  t.el.classList.add('reviewWord')
+  // A distinct replay tile keeps earlier frozen frames intact.
+  frozenReviews.set(glass,{...t,glass:true,frozen:false,rare:false})
+  glass.el.style.visibility='hidden'
+  t.el.classList.remove('frozen','rare','warning','bad')
+  t.el.classList.add('glass','reviewWord')
   supports.push({x:t.x,y:t.y,w:t.w,h:t.h,until:elapsed+growthTime,glass})
  }
  if(!preview)reserve()
  else aim()
 }
 function removeGlass(t,slow){
- sound.cue('glass')
+ // Consume the target once, even if another correct match arrives mid-review.
  blocks=blocks.filter(b=>b!==t)
+ const review=frozenReviews.get(t)
+ if(review){review.clearAfter=true;return}
+ fadeGlass(t,slow)
+}
+function fadeGlass(t,slow){
+ sound.cue('glass')
  t.el.classList.add('vanish')
  if(slow){
   focusLesson('fade',[t],'正解！ 近くの透明ブロックが消えるよ')
