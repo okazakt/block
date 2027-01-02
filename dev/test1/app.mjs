@@ -1,6 +1,6 @@
 import {drawJelly,settleMs} from './jelly.mjs'
 import {rotation,recordContrast} from './variation.mjs'
-import {adaptivePool,drawsLeft,wardrobe,drawPart,ownsPart,baseLook,pairLooks,randomCostume,costume,goals,rarities,partRank,rewardState,bestLevel,courseBadge,memoryState,memoryList,studyPool,nextReview,flagMiss,dueWord,recallWeight,growthStep,growthTime,drawGrowth} from './growth.mjs'
+import {adaptivePool,drawsLeft,wardrobe,drawPart,ownsPart,baseLook,pairLooks,randomCostume,costume,goals,rarities,partRank,rewardState,bestLevel,courseBadge,memoryState,memoryList,studyPool,nextReview,flagMiss,dueWord,recallWeight,growthStep,growthTime,growthVisualTime,drawGrowth} from './growth.mjs'
 import {fireTime,fireworks} from './fireworks.mjs'
 import {preview as testEnvironment,storagePrefix} from './environment.mjs'
 import {appearance,appearancePanel,paintTheme} from './appearance.mjs'
@@ -2334,14 +2334,14 @@ function paintSurface(b,speed=0){
 function render(){
  if(bursts.length){
   for(const e of bursts)if(elapsed-e.start>=matchPressMs||!sparks.isConnected||elapsed<e.start)finishPress(e)
-  bursts=bursts.filter(e=>sparks.isConnected&&elapsed>=e.start&&elapsed-e.start<Math.max(e.growth?growthTime:0,fireTime(e.combo)))
+  bursts=bursts.filter(e=>sparks.isConnected&&elapsed>=e.start&&elapsed-e.start<Math.max(e.growth?growthVisualTime:0,fireTime(e.combo)))
   if(meters.isConnected){
    const g=meters.getContext('2d')
    g.setTransform(2,0,0,2,0,156)
    g.clearRect(0,-78,W,H+78)
    for(const e of bursts)if(!e.faces){
     // Fit the complete meter and face sequence into the existing hold.
-    const ms=(elapsed-e.start-e.pressMs)*growthTime/(growthTime-e.pressMs)
+    const ms=elapsed-e.start>=growthTime?elapsed-e.start:(elapsed-e.start-e.pressMs)*growthTime/(growthTime-e.pressMs)
     drawGrowth(g,e.pair,e.growth,ms,currentLook.colors)
    }
    if(!bursts.length)meters.remove()

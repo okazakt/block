@@ -30,6 +30,7 @@ export function drawJelly(c,x,y,w,h,color,motion,time=0,glass=false){
  const pulse=t=>t<=0||t>=1?0:Math.sin(Math.PI*t**.62)**2
  const squash=impact*pulse(age)
  function deform(u,v){
+  if(motion?.warp)return motion.warp(u,v)
   if(motion?.dent){
    const px=(1+u)/2
    const amount=.92*motion.dent*Math.exp(-((px-motion.x)**2)/.09)*Math.sin(Math.PI*px)**.32

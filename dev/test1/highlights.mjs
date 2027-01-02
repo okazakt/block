@@ -1,6 +1,6 @@
 import {drawJelly} from './jelly.mjs'
 import {storagePrefix} from './environment.mjs'
-import {drawGrowth,growthTime} from './growth.mjs'
+import {drawGrowth,growthTime,growthVisualTime} from './growth.mjs'
 import {fireTime,fireworks} from './fireworks.mjs'
 import {iceTexture,paintTheme,inks,palettes,scenery} from './appearance.mjs'
 import {numberText} from './analytics.mjs'
@@ -98,7 +98,7 @@ export function highlights(){
    if(pos.control==='skip')effects=effects.map(e=>e.growth?{...e,skipFace:true}:e)
    effects=[...effects.slice(1-effectLimit),{t,...pos,duration:420}]},
   outcome(t,a,b,good,gained,combo=0,growth=null,press=null){
-   effects=[...effects.slice(1-effectLimit),{t,press,pair:[cache.get(a),cache.get(b)],good,gained,combo,growth,duration:Math.max(growth?growthTime:660,fireTime(combo))}]
+   effects=[...effects.slice(1-effectLimit),{t,press,pair:[cache.get(a),cache.get(b)],good,gained,combo,growth,duration:Math.max(growth?growthVisualTime:660,fireTime(combo))}]
   },
   finish(best){return {best,resultSound,...clips,ending:{t:last,frames:tail}}}}
 }
@@ -528,7 +528,7 @@ function painter(canvas,kids,hud,sky=new Image()){
     tile(e.pair[0],e.pair[0].y,t)
     const dent=age<90?1-(1-age/90)**2:1-Math.max(0,(age-115)/280)*1.6
     tile(e.pair[1],e.pair[1].y,t,{...e.press,dent})
-   }else drawGrowth(ctx,e.pair,e.growth,(age-delay)*growthTime/(growthTime-delay),hud.colors||palettes[+!!kids])
+   }else drawGrowth(ctx,e.pair,e.growth,age>=growthTime?age:(age-delay)*growthTime/(growthTime-delay),hud.colors||palettes[+!!kids])
   }
   for(const [i,b] of f.tiles.entries()){
    tile(b,movieY(b,i,f,next,t),t)
