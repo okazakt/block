@@ -36,11 +36,16 @@ article{margin:10px 0 12px;background:radial-gradient(#5284ab40 1px,transparent 
 <p>「凍結」で霜が広がり、氷になります。<br>左右をタップして、氷を溶かしてみよう。</p>
 <nav><button id="iceAll">❄ 6案を一緒に凍らせる</button><button id="resetAll">通常に戻す</button></nav><div id="rows"></div>
 <footer><button id="play">▶　6案を同時に再生</button><button id="slow" aria-pressed="false">ゆっくり</button></footer>
-<aside>v1.53.53.t</aside>
+<aside>v1.53.54.t</aside>
 </main>
 <script>
 const clamp=x=>Math.max(0,Math.min(1,x)), tau=2*Math.PI
 let clock=0,last=performance.now(),speed=1
+const kids=location.hash==='#kids'
+if(kids){
+ document.querySelector('h1').textContent='キッズカラー比較'
+ document.querySelector('p').innerHTML='長押しで感触を比較できます。<br>左右をタップすると正解。凍結は全案共通のA7です。'
+}
 const volume=location.hash==='#cube'
 const lab=volume||location.hash==='#ice'
 const names=volume?['従来の氷','丸い起伏','細かな氷粒','大きな起伏']:lab?['クリアアイス','丸い氷の粒','氷の奥の文字','厚い天然氷']:['クリアゼリー','もちもちスライム','シャボンジェル','ぷっちんゼリー','むにゅっとグミ','マットグミ']
@@ -89,8 +94,8 @@ const samples=names.map((name,index)=>{
   row.ice=frozen?clock:null;row.melt=null;row.glass=clear;row.drawn=false
   glass.setAttribute('aria-pressed',clear)
   freeze.setAttribute('aria-pressed',frozen)
-  section.querySelector('span').textContent=frozen&&!lab?['クリアアイス','ふわふわ積雪','氷のあぶく','オーロラ','粉雪のレース','雪のメダル'][k]:caption
-  freeze.textContent=frozen&&!lab?'凍結警告':'❄ 凍結'
+  section.querySelector('span').textContent=frozen&&kids?'A7・大きな起伏':frozen&&!lab?['クリアアイス','ふわふわ積雪','氷のあぶく','オーロラ','粉雪のレース','雪のメダル'][k]:caption
+  freeze.textContent=frozen&&kids?'A7・大きな起伏':frozen&&!lab?'凍結警告':'❄ 凍結'
  }
  freeze.onclick=()=>{
   startDrop(row);row.drop=null;row.mode(row.ice==null,false)
@@ -151,7 +156,7 @@ document.querySelector('#play').onclick=()=>{
 }
 function draw(c,t,k,i,age,glass){
  const transparent=glass&&age<0
- const blue=!i,ink='#152952',white='#fff',tone=blue?'#008aff':'#ff3863'
+ const blue=!i,ink='#152952',white='#fff',tone=kids?(blue?'#64c8f5':'#ff93bc'):blue?'#008aff':'#ff3863'
  function oval(x,y,w,h,color,a=0){
   c.beginPath();c.ellipse(x,y,w,h,a,0,tau);c.fillStyle=color;c.fill()
  }
@@ -215,7 +220,8 @@ function draw(c,t,k,i,age,glass){
   c.strokeStyle='#b67500';c.lineWidth=7;c.stroke();c.strokeStyle='#ffdf21';c.lineWidth=5;c.stroke()
  }
  c.scale(1+f*.29+inflate*.15,1-f*.48+inflate*.26)
- const edge=blue?'#104b9b':'#a31d49'
+ const base=blue?'#9de3ff':'#ffb9d4'
+ const edge=kids?(blue?'#287cb3':'#c65882'):blue?'#104b9b':'#a31d49'
  const path=new Path2D()
  for(let j=0;j<=180;j++){
   const a=tau*j/180,p=v=>Math.sign(v)*Math.abs(v)**.39
@@ -226,7 +232,11 @@ function draw(c,t,k,i,age,glass){
  path.closePath()
  c.shadowColor='#12366645';c.shadowBlur=9;c.shadowOffsetY=8
  const g=c.createLinearGradient(0,-35,0,35)
- const palette=matte?(blue?['#85caff','#459bf0','#2679db','#1653af','#0d3982']:['#ff9fa8','#ff657b','#e93255','#b41f46','#831834']):[
+ const palette=kids?[
+  blue?['#f5ffff','#bdecff',base,'#48aee7','#baffff']:['#fffafd','#ffd3e3',base,'#e571a2','#ffe4df'],
+  blue?['#c9f5ff','#aeeaff',base,'#7acdef','#53a9da']:['#ffe4ef','#ffcbdf',base,'#f59fc1','#dc719d'],
+  blue?['#ffffff','#c0f7ffbc',base+'bf','#b4bcf6bd','#86ffff']:['#fffde7','#ffdbefba',base+'bf','#ffa6c7bf','#ffffac']
+ ][matte?1:k]:matte?(blue?['#85caff','#459bf0','#2679db','#1653af','#0d3982']:['#ff9fa8','#ff657b','#e93255','#b41f46','#831834']):[
  blue?['#c9ffff','#42c7ff','#0075e9','#0049b7','#60edff']:['#fff4fb','#ff9bb5','#f73167','#c70849','#ffbdbf'],
  blue?['#89dfff','#419fff','#2179ee','#1761d5','#164cb0']:['#ffafbb','#ff7687','#f74661','#de254a','#bf1744'],
  blue?['#f8ffff','#a8eeffaf','#79c8ff9c','#a8a1ffbb','#57ffff']:['#fffdda','#ffcfe8ac','#ff94c69f','#ffa7b7bb','#fff793']
@@ -239,15 +249,15 @@ function draw(c,t,k,i,age,glass){
   c.save();c.clip(path)
   c.translate(0,-4);c.scale(.958,.91)
   const surface=c.createLinearGradient(0,-35,0,35)
-  surface.addColorStop(0,blue?'#69baff':'#ff8995')
-  surface.addColorStop(.45,blue?'#3289eb':'#f64b62')
-  surface.addColorStop(1,blue?'#246bd0':'#da3154')
+  surface.addColorStop(0,kids?(blue?"#c4f1ff":"#ffd7e7"):blue?'#69baff':'#ff8995')
+  surface.addColorStop(.45,kids?base:blue?'#3289eb':'#f64b62')
+  surface.addColorStop(1,kids?(blue?"#74c7ee":"#ef94b9"):blue?'#246bd0':'#da3154')
   c.fillStyle=surface
   if(transparent){c.strokeStyle='#fff';c.lineWidth=3;c.stroke(path)}
   else c.fill(path)
   c.restore()
  }
- c.strokeStyle=k===2?blue?'#318dca':'#db568e':edge;c.lineWidth=2;c.stroke(path)
+ c.strokeStyle=!kids&&k===2?blue?'#318dca':'#db568e':edge;c.lineWidth=2;c.stroke(path)
  if(!matte){
   c.save();c.clip(path)
   c.scale(.94,.88);c.strokeStyle=k===2?white:'#ffffff63';c.lineWidth=1.6;c.stroke(path)
@@ -275,7 +285,7 @@ function draw(c,t,k,i,age,glass){
  }
  c.translate(t.x*f*.26,4*f)
  c.textAlign='center';c.textBaseline='middle'
- c.fillStyle=k===2?ink:white;c.shadowColor=k===2?white:'#00246080';c.shadowOffsetY=1
+ c.fillStyle=kids?(blue?'#153d65':'#632042'):k===2?ink:white;c.shadowColor=kids?'transparent':k===2?white:'#00246080';c.shadowOffsetY=1
  if(age<0){c.font='bold 22px system-ui';c.fillText(blue?'bubble':'あわ',0,1);return}
  if(age<640){
   const pct=Math.round(54+36*clamp(age/500))
@@ -440,7 +450,7 @@ function iceShell(c,index,v,i){
  c.restore()
 }
 function frost(c,ms,melt,i,k,index){
- const custom=lab&&index>0
+ const custom=kids||(lab&&index>0)
  const ice=custom?clamp((ms-630)/1090):clamp((ms-1350)/370), cold=clamp(ms/440)
  const fade=1-melt
  c.save()
@@ -465,7 +475,7 @@ function frost(c,ms,melt,i,k,index){
   c.strokeStyle=color;c.lineWidth=width;c.stroke()
  }
  const v=ice*fade
- if(custom&&v>0){c.save();c.globalAlpha=v;if(volume)frozenCube(c,index,v,i);else iceShell(c,index,v,i);c.restore()}else if(v>0){
+ if(custom&&v>0){c.save();c.globalAlpha=v;if(volume||kids)frozenCube(c,index,v,i);else iceShell(c,index,v,i);c.restore()}else if(v>0){
   c.save();c.globalAlpha=v
   const colors=[
    ['#fbffff','#84d7ff','#d6f6ff','#49afef'],
@@ -564,10 +574,10 @@ function frame(now){
    c.save();c.translate(i?86:-86,0)
    if(row.drop!=null)falling(c,k,clock-row.drop-i*80)
    c.save()
-   if(!(volume&&row.index&&row.ice!=null&&clock-row.ice>=1720&&row.melt==null))draw(c,t,k,i,age,row.glass||row.melt!=null)
+   if(!((kids||volume&&row.index)&&row.ice!=null&&clock-row.ice>=1720&&row.melt==null))draw(c,t,k,i,age,row.glass||row.melt!=null)
    c.restore()
    if(row.ice!=null){
-    frost(c,clock-row.ice,melt,i,k,row.index)
+    frost(c,clock-row.ice,melt,i,kids?0:k,kids?3:row.index)
     if(t.selected){
      c.beginPath();c.roundRect(-69,-42,138,84,23)
      c.strokeStyle="#b67500";c.lineWidth=7;c.stroke();c.strokeStyle="#ffdf21";c.lineWidth=5;c.stroke()
