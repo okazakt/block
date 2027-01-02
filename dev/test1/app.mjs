@@ -1104,6 +1104,7 @@ function make(v){
  const b={el,v,w,h,y:0,rest:false,mistakes:0,shown:Date.now()}
  el.onpointerdown=e=>{if(e.isPrimary&&e.button===0){e.stopPropagation();select(b,e)}}
  el.onclick=e=>{e.stopPropagation();if(e.detail===0)select(b)}
+ el.onanimationend=e=>{if(e.animationName==='landSoft')el.classList.remove('landingFlex')}
  return b
 }
 let sequence=0,unpairedDrops=0,excluded=null,practice
@@ -1923,6 +1924,7 @@ const pressEffects=new WeakMap()
 function indentTile(el,event){
  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return
  pressEffects.get(el)?.()
+ el.classList.remove("airborne","landingFlex")
  const point=boardPoint(event,el.getBoundingClientRect(),angle)
  const x=Math.max(.22,Math.min(.78,point.x/W))
  const y=Math.max(.38,Math.min(.62,point.y/H))
@@ -1946,7 +1948,7 @@ function indentTile(el,event){
   controller.abort()
   clearTimeout(timer)
   el.classList.remove('pressFace','indented')
-  for(const key of ['--flat','--press-edge','--dent'])el.style.removeProperty(key)
+  for(const key of ['--flat','--dent'])el.style.removeProperty(key)
   el.style.removeProperty('--press-point')
   pressEffects.delete(el)
  }
@@ -2293,9 +2295,39 @@ function finishPress(burst){
  if(!burst.faces)return
  for(const el of burst.faces){
   pressEffects.get(el)?.()
+ el.classList.remove("airborne","landingFlex")
   el.remove()
  }
  burst.faces=null
+}
+// The visual surface moves independently of the translated hit box and label.
+const flights=new WeakMap()
+function updateFlight(b,speed){
+ const el=b.el
+ const previous=flights.get(el)
+ if(b.rest&&!previous)return
+ if(reducedMotion.matches||b.frozen||b.rare||b.glass){
+  if(previous){flights.delete(el);el.classList.remove('airborne','landingFlex')}
+  return
+ }
+ if(!b.rest){
+  if(!previous){
+   el.classList.remove('landingFlex')
+   if(!pressEffects.has(el))el.style.setProperty('--press-edge',getComputedStyle(el).borderColor)
+  }
+  if(!previous||previous.speed!==speed){
+   const strength=Math.min(1,Math.max(0,(speed-90)/210))
+   el.style.setProperty('--waist',Math.min(3,b.w*.04)*strength+'px')
+   el.style.setProperty('--squash',String(.82-.08*strength))
+   el.style.setProperty('--spread',String(1+Math.min(.045,2/b.w)))
+   flights.set(el,{speed})
+  }
+  if(!pressEffects.has(el)&&!el.classList.contains('airborne'))el.classList.add('airborne')
+  return
+ }
+ flights.delete(el)
+ el.classList.remove('airborne')
+ if(!pressEffects.has(el))el.classList.add('landingFlex')
 }
 function render(){
  if(bursts.length){
@@ -2321,7 +2353,9 @@ function render(){
  if(active)recordFrame()
  boardInfo()
  updateGauge()
+ let fallSpeed
  for(const b of blocks){
+  if(!b.rest||flights.has(b.el))updateFlight(b,fallSpeed??=currentPace().speed)
   if(b.drawY===b.y&&b.drawX===b.x)continue
   b.drawX=b.x;b.drawY=b.y
   b.el.style.transform='translate('+(b.x+1)+'px,'+(b.y+1)+'px)'
