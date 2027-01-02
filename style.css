@@ -631,3 +631,8 @@ dialog[open]:has(#studio){height:calc(88 * var(--vh))}
 .unknownPart{display:grid;place-items:center;aspect-ratio:78/48;font-size:28px;color:#64799a}
 #giftHub button small{display:block;font-size:13px;font-weight:normal;line-height:1.5;margin:5px 6px 0}
 .effectReward .movieTip{margin:6px 0 0}
+.tile.glass.reviewWord{z-index:5;pointer-events:none;color:#10254b;text-shadow:0 0 3px white,1px 1px 1px white,-1px -1px 1px white,1px -1px 1px white,-1px 1px 1px white;box-shadow:inset 0 0 0 2px #dceafa,0 0 5px #dceafaaa}
+@media(prefers-reduced-motion:no-preference){
+ #field .tile.reviewWord{animation:reviewGlow 1.24s ease-out both}
+ @keyframes reviewGlow{45%{box-shadow:inset 0 0 0 2px white,0 0 10px #eef8ff}}
+}
