@@ -34,9 +34,9 @@ article{margin:10px 0 12px;background:radial-gradient(#5284ab40 1px,transparent 
 <small>PAIR WORDS　/　LAB</small>
 <h1>ぷにぷにブロック</h1>
 <p>「凍結」で霜が広がり、氷になります。<br>左右をタップして、氷を溶かしてみよう。</p>
-<div id="rows"></div>
+<nav><button id="iceAll">❄ 6案を一緒に凍らせる</button><button id="resetAll">通常に戻す</button></nav><div id="rows"></div>
 <footer><button id="play">▶　6案を同時に再生</button><button id="slow" aria-pressed="false">ゆっくり</button></footer>
-<aside>v1.53.49.t</aside>
+<aside>v1.53.50.t</aside>
 </main>
 <script>
 const clamp=x=>Math.max(0,Math.min(1,x)), tau=2*Math.PI
@@ -73,11 +73,13 @@ const samples=['クリアゼリー','もちもちスライム','シャボンジ�
  section.append(controls)
  controls.firstChild.onclick=()=>startDrop(row)
  const glass=controls.children[1],freeze=controls.lastChild
+ const caption=section.querySelector('span').textContent
  row.mode=(frozen,clear)=>{
   row.freezeButton=freeze;row.fullyDrawn=false
   row.ice=frozen?clock:null;row.melt=null;row.glass=clear;row.drawn=false
   glass.setAttribute('aria-pressed',clear)
   freeze.setAttribute('aria-pressed',frozen)
+  section.querySelector('span').textContent=frozen?['クリアアイス','ふわふわ積雪','氷のあぶく','オーロラ','粉雪のレース','雪のメダル'][k]:caption
   freeze.textContent=frozen?'凍結警告':'❄ 凍結'
  }
  freeze.onclick=()=>{
@@ -92,6 +94,13 @@ const samples=['クリアゼリー','もちもちスライム','シャボンジ�
  }
  return row
 })
+for(const id of ['iceAll','resetAll']){
+ document.getElementById(id).onclick=()=>{
+  for(const row of samples){
+   startDrop(row);row.drop=null;row.mode(id==='iceAll',false)
+  }
+ }
+}
 function depth(t,k){
  const u=clamp((clock-t.at)/(k===3?130:205))
  if(t.down)return t.start+(1-t.start)*(1-(1-u)**3)
@@ -288,17 +297,11 @@ function falling(c,k,ms){
  c.restore()
  c.translate(0,y);c.scale(1+.53*squash,1-squash)
 }
-function frost(c,ms,melt,i){
+function frost(c,ms,melt,i,k){
  const ice=clamp((ms-1350)/370), cold=clamp(ms/440)
  const fade=1-melt
  c.save()
  c.globalAlpha=cold*fade
- function poly(pts,color,edge){
-  c.beginPath()
-  for(const p of pts)c.lineTo(...p)
-  c.closePath();c.fillStyle=color;c.fill()
-  if(edge){c.lineWidth=1;c.strokeStyle=edge;c.stroke()}
- }
  function flake(x,y,r){
   c.save();c.translate(x,y);c.scale(r,r)
   c.beginPath()
@@ -309,42 +312,79 @@ function frost(c,ms,melt,i){
   c.lineCap='round';c.strokeStyle='#1687c4';c.lineWidth=.26;c.stroke()
   c.strokeStyle='white';c.lineWidth=.135;c.stroke();c.restore()
  }
- if(ice>0){
-  c.save();c.globalAlpha=ice*fade
-  const g=c.createLinearGradient(0,-39,0,39)
-  ;['#fff','#8ceaff','#cbfaff','#60c6fc','#c5ffff'].forEach((v,j)=>g.addColorStop(j/4,v))
-  c.beginPath();c.roundRect(-65,-38,130,76,16)
-  c.strokeStyle='#1878bf';c.lineWidth=4;c.stroke()
-  c.fillStyle=g;c.fill();c.strokeStyle='#fff';c.lineWidth=2;c.stroke()
-  c.clip()
-  for(let j=-65;j<65;j+=26){
-   poly([[j,-38],[j+20,-38],[j-17,38],[j-36,38]],'#ffffff48')
-   poly([[j,38],[j+22,38],[j+6,22-j%9]],'#087dd956')
+ const edge=['#218bce','#477ac0','#298ca6','#7964c1','#338abe','#4175ae'][k]
+ function dot(x,y,r,color,outline){
+  c.beginPath();c.arc(x,y,r,0,tau);c.fillStyle=color;c.fill()
+  if(outline){c.strokeStyle=outline;c.lineWidth=1;c.stroke()}
+ }
+ function rim(w,h,r,color,width){
+  c.beginPath();c.roundRect(-w,-h,w*2,h*2,r)
+  c.strokeStyle=color;c.lineWidth=width;c.stroke()
+ }
+ const v=ice*fade
+ if(v>0){
+  c.save();c.globalAlpha=v
+  const colors=[
+   ['#fbffff','#84d7ff','#d6f6ff','#49afef'],
+   ['#d6f4ff','#7aaeed','#c7e7ff','#6596d9'],
+   ['#ecffff','#6edddc','#cafffa','#43baca'],
+   ['#cdbeff','#91eaff','#f6e6ff','#b8a2fa'],
+   ['#e9fcff','#b6e8ff','#ebfcff','#85c9f6'],
+   ['#bbdeff','#71b3ef','#a7d8ff','#4f98d5']
+  ][k]
+  const g=c.createLinearGradient(k===3?-50:0,-38,k===3?50:0,38)
+  colors.forEach((color,j)=>g.addColorStop(j/3,color))
+  rim(64,37,16,edge,4);c.fillStyle=g;c.fill();c.clip()
+  if(k===0){
+   c.lineCap='round';c.strokeStyle='#ffffff68'
+   for(const x of [-49,-35,33]){
+    c.lineWidth=x===-35?4:12;c.beginPath();c.moveTo(x+22,-40);c.lineTo(x-20,40);c.stroke()
+   }
+   rim(60,33,14,'#fff',2)
+  }else if(k===1){
+   for(let j=0;j<32;j++)dot(j*41%123-61,j*19%68-34,1+j%3*.5,'#fff9')
+  }else if(k===2){
+   for(const [x,y,r] of [[-49,7,10],[-37,24,6],[33,-24,8],[49,-12,4],[12,27,5],[-19,-25,4],[53,3,6]]){
+    dot(x,y,r,'#efffff55','#fff');dot(x-r*.32,y-r*.4,r*.24,'white')
+   }
+  }else if(k===3){
+   c.lineWidth=9
+   for(const y of [-26,23]){
+    c.strokeStyle='#ffffff75';c.beginPath();c.moveTo(-70,y)
+    c.bezierCurveTo(-20,y-27,5,y+26,70,y-5);c.stroke()
+   }
+  }else if(k===4){
+   for(let j=0;j<24;j++){
+    flake(j*37%118-59,(j%2?1:-1)*(19+j*7%17),3+j%5)
+   }
+  }else{
+   rim(60,33,13,'#eafaff',5);rim(55,28,10,'#488aca',2)
+   rim(52,25,9,'#ffffff88',1)
   }
   c.restore()
  }
- for(const sign of [-1,1]){
-  c.save();c.scale(sign,sign)
-  const size=(.42+.58*ice)*fade
-  c.translate(-47,-26);c.scale(size,size)
-  for(let n=0;n<4;n++){
-   c.save();c.rotate((n-2)*.53)
-   const h=[20,30,22,15][n]
-   poly([[-8,3],[-6,-h*.6],[0,-h],[7,-h*.63],[8,4]],'#57c5ff','#167bca')
-   poly([[0,-h],[7,-h*.63],[1,4]],'#dfffff')
-   poly([[0,-h],[-6,-h*.6],[0,-h*.4]],'#fff')
-   c.restore()
-  }
-  flake(0,0,13);c.restore()
+ c.globalAlpha=cold*fade
+ const size=(.38+.62*ice)*fade
+ if(k===1){
+  c.save();c.translate(0,-30);c.scale(.4+.6*size,size)
+  for(const y of [3,0])for(let j=-4;j<=4;j++)
+   dot(j*13,Math.abs(j)*1.4+y,11+Math.cos(j*3)*2,y?'#86bfe7':'#fff')
+  c.restore()
+ }
+ const motifs=[
+  [[-50,-25,14],[50,24,12]],
+  [[-48,21,12],[46,16,9]],
+  [[-48,-23,12],[44,22,14]],
+  [[-51,19,14],[47,-21,15],[-19,-26,6]],
+  [[-48,-23,10],[49,23,10]],
+  [[0,-29,16]]
+ ][k]
+ for(const [x,y,r] of motifs){
+  if(k===5)dot(x,y,r*size*1.25,'#468fda','#fff')
+  flake(x,y,r*size)
  }
  if(ice>0){
-  c.globalAlpha=ice*fade
-  for(const x of [-49,-36,-6,23,45]){
-   const h=(11+Math.abs(x*3)%15)*ice*fade
-   poly([[x-6,32],[x+6,32],[x+1,33+h]],'#87e5ff','#319ad9')
-   poly([[x-4,32],[x,32],[x+1,33+h]],'#fff')
-  }
-  flake(46,-23,9);flake(-46,22,8)
+  c.globalAlpha=v
   c.fillStyle='#103d72';c.font='bold 22px system-ui';c.textAlign='center';c.textBaseline='middle'
   c.fillText(i?'あわ':'bubble',0,1)
  }
@@ -384,7 +424,7 @@ function frame(now){
    draw(c,t,k,i,age,row.glass||row.melt!=null)
    c.restore()
    if(row.ice!=null){
-    frost(c,clock-row.ice,melt,i)
+    frost(c,clock-row.ice,melt,i,k)
     if(t.selected){
      c.beginPath();c.roundRect(-69,-42,138,84,23)
      c.strokeStyle="#b67500";c.lineWidth=7;c.stroke();c.strokeStyle="#ffdf21";c.lineWidth=5;c.stroke()
