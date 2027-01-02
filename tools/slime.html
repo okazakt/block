@@ -30,18 +30,19 @@ html{overflow-x:hidden}
 <main>
 <small>PAIR WORDS　/　LAB</small>
 <h1>ぷにぷにブロック</h1>
-<p>長押しでへこみ、離すとぷるん！<br>同じ段の左右を順にタップすると弾けます。</p>
+<p>D・E は揺れずに戻り、最後にプッチン！<br>同じ段の左右を順にタップすると弾けます。</p>
 <div id="rows"></div>
-<footer><button id="play">▶　3案を同時に再生</button><button id="slow" aria-pressed="false">ゆっくり</button></footer>
-<aside>v1.53.45.t</aside>
+<footer><button id="play">▶　5案を同時に再生</button><button id="slow" aria-pressed="false">ゆっくり</button></footer>
+<aside>v1.53.46.t</aside>
 </main>
 <script>
 const clamp=x=>Math.max(0,Math.min(1,x)), tau=2*Math.PI
 let clock=0,last=performance.now(),speed=1
-const samples=['クリアゼリー','もちもちスライム','シャボンジェル'].map((name,k)=>{
+const samples=['クリアゼリー','もちもちスライム','シャボンジェル','ぷっちんゼリー','むにゅっとグミ'].map((name,k)=>{
  const section=document.createElement('section')
- section.innerHTML='<header><b>'+ 'ABC'[k]+'</b>'+name+'<span>'+['つやつや・軽い反動','深いへこみ・大きな揺れ','透ける膜・泡の飛沫'][k]+'</span></header><article><canvas width="1200" height="580"></canvas><button aria-label="bubble"></button><button aria-label="あわ"></button></article>'
+ section.innerHTML='<header><b>'+ 'ABCDE'[k]+'</b>'+name+'<span>'+['つやつや・軽い反動','深いへこみ・大きな揺れ','透ける膜・泡の飛沫','指先でへこむ・瞬間破裂','深く沈む・大粒の飛沫'][k]+'</span></header><article><canvas width="1200" height="580"></canvas><button aria-label="bubble"></button><button aria-label="あわ"></button></article>'
  document.querySelector('#rows').append(section)
+ if(k===3)section.id='new'
  const ctx=section.querySelector('canvas').getContext('2d')
  ctx.translate(600,290);ctx.scale(3,3)
  const pair=[...section.querySelectorAll('button')].map((button,i)=>{
@@ -53,21 +54,27 @@ const samples=['クリアゼリー','もちもちスライム','シャボンジ�
   }
   button.onpointerdown=e=>{
    if(row.match!=null||row.demo!=null||t.down)return
-   button.setPointerCapture(e.pointerId);t.pointer=e.pointerId;move(e);press(t)
+   button.setPointerCapture(e.pointerId);t.pointer=e.pointerId;move(e);press(t,k)
   }
   button.onpointermove=e=>{if(t.down&&e.pointerId===t.pointer)move(e)}
   button.onlostpointercapture=button.onpointerup=e=>{
    if(t.down&&e.pointerId===t.pointer)release(row,t,e.type==='pointerup')
   }
-  button.onclick=e=>{if(!e.detail&&row.match==null&&row.demo==null){press(t);release(row,t,true)}}
+  button.onclick=e=>{if(!e.detail&&row.match==null&&row.demo==null){press(t,k);release(row,t,true)}}
   return t
  })
  const row={ctx,pair,k}
  return row
 })
-function press(t){t.down=true;t.at=clock}
+function depth(t,k){
+ const u=clamp((clock-t.at)/(k===3?130:205))
+ if(t.down)return t.start+(1-t.start)*(1-(1-u)**3)
+ const r=clamp((clock-t.release)/(k===3?190:315))
+ return (t.held||0)*(1-r)**2*(1+2*r)
+}
+function press(t,k){t.start=depth(t,k);t.down=true;t.at=clock}
 function release(row,t,select){
- t.down=false;t.release=clock
+ t.held=depth(t,row.k);t.down=false;t.release=clock
  if(select)t.selected=!t.selected
  if(row.pair.every(a=>a.selected)){row.match=clock;row.demo=null}
 }
@@ -89,7 +96,35 @@ function draw(c,t,k,i,age){
   c.beginPath();for(const p of points)c.lineTo(...p)
   c.strokeStyle=color;c.lineWidth=w;c.lineCap='round';c.stroke()
  }
+ const variant=k,soft=k>=3,deep=k===4
+ if(soft)k=deep?1:0
  const pop=age-1240
+ if(soft&&pop>=0){
+  const u=clamp(pop/(deep?360:260)),travel=1-(1-u)**5
+  if(u===1)return
+  const flash=1-clamp(pop/115)
+  if(flash){
+   c.globalAlpha=flash
+   oval(0,0,59+28*travel,34+21*travel,white)
+   c.strokeStyle=tone;c.lineWidth=6*flash;c.stroke()
+  }
+  const count=deep?14:22
+  for(let j=0;j<count;j++){
+   const a=tau*j/count+i*.3,dx=Math.cos(a),dy=Math.sin(a)
+   const d=.71+.29*Math.sin(j*39+2)**2
+   const x=dx*(38+57*d*travel),y=dy*(22+56*d*travel)+(deep?14*u*u:0)
+   const r=(1-u)*(deep?5+j%5:2+j%3)
+   c.globalAlpha=1-u*u
+   if(pop<145){
+    const tail=(1-pop/145)*(deep?29:39)
+    line([[x-dx*tail,y-dy*tail],[x,y]],tone,r*.95)
+    line([[x-dx*tail,y-dy*tail],[x,y]],white,r*.38)
+   }
+   oval(x,y,r*(1+flash),r,tone,a)
+   oval(x-r*.27,y-r*.32,r*.45,r*.24,white,a)
+  }
+  return
+ }
  if(pop>=0){
   const u=clamp(pop/[510,620,660][k])
   if(u===1)return
@@ -109,8 +144,9 @@ function draw(c,t,k,i,age){
   return
  }
  const elapsed=clock-t.release
- const push=t.down?clamp((clock-t.at)/105):elapsed>1400?0:Math.exp(-elapsed/[135,225,110][k])*Math.cos(elapsed/[33,49,25][k])
- const f=push*[.23,.38,.18][k],inflate=clamp((pop+105)/105)**2
+ const push=soft?depth(t,variant):t.down?clamp((clock-t.at)/105):elapsed>1400?0:Math.exp(-elapsed/[135,225,110][k])*Math.cos(elapsed/[33,49,25][k])
+ const f=push*[.23,.38,.18,.35,.48][variant]
+ const inflate=soft?1.2*clamp((pop+54)/54)**2-.24*clamp((pop+142)/88):clamp((pop+105)/105)**2
  if(t.selected&&age<0){
   c.beginPath();c.roundRect(-69,-42,138,84,23)
   c.strokeStyle='#b67500';c.lineWidth=7;c.stroke();c.strokeStyle='#ffdf21';c.lineWidth=5;c.stroke()
@@ -121,7 +157,8 @@ function draw(c,t,k,i,age){
  for(let j=0;j<=180;j++){
   const a=tau*j/180,p=v=>Math.sign(v)*Math.abs(v)**[.39,.5,.61][k]
   const x=61*p(Math.cos(a)),y=35*p(Math.sin(a))
-  path.lineTo(x,y-f*y*Math.exp(-((x-t.x)**2)/650)*(1+t.y*y/1400))
+  const local=Math.exp(-((x-t.x)**2)/(soft?(deep?1200:410):650))
+  path.lineTo(x,y-f*y*local*(1+t.y*y/(soft?2100:1400)))
  }
  path.closePath()
  c.shadowColor='#12366645';c.shadowBlur=9;c.shadowOffsetY=8
@@ -146,10 +183,15 @@ function draw(c,t,k,i,age){
   }
  }
  c.restore()
- if(t.down){
+ if(soft?push>0:t.down){
+  c.save();c.clip(path);if(soft)c.globalAlpha=push
   const shade=c.createRadialGradient(t.x,t.y,1,t.x,t.y,24)
   shade.addColorStop(0,'#091d5844');shade.addColorStop(1,'#091d5800')
   oval(t.x,t.y,24,24,shade)
+  if(soft){
+   c.beginPath();c.arc(t.x,t.y,18,.4,2.67);c.strokeStyle='#ffffff88';c.lineWidth=2;c.stroke()
+  }
+  c.restore()
  }
  c.translate(t.x*f*.26,4*f)
  c.textAlign='center';c.textBaseline='middle'
@@ -177,7 +219,7 @@ function frame(now){
   row.drawn=true
   if(row.demo!=null)pair.forEach((t,i)=>{
    const a=clock-row.demo-i*770
-   if(a>=0&&!t.down&&!t.selected)press(t)
+   if(a>=0&&!t.down&&!t.selected)press(t,k)
    if(a>=410&&t.down)release(row,t,true)
   })
   let age=row.match==null?-1:clock-row.match
