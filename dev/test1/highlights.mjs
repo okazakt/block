@@ -1,4 +1,4 @@
-import {drawJelly} from './jelly.mjs'
+import {drawJelly,pressure} from './jelly.mjs'
 import {storagePrefix} from './environment.mjs'
 import {drawGrowth,growthTime,growthVisualTime} from './growth.mjs'
 import {fireTime,fireworks} from './fireworks.mjs'
@@ -526,8 +526,7 @@ function painter(canvas,kids,hud,sky=new Image()){
    const age=t-e.t,delay=e.press?.ms||0
    if(age<delay){
     tile(e.pair[0],e.pair[0].y,t)
-    const dent=age<90?1-(1-age/90)**2:1-Math.max(0,(age-115)/280)*1.6
-    tile(e.pair[1],e.pair[1].y,t,{...e.press,dent})
+    tile(e.pair[1],e.pair[1].y,t,pressure(age,Math.max(0,age-105),e.press.solo))
    }else drawGrowth(ctx,e.pair,e.growth,age>=growthTime?age:(age-delay)*growthTime/(growthTime-delay),hud.colors||palettes[+!!kids])
   }
   for(const [i,b] of f.tiles.entries()){

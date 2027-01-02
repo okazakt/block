@@ -31,10 +31,14 @@ export function drawJelly(c,x,y,w,h,color,motion,time=0,glass=false){
  const squash=impact*pulse(age)
  function deform(u,v){
   if(motion?.warp)return motion.warp(u,v)
-  if(motion?.dent){
-   const px=(1+u)/2
-   const amount=.92*motion.dent*Math.exp(-((px-motion.x)**2)/.09)*Math.sin(Math.PI*px)**.32
-   return [u,v-amount*(v>0?motion.y:1-motion.y)*v]
+  if(motion?.depth){
+   const f=motion.depth
+   return [u*(1+.18*f*(1-v*v)),v*(1-f*(.09+.32*(1-u*u)**2))]
+  }
+  if(motion?.dir){
+   const {dir,overlap,shake}=motion
+   const edge=((1+dir*u)/2)**3
+   return [u-dir*(overlap+shake*2.6)*2/(w+2)*edge*(1-v*v),v*(1+.08*shake*(1-u*u))]
   }
   const top=(1-v)*.5
   const wave=impact*pulse((age-.105*top*(1-u*u))/.895)
@@ -73,4 +77,20 @@ export function drawJelly(c,x,y,w,h,color,motion,time=0,glass=false){
   c.strokeStyle='white';c.lineWidth=.7;c.stroke()
  }
  c.restore()
+}
+
+// Same pressure curve for the live canvas and the recorded match.
+export function pressure(age,release,solo){
+ const depth=Math.sin(Math.min(1,age/105)*Math.PI/2)*(1-Math.min(1,release/260)**2)**3
+ return {depth:depth*(solo?1:1.35)}
+}
+export function contact(tile,source,depth,age,release){
+ const dir=tile.x<source.x?1:-1
+ const gap=dir===1?source.x-tile.x-tile.w:tile.x-source.x-source.w
+ const offset=Math.abs(tile.y+tile.h/2-source.y-source.h/2)
+ const reach=.09*source.w*depth-3
+ if(gap<0||gap>=reach||offset>=Math.min(source.h,tile.h)*.65)return null
+ const weight=1-offset/(Math.min(source.h,tile.h)*.65)
+ const ripple=t=>Math.sin(t/32)*Math.exp(-t/135)
+ return {dir,overlap:(reach-gap)*weight,shake:1.35*weight*(ripple(age)-ripple(release))}
 }
