@@ -279,7 +279,7 @@ export function autoProfile(stages,practice,history,kids=false){
  return {index,percent:Math.floor(scores[index]*100)}
 }
 
-export function autoPool(options,index,schedule,practice,recent,preset,kids,now=Date.now(),random=Math.random){
+export function autoPool(options,index,schedule,practice,recent,preset,kids,now=Date.now(),random=Math.random,theme=null){
  const due=[],weak=[],current=[],next=[],earlier=[],later=[],waiting=[]
  const struggling=recent.slice(-6).filter(ok=>!ok).length>=2
  for(const v of options){
@@ -298,7 +298,7 @@ export function autoPool(options,index,schedule,practice,recent,preset,kids,now=
  // eligible reviews and a single sampled band of new material.
  if(preset==='custom'){
   const fresh=current.length?current:earlier.length?earlier:next
-  const probe=recent.length&&!struggling&&next.length&&random()<(kids?.05:.15)
+  const probe=recent.length&&!struggling&&next.length&&random()<(kids?.05:.15)*(theme==='stretch'?2:1)
   const selected=probe?next:earlier.length&&random()<.1?earlier:fresh
   if(due.length||weak.length||selected.length)return due.concat(weak,selected)
  }

@@ -1,3 +1,4 @@
+import {rotation,recordContrast} from './variation.mjs'
 import {adaptivePool,drawsLeft,wardrobe,drawPart,ownsPart,baseLook,pairLooks,randomCostume,costume,goals,rarities,rewardState,bestLevel,courseBadge,memoryState,memoryList,studyPool,nextReview,flagMiss,dueWord,recallWeight,growthStep,growthTime,drawGrowth} from './growth.mjs'
 import {fireTime,fireworks} from './fireworks.mjs'
 import {preview as testEnvironment,storagePrefix} from './environment.mjs'
@@ -1107,7 +1108,7 @@ function make(v){
 }
 let sequence=0,unpairedDrops=0,excluded=null,practice
 data.practice??=previousPractice(data.history)
-let sessionStudy
+let sessionStudy,variety
 function learn(v,result){
  if(battle)return
  const key='0'+v.sense
@@ -1272,6 +1273,7 @@ function observe(b){
  if(!battle)writer.mark(v)
 }
 function place(b,pos,init=false){
+ variety?.show(b.v)
  excluded=init?null:excludeRecent(b.v)
  if(!init){sequence++;sound.cue('drop')}
  practice?.placed(b.v)
@@ -1377,17 +1379,19 @@ function scheduleWord(v){
  schedule.set(v.sense,nextReview(data.history[key],data.practice[key],customRules().early))
 }
 const adaptivePreset=()=>data.preset==='auto'||data.preset==='gacha'
-function studyOptions(options){
+function studyOptions(options,opening){
  if(adaptivePreset()){
   const now=Date.now()
-  const eligible=automatic()?autoPool(options,autoIndex,schedule,data.practice,sessionStudy.autoRecent||[],'custom',kidsLanguage(data.language),now):options
+  const theme=data.preset==='auto'?variety.theme(ok):null
+  const eligible=automatic()?autoPool(options,autoIndex,schedule,data.practice,sessionStudy.autoRecent||[],'custom',kidsLanguage(data.language),now,Math.random,theme):options
   const targets=sessionStudy.targets??=[]
-  return adaptivePool(eligible,schedule,data.history,data.practice,sessionStudy.answers||[],1-freeBoard(),targets,data.preset==='gacha',now)
+  const pool=adaptivePool(eligible,schedule,data.history,data.practice,sessionStudy.answers||[],1-freeBoard(),targets,data.preset==='gacha',now,Math.random,theme)
+  return theme?variety.vary(pool,schedule,now,opening):pool
  }
  if(!automatic())return studyPool(options,schedule,Date.now(),data.preset)
  return autoPool(options,autoIndex,schedule,data.practice,sessionStudy.autoRecent||[],data.preset,kidsLanguage(data.language))
 }
-const chooseStudy=options=>battle?duelPick(options):practice?practice.choose(studyOptions(options),sequence):duelPick(studyOptions(options))
+const chooseStudy=(options,opening)=>battle?duelPick(options):practice?practice.choose(studyOptions(options,opening),sequence):duelPick(studyOptions(options,opening))
 const chooseBeginner=(options,preferNew=false)=>{
  if(battle)return duelPick(options)
  if(data.preset==='custom')return chooseStudy(options)
@@ -1458,6 +1462,12 @@ function reserve(){
  preview?.el.remove()
  if(!battle&&!beginnerState)releaseReviews(Date.now())
  let result=checkPrompt()
+ if(variety&&data.preset==='auto'&&!lesson&&!danger()&&unpairedDrops<2&&freeBoard()>.5&&
+    (result||(sessionStudy.answers||[]).slice(-6).filter(x=>!x).length<2)&&
+    (!result||result.word&&wordTiles().some(t=>t.checkPrompt&&match(t.v,result.word)))){
+  const word=variety.contrast(wordTiles(),schedule,data.mixups||[],Date.now(),ok,automatic()?autoIndex:Infinity,!!result)
+  if(word)result={word}
+ }
  if(!result&&beginnerState){
   beginnerPressure(beginnerState,1-freeBoard())
   result={word:beginnerDraw(deck,wordTiles(),beginnerState,next,Math.random,fullDeck,unpairedDrops)}
@@ -1482,6 +1492,7 @@ function reserve(){
  const word=result.word
  preview=word?make(word):null
  if(!preview){generation.held++;return}
+ variety?.show(word)
  preview.checkPrompt=!!result.checkPrompt
  preview.fallback=result.fallback
  if((!beginnerState||sequence>1)&&Math.random()<silverRate){
@@ -1922,6 +1933,8 @@ function select(b,event){
  const celebrate=good&&!reducedMotion.matches
  const answeredAt=Date.now()
  const retry=a.mistakes>0||b.mistakes>0
+ if(variety&&data.preset==='auto'&&(!good||!retry))
+  recordContrast(data.mixups??=[],a,b,[...blocks,preview],good,answeredAt)
  const row=(a.v.lang?b:a).s
  const growth=good&&!battle?growthStep({...row,lastWrong:Math.max(a.s.lastWrong||0,b.s.lastWrong||0)},answeredAt,retry,
   recallWeight(a,b,preview?[...blocks,preview]:blocks,data.history,answeredAt,stage)):null
@@ -2505,6 +2518,7 @@ function begin(saved=null){
  }
  $('home').hidden=true;$('play').hidden=false
  const all=makeDeck()
+ variety=versus?null:rotation(data,all,!!saved)
  if(!versus)usage.start(data,!!saved)
  if(saved?.board||saved?.duel)return recoverPause(saved,all)
  battle=versus?{survival:data.duelMode==='survival',side:0,round:1,states:[],earned:[0,0],extra:[0,0],decks:splitDeck(all),ended:false}:null

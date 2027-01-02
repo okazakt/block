@@ -66,7 +66,7 @@ function openingTiles(dict,partial,choose){
  for(const lang of [0,1]){
   const n=lang?config.initialJapaneseCount:config.initialEnglishCount
   for(let i=0;i<n;i++){
-   const v=choose(candidates(dict[lang],out)[0])
+   const v=choose(candidates(dict[lang],out)[0],out)
    if(!v&&partial)break
    if(!v)throw Error('教材不足')
    out.push(v)
