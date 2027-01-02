@@ -3114,7 +3114,15 @@ function partLabels(){
   [35,32,30,69,70,71],[31,26,28,36,33,34],[47,39,37,42,44,45],[46,25,27,24,41,40],
   ...Array.from({length:3},(_,r)=>Array.from({length:6},(_,i)=>6*r+i).filter(Boolean))
  ]
- const faceName=id=>id<24?names[0][id%6]:id<48?names[1][id-24]:extra[id-48]
+ const baseName=id=>id<24?names[0][id%6]:id<48?names[1][id-24]:extra[id-48]
+ // Use stable IDs so filtering, reordering and unlocking never rename a face.
+ const faceLabels=new Map(),counts=new Map()
+ for(const id of sections.flat().sort((a,b)=>a-b)){
+  const name=baseName(id),n=(counts.get(name)||0)+1
+  counts.set(name,n)
+  faceLabels.set(id,n===1?name:name+t('',' ',' ')+n)
+ }
+ const faceName=id=>faceLabels.get(id)??baseName(id)
  const categories=tab=>![1,3,5].includes(tab)?[]:tab===5?[
     [t('形と色','Shape & color','모양과 색'),[0,22,2,3,4,23]],
     [t('表情としぐさ','Expressions','표정'),[24,9,8,26,7,10]],
