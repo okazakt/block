@@ -1,5 +1,5 @@
 import {rotation,recordContrast} from './variation.mjs'
-import {adaptivePool,drawsLeft,wardrobe,drawPart,ownsPart,baseLook,pairLooks,randomCostume,costume,goals,rarities,rewardState,bestLevel,courseBadge,memoryState,memoryList,studyPool,nextReview,flagMiss,dueWord,recallWeight,growthStep,growthTime,drawGrowth} from './growth.mjs'
+import {adaptivePool,drawsLeft,wardrobe,drawPart,ownsPart,baseLook,pairLooks,randomCostume,costume,goals,rarities,partRank,rewardState,bestLevel,courseBadge,memoryState,memoryList,studyPool,nextReview,flagMiss,dueWord,recallWeight,growthStep,growthTime,drawGrowth} from './growth.mjs'
 import {fireTime,fireworks} from './fireworks.mjs'
 import {preview as testEnvironment,storagePrefix} from './environment.mjs'
 import {appearance,appearancePanel,paintTheme} from './appearance.mjs'
@@ -2744,6 +2744,14 @@ function resultDraw(button){
  modal.addEventListener('cancel',cancel)
  openDraw(restoreResult)
 }
+function addRarity(card,rank){
+ const badge=document.createElement('span')
+ badge.className='partStars'
+ badge.textContent='★'.repeat(rank+1)
+ badge.setAttribute('role','img')
+ badge.setAttribute('aria-label',wording('レア度 星'+(rank+1),'Rarity '+(rank+1)+' of 4','희귀도 별 '+(rank+1)+'개')+' · '+rarities[rank])
+ card.append(badge)
+}
 function effectReward(){
  const {values,earned}=syncEffects()
  save()
@@ -2792,7 +2800,7 @@ function effectReward(){
 
      add(card,'small',[tabs[slot],categoryName(slot,id)].filter(Boolean).join(' › '))
      add(card,'strong',partName(slot,id))
-     add(card,'small',rarities[rank])
+     addRarity(card,rank)
      const canvas=add(card,'canvas')
      canvas.width=368;canvas.height=104
      const g=canvas.getContext('2d')
@@ -3106,7 +3114,15 @@ function partLabels(){
   [35,32,30,69,70,71],[31,26,28,36,33,34],[47,39,37,42,44,45],[46,25,27,24,41,40],
   ...Array.from({length:3},(_,r)=>Array.from({length:6},(_,i)=>6*r+i).filter(Boolean))
  ]
- const faceName=id=>id<24?names[0][id%6]:id<48?names[1][id-24]:extra[id-48]
+ const baseName=id=>id<24?names[0][id%6]:id<48?names[1][id-24]:extra[id-48]
+ // Use stable IDs so filtering, reordering and unlocking never rename a face.
+ const faceLabels=new Map(),counts=new Map()
+ for(const id of sections.flat().sort((a,b)=>a-b)){
+  const name=baseName(id),n=(counts.get(name)||0)+1
+  counts.set(name,n)
+  faceLabels.set(id,n===1?name:name+t('',' ',' ')+n)
+ }
+ const faceName=id=>faceLabels.get(id)??baseName(id)
  const categories=tab=>![1,3,5].includes(tab)?[]:tab===5?[
     [t('形と色','Shape & color','모양과 색'),[0,22,2,3,4,23]],
     [t('表情としぐさ','Expressions','표정'),[24,9,8,26,7,10]],
@@ -3145,7 +3161,21 @@ function samples(){
  const shortcut=add(tools,'button',t('お気に入りに登録','Save to favorites','즐겨찾기에 등록'))
  shortcut.className='toSlots'
  shortcut.onclick=()=>show(11)
- const nav=add(studio,'nav')
+ const strip=add(studio,'div')
+ strip.className='partTabs'
+ const prev=add(strip,'button','‹'),nav=add(strip,'nav'),nextTab=add(strip,'button','›')
+ nav.setAttribute('aria-label',t('パーツの種類','Part categories','파츠 종류'))
+ prev.setAttribute('aria-label',t('左にスクロール','Scroll left','왼쪽으로 스크롤'))
+ nextTab.setAttribute('aria-label',t('右にスクロール','Scroll right','오른쪽으로 스크롤'))
+ function edges(){
+  prev.disabled=nav.scrollLeft<=1
+  nextTab.disabled=nav.scrollLeft+nav.clientWidth>=nav.scrollWidth-1
+ }
+ nav.onscroll=edges
+ prev.onclick=()=>nav.scrollBy({left:-nav.clientWidth*.8,behavior:reducedMotion.matches?'instant':'smooth'})
+ nextTab.onclick=()=>nav.scrollBy({left:nav.clientWidth*.8,behavior:reducedMotion.matches?'instant':'smooth'})
+ const resizeTabs=new ResizeObserver(edges)
+ resizeTabs.observe(nav)
  const category=add(studio,'select')
  category.setAttribute('aria-label',t('表情の種類','Face category','표정 종류'))
  for(const label of [t('すべての表情','All faces','모든 표정'),...groups])category.add(new Option(label))
@@ -3198,15 +3228,13 @@ function samples(){
     const i=ids?ids[k]:k,card=add(list,'button')
     const owned=ownsPart(w.parts,tab,i)
     card.disabled=!owned
-    if(!owned){
-     add(card,'span','？').className='unknownPart'
-     card.append(text)
-     return
-    }
-    const g=canvas(card)
+    if(owned){
+     const g=canvas(card)
+     card.onclick=()=>{active[tab]=i;update()}
+     tiles.push({g,i,card})
+    }else add(card,'span','？').className='unknownPart'
     card.append(text)
-    card.onclick=()=>{active[tab]=i;update()}
-    tiles.push({g,i,card})
+    if(tab===0||i!==0)addRarity(card,partRank(tab*100+i))
    })
   }
   if(tab===11){
@@ -3224,7 +3252,12 @@ function samples(){
    add(root,'b',label)
    grid(sections[r].map(faceName),sections[r])
   })
-  update();root.parentElement.scrollTop=0
+  update()
+  root.scrollTop=root.parentElement.scrollTop=0
+  const activeTab=nav.querySelector('[aria-pressed=true]')
+  const bounds=nav.getBoundingClientRect(),box=activeTab.getBoundingClientRect()
+  nav.scrollLeft+=box.left-bounds.left+(box.width-bounds.width)/2
+  edges()
  }
  for(const i of [0,4,5,9,6,7,8,1,2,3,10,11])add(nav,'button',tabs[i]).onclick=()=>show(i)
  shuffle.onclick=()=>{active.splice(0,active.length,...randomCostume(Math.random,w.parts));category.selectedIndex=0;show(tab)}
@@ -3232,12 +3265,12 @@ function samples(){
  show(0)
  let last=0
  function animate(now){
-  if(!root.isConnected)return
+  if(!root.isConnected){resizeTabs.disconnect();return}
   if(now-last>40){
    last=now
    const phase=Math.max(0,now-start)%1800/1800
    hero.clearRect(-39,-24,78,48);costume(hero,active,phase)
-   const top=root.parentElement.scrollTop,limit=top+root.parentElement.clientHeight
+   const top=root.scrollTop,limit=top+root.clientHeight
    for(const {g,i,card} of tiles){
     if(card.offsetTop+card.offsetHeight<top||card.offsetTop>limit+150)continue
     const look=active.slice();look[tab]=i
