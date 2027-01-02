@@ -46,6 +46,16 @@ export function inks(colors){
   return .213*r+.715*g+.072*b>.22?'#101f38':'#ffffff'
  })
 }
+// Keep the 0.82px rim from study A outside the original glyph.
+export function labelEdge(fill,ink){
+ if(inks([ink])[0]==='#ffffff')return '#ffffffdd'
+ if(fill==='#237be3')return '#084e99'
+ if(fill==='#e94058')return '#a20f41'
+ return '#'+fill.slice(1).match(/../g).map(v=>Math.round(parseInt(v,16)*.48).toString(16).padStart(2,'0')).join('')
+}
+function labelShadow(edge){
+ return Array.from({length:12},(_,i)=>Math.cos(i*Math.PI/6)*.82+'px '+Math.sin(i*Math.PI/6)*.82+'px 0 '+edge).join(',')+',0 1px #10326888'
+}
 export function paintTheme(node,colors,customText){
  if(!colors)return
  const text=customText||inks(colors)
@@ -58,6 +68,7 @@ export function paintTheme(node,colors,customText){
  colors.forEach((color,i)=>{
   node.style.setProperty('--face'+i,color)
   node.style.setProperty('--ink'+i,text[i])
+  node.style.setProperty('--labelShadow'+i,labelShadow(labelEdge(color,text[i])))
  })
 }
 export function appearancePanel(root,kids,tr){

@@ -2,7 +2,7 @@ import {drawJelly,pressure} from './jelly.mjs'
 import {storagePrefix} from './environment.mjs'
 import {drawGrowth,growthTime,growthVisualTime} from './growth.mjs'
 import {fireTime,fireworks} from './fireworks.mjs'
-import {iceTexture,paintTheme,inks,palettes,scenery} from './appearance.mjs'
+import {iceTexture,paintTheme,labelEdge,inks,palettes,scenery} from './appearance.mjs'
 import {numberText} from './analytics.mjs'
 import {W,H,line,maxTileHeight} from './engine.mjs'
 
@@ -336,11 +336,17 @@ function painter(canvas,kids,hud,sky=new Image()){
   ctx.roundRect(x,y,w,h,r)
   ctx.fill()
  }
- function text(value,x,y,size,color=white,width=370){
+ function text(value,x,y,size,color=white,width=370,edge=null){
   ctx.font='bold '+size+'px Arial,sans-serif'
   ctx.fillStyle=color
   ctx.textAlign='center'
   ctx.textBaseline='middle'
+  if(edge){
+   ctx.save()
+   ctx.strokeStyle=edge;ctx.lineWidth=1.64;ctx.lineJoin='round'
+   ctx.strokeText(value,x,y,width)
+   ctx.restore()
+  }
   ctx.fillText(value,x,y,width)
  }
  if(!sky.src)sky.src=hud.background||'sky.png'
@@ -387,23 +393,25 @@ function painter(canvas,kids,hud,sky=new Image()){
    ctx.strokeStyle=state==='chosen'?gold:'#fff';ctx.lineWidth=4;ctx.stroke()
   }
   const ink=state==='glass'||b.frozen?navy:b.rare?'#101e37':inkColors?inkColors[+!!side]:kids?navy:'white'
+  const edge=state==='glass'||b.frozen||b.rare?null:labelEdge(color,ink==='white'?'#ffffff':ink)
+  const labelText=(...args)=>text(...args,edge)
   if(b.annotation){
    const main=lines[0].slice(0,-b.annotation.length)
    if(b.wrap){
-    text(main,x+w/2,y+h/2-11,b.size,ink,w-10)
-    text(b.annotation,x+w/2,y+h/2+9,11,ink,w-10)
+    labelText(main,x+w/2,y+h/2-11,b.size,ink,w-10)
+    labelText(b.annotation,x+w/2,y+h/2+9,11,ink,w-10)
    }else{
     ctx.font='bold '+b.size+'px Arial,sans-serif'
     const mw=ctx.measureText(main).width
     ctx.font='bold 11px Arial,sans-serif'
     const aw=ctx.measureText(b.annotation).width
     const ratio=Math.min(1,(w-10)/(mw+aw))
-    text(main,x+w/2-aw*ratio/2,y+h/2-1,b.size,ink,mw*ratio)
-    text(b.annotation,x+w/2+mw*ratio/2,y+h/2+1,11,ink,aw*ratio)
+    labelText(main,x+w/2-aw*ratio/2,y+h/2-1,b.size,ink,mw*ratio)
+    labelText(b.annotation,x+w/2+mw*ratio/2,y+h/2+1,11,ink,aw*ratio)
    }
    return
   }
-  lines.forEach((label,i)=>text(label,x+w/2,y+h/2-1+(i-(lines.length-1)/2)*20,
+  lines.forEach((label,i)=>labelText(label,x+w/2,y+h/2-1+(i-(lines.length-1)/2)*20,
    i&&h<60?12:b.size,ink,w-10))
  }
  function effect(e,t){
