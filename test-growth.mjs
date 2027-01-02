@@ -211,7 +211,7 @@ import {randomCostume} from './growth.mjs'
  console.log('Random costume counts',counts)
 }
 
-import {drawsLeft,wardrobe,pairLooks,drawPart,ownsPart,baseLook} from './growth.mjs'
+import {partRank,drawsLeft,wardrobe,pairLooks,drawPart,ownsPart,baseLook} from './growth.mjs'
 {
  const a=baseLook(),b=baseLook();b[0]=0
  const w=wardrobe({studioLook:a})
@@ -231,6 +231,7 @@ for(const rng of [()=>0,()=>.999999,Math.random]){
   assert.equal(drawsLeft(w),215-i)
   const before=[w.parts.length,w.slots.length]
   const result=drawPart(w,i%7,rng)
+  if(!result.plus)assert.equal(result.rank,partRank(result.slot*100+result.id))
   if(result.plus)assert.deepEqual(result,{plus:1})
   else assert.ok(Number.isInteger(result.slot)&&Number.isInteger(result.id))
   assert.deepEqual([w.parts.length-before[0],w.slots.length-before[1]],result.plus?[0,1]:[1,0])

@@ -995,6 +995,7 @@ function overlay(g,type,t){
 const faceIds=Array.from({length:66},(_,i)=>i<18?i:i+6)
 const catalog=[0,44,7,13,8,29,6,6,5,12,5].flatMap((max,k)=>
  (k===0?faceIds:k===10?[1,2,4,5]:Array.from({length:max},(_,i)=>i+1)).map(i=>k*100+i))
+export const partRank=key=>key%rarities.length
 export const ownsPart=(parts,k,i)=>k!==0&&!i||parts.includes(k*100+i)
 export const baseLook=()=>[49,0,0,0,0,0,0,0,0,0,0]
 const formerStarter=[
@@ -1045,7 +1046,7 @@ export function drawPart(w,axis,random=Math.random){
  const overlayDue=effects.length&&n>=[0,18,65,115][4-effects.length]&&random()<1/Math.max(1,remaining)
  const candidates=overlayDue?effects:missing.filter(key=>key<1000)
  const b=bonus(axis)
- const pools=rarities.map((_,i)=>(candidates.length?candidates:missing).filter(key=>key%4===i))
+ const pools=rarities.map((_,i)=>(candidates.length?candidates:missing).filter(key=>partRank(key)===i))
  const weights=[55-10*b,30,12+6*b,3+4*b].map((v,i)=>pools[i].length?v:0)
  let roll=random()*weights.reduce((a,v)=>a+v,0)
  const rank=weights.findIndex(v=>(roll-=v)<0)

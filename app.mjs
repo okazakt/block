@@ -1,5 +1,5 @@
 import {rotation,recordContrast} from './variation.mjs'
-import {adaptivePool,drawsLeft,wardrobe,drawPart,ownsPart,baseLook,pairLooks,randomCostume,costume,goals,rarities,rewardState,bestLevel,courseBadge,memoryState,memoryList,studyPool,nextReview,flagMiss,dueWord,recallWeight,growthStep,growthTime,drawGrowth} from './growth.mjs'
+import {adaptivePool,drawsLeft,wardrobe,drawPart,ownsPart,baseLook,pairLooks,randomCostume,costume,goals,rarities,partRank,rewardState,bestLevel,courseBadge,memoryState,memoryList,studyPool,nextReview,flagMiss,dueWord,recallWeight,growthStep,growthTime,drawGrowth} from './growth.mjs'
 import {fireTime,fireworks} from './fireworks.mjs'
 import {preview as testEnvironment,storagePrefix} from './environment.mjs'
 import {appearance,appearancePanel,paintTheme} from './appearance.mjs'
@@ -2744,6 +2744,14 @@ function resultDraw(button){
  modal.addEventListener('cancel',cancel)
  openDraw(restoreResult)
 }
+function addRarity(card,rank){
+ const badge=document.createElement('span')
+ badge.className='partStars'
+ badge.textContent='★'.repeat(rank+1)
+ badge.setAttribute('role','img')
+ badge.setAttribute('aria-label',wording('レア度 星'+(rank+1),'Rarity '+(rank+1)+' of 4','희귀도 별 '+(rank+1)+'개')+' · '+rarities[rank])
+ card.append(badge)
+}
 function effectReward(){
  const {values,earned}=syncEffects()
  save()
@@ -2792,7 +2800,7 @@ function effectReward(){
 
      add(card,'small',[tabs[slot],categoryName(slot,id)].filter(Boolean).join(' › '))
      add(card,'strong',partName(slot,id))
-     add(card,'small',rarities[rank])
+     addRarity(card,rank)
      const canvas=add(card,'canvas')
      canvas.width=368;canvas.height=104
      const g=canvas.getContext('2d')
@@ -3198,15 +3206,13 @@ function samples(){
     const i=ids?ids[k]:k,card=add(list,'button')
     const owned=ownsPart(w.parts,tab,i)
     card.disabled=!owned
-    if(!owned){
-     add(card,'span','？').className='unknownPart'
-     card.append(text)
-     return
-    }
-    const g=canvas(card)
+    if(owned){
+     const g=canvas(card)
+     card.onclick=()=>{active[tab]=i;update()}
+     tiles.push({g,i,card})
+    }else add(card,'span','？').className='unknownPart'
     card.append(text)
-    card.onclick=()=>{active[tab]=i;update()}
-    tiles.push({g,i,card})
+    if(tab===0||i!==0)addRarity(card,partRank(tab*100+i))
    })
   }
   if(tab===11){

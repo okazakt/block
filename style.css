@@ -571,6 +571,8 @@ header [data-gain]::after{content:attr(data-gain);position:absolute;top:0;left:5
 .resultDraw{position:relative;width:100%;font-size:inherit}
 .drawPrize strong,.drawPrize small{display:block}
 .drawPrize strong{font-size:20px}
+.partStars{display:block;width:fit-content;margin:3px auto 1px;padding:1px 5px;border-radius:8px;background:#172950;color:#ffdf53;-webkit-text-fill-color:#ffdf53;font:bold 12px/1.15 sans-serif;white-space:nowrap;text-shadow:none}
+.effectReward .drawPrize .partStars{font-size:15px;padding:2px 7px}
 .resultDraw.pending:after,#gift.pending:after{content:'';position:absolute;right:-6px;top:-6px;background:#ee2647;border:2px solid white;width:12px;height:12px;border-radius:50%}
 #samples>div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px 5px;margin:6px 0 18px}
 #samples button{padding:2px 0 8px;font-size:11px;margin:0;background:#93dafa}
