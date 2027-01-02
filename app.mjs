@@ -1556,12 +1556,13 @@ function spawn(skipped=false){
  if(skipped&&beginnerState&&!lesson)beginnerSkip(beginnerState,elapsed)
  next=1-b.v.lang;reserve();save();return true
 }
-function makeGlass({w,h,x,y,rest=false}){
+function makeGlass({w,h,x,y,rest=false,thawSide}){
  const el=document.createElement('div')
  el.className='tile glass'
+ if(thawSide!=null)el.classList.add('thawed',thawSide?'jp':'front')
  el.style.width=w-2+'px';el.style.height=h-2+'px'
  el.setAttribute('aria-label',(en?(ko?'유리 블록':'Glass tile'):'透明ブロック'))
- return {glass:true,w,h,x,y,rest,el}
+ return {glass:true,w,h,x,y,rest,el,thawSide}
 }
 function glassBlock(shape){
  const tile=makeGlass(shape)
@@ -1599,12 +1600,12 @@ function transformStones(tiles){
  blocks=blocks.filter(t=>!tiles.includes(t))
  for(const t of tiles){
   practice?.expired(t.v,sequence)
-  const glass=glassBlock(t)
+  const glass=glassBlock({...t,thawSide:t.v.lang})
   // A distinct replay tile keeps earlier frozen frames intact.
   frozenReviews.set(glass,{...t,glass:true,frozen:false,rare:false})
   glass.el.style.visibility='hidden'
   t.el.classList.remove('frozen','rare','warning','bad')
-  t.el.classList.add('glass','reviewWord')
+  t.el.classList.add('glass','thawed','reviewWord')
   supports.push({x:t.x,y:t.y,w:t.w,h:t.h,until:elapsed+growthTime,glass})
  }
  if(!preview)reserve()

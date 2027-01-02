@@ -62,15 +62,15 @@ header:has(#reviewHint) #pause{margin:0 7px 0 auto;width:65px;padding-inline:0}
 #reviewHint{position:absolute;inset:3px 76px 6px 5px;display:grid;align-content:safe center;white-space:pre-line;overflow:auto;overflow-wrap:anywhere;font-size:clamp(11px,3.5vw,14px);line-height:1.35}
 #reviewHint small{font-size:11px}
 #field.reviewing #rail::before,#field.reviewing #gauge{display:none}
-.tile.frozen{background:#6a7585;border-color:#45526a;color:#f4f8ff;cursor:pointer;box-shadow:inset 0 3px #b6c2d1,inset 0 -4px #4b5769;animation:none}
+.tile.frozen{background:var(--ice) center/100% 100% no-repeat border-box;border-color:transparent;color:#073566;cursor:pointer;text-shadow:0 1px #fffc;box-shadow:none;animation:none}
 .tile.answer{z-index:3;outline:4px solid #fff;outline-offset:-4px;box-shadow:0 0 0 3px #00ad72,0 0 17px 6px #34ff97,inset 0 0 10px #7bffad;animation:glow .75s ease-in-out infinite alternate}
 @keyframes glow{to{filter:brightness(1.35);box-shadow:0 0 0 3px #00ab64,0 0 22px 9px #38ff8e}}
 @media(prefers-reduced-motion:reduce){.tile.answer{animation:none}}
 .tile.warning{animation:warningPulse var(--pulse,1600ms) ease-in-out infinite;z-index:1}
-@keyframes warningPulse{50%{box-shadow:inset 0 0 0 4px #ff7900,0 0 9px #ff8a00}}
-#frame.holdingDrops .tile.warning,#frame.holdingDrops.selectedWarning:has(.chosen):after{animation-play-state:paused;box-shadow:inset 0 0 0 4px #ff7900,0 0 9px #ff8a00!important}
+@keyframes warningPulse{50%{box-shadow:inset 0 0 0 4px #fff,0 0 9px #fff}}
+#frame.holdingDrops .tile.warning,#frame.holdingDrops.selectedWarning:has(.chosen):after{animation-play-state:paused;box-shadow:inset 0 0 0 4px #fff,0 0 9px #fff!important}
 .freezeNotice{top:92px;left:50%;transform:translateX(-50%);white-space:nowrap;border-radius:12px;background:#183561;color:white;text-shadow:none;padding:6px 14px;animation-duration:1.3s}
-@media(prefers-reduced-motion:reduce){.tile.warning{animation:none;box-shadow:inset 0 0 0 4px #ff7300}}
+@media(prefers-reduced-motion:reduce){.tile.warning{animation:none;box-shadow:inset 0 0 0 4px #fff}}
 body,#play,#play *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-user-drag:none}
 #play,#play *{touch-action:none}
 html:has(#play:not([hidden])):not(:has(dialog[open])),
@@ -194,8 +194,9 @@ html:not(.keyboardMode) :is(button,input,select,textarea,dialog,[tabindex]):focu
 #cancelSelection:disabled{visibility:hidden}
 #frame{position:relative;overflow:clip}
 #frame.selectedWarning:has(.chosen):after{content:'';position:absolute;inset:0;z-index:6;pointer-events:none;border-radius:10px;animation:warningPulse var(--pulse,1600ms) ease-in-out infinite}
-.tile.glass{background:linear-gradient(145deg,#fff9,#84bee744 38%,#598fc566 70%,#e9fbffaa);border:2px solid #618ab4;box-shadow:inset 0 3px #fff9,inset 0 -5px #4370a44a,inset 0 0 0 3px #d8efffa6;cursor:default;pointer-events:none}
-.glass:before{content:'';position:absolute;top:8px;left:8px;width:12px;height:6px;border-radius:6px;background:#fff9;transform:rotate(-20deg)}
+.tile.glass{background:linear-gradient(#fff6,#ffffff1a 55%,#0002 85%,#0004);border:2px solid #0005;box-shadow:inset 0 -4px #0001;cursor:default;pointer-events:none}
+.tile.glass.thawed{background:linear-gradient(#fff6,transparent 50%,#0001),color-mix(in srgb,var(--base) 27%,transparent);border-color:color-mix(in srgb,var(--base) 68%,#0003)}
+
 .glass.vanish{animation:evaporate .26s ease-out forwards}
 @keyframes evaporate{0%{opacity:1}35%{background:#fff;box-shadow:0 0 16px white}100%{opacity:0;scale:.5}}
 body.teaching #frame{box-shadow:0 0 0 200vmax #051331bb;z-index:5}
@@ -207,7 +208,7 @@ body.teaching #frame{box-shadow:0 0 0 200vmax #051331bb;z-index:5}
 #coach{position:absolute;z-index:14;left:20px;right:20px;text-align:center;padding:12px 14px;background:#fffdf3;border:3px solid var(--ink);border-radius:14px;box-shadow:0 5px var(--ink),inset 0 -4px #ffe252;font-size:16px;line-height:1.45;pointer-events:none;animation:teachIn .22s ease-out}
 @keyframes teachIn{from{translate:0 8px}}
 @media(prefers-reduced-motion:reduce){
- #frame.selectedWarning:has(.chosen):after{animation:none;box-shadow:inset 0 0 0 4px #ff7900}
+ #frame.selectedWarning:has(.chosen):after{animation:none;box-shadow:inset 0 0 0 4px #fff}
  #field .focusTile,#coach{animation:none}
 }
 #skip{min-width:102px;font-weight:900;letter-spacing:.04em}
@@ -635,4 +636,19 @@ dialog[open]:has(#studio){height:calc(88 * var(--vh))}
 @media(prefers-reduced-motion:no-preference){
  #field .tile.reviewWord{animation:reviewGlow 1.24s ease-out both}
  @keyframes reviewGlow{45%{box-shadow:inset 0 0 0 2px white,0 0 10px #eef8ff}}
+}
+/* Matte F: a rounded face and a darker lower edge, without gloss. */
+.tile{--base:var(--face0,#237be3);border-radius:17% / 23%}
+.tile.jp{--base:var(--face1,#e94058)}
+.theme .tile:not(.rare,.glass,.frozen){
+ background:linear-gradient(#ffffff50,transparent 47%,#00000012 84%,#00000040 87%,#00000050),var(--base)!important;
+}
+.tile.warning:not(.frozen)::before{
+ content:'❄';position:absolute;top:-4px;left:-3px;font:13px/1 Arial;color:white;text-shadow:0 0 2px #1871ba;pointer-events:none
+}
+@media(prefers-reduced-motion:no-preference){
+ .tile:not(.glass,.frozen,.rare){transition:scale .24s ease-out}
+ .tile:not(.glass,.frozen,.rare):active{scale:1.06 .85;transition-duration:.11s}
+ .tile.reviewWord:after{content:'';position:absolute;inset:-2px;background:var(--ice) center/100% 100%;pointer-events:none;animation:thaw .31s ease-out forwards}
+ @keyframes thaw{to{opacity:0;scale:1 .84}}
 }
