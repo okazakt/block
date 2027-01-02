@@ -28,15 +28,15 @@ aside{margin:17px;font:12px monospace}
 html{overflow-x:hidden}
 nav{display:flex;gap:8px;padding:0 9px 11px}
 nav button{flex:1;border:2px solid #264775;background:#fffdf2;padding:7px;border-radius:11px;font-size:13px}
-article{background:radial-gradient(#5284ab40 1px,transparent 1.4px) center/14px 14px}
+article{margin:10px 0 12px;background:radial-gradient(#5284ab40 1px,transparent 1.4px) center/14px 14px}
 </style>
 <main>
 <small>PAIR WORDS　/　LAB</small>
 <h1>ぷにぷにブロック</h1>
-<p>D・E・F は揺れずに戻り、最後にプッチン！<br>同じ段の左右を順にタップすると弾けます。</p>
+<p>「凍結」で霜が広がり、氷になります。<br>左右をタップして、氷を溶かしてみよう。</p>
 <div id="rows"></div>
 <footer><button id="play">▶　6案を同時に再生</button><button id="slow" aria-pressed="false">ゆっくり</button></footer>
-<aside>v1.53.48.t</aside>
+<aside>v1.53.49.t</aside>
 </main>
 <script>
 const clamp=x=>Math.max(0,Math.min(1,x)), tau=2*Math.PI
@@ -57,24 +57,36 @@ const samples=['クリアゼリー','もちもちスライム','シャボンジ�
    t.y=(clamp((e.clientY-r.top)/r.height)-.5)*48
   }
   button.onpointerdown=e=>{
-   if(row.match!=null||row.demo!=null||t.down)return
+   if(row.melt!=null||(row.ice!=null&&clock-row.ice<1720)||row.match!=null||row.demo!=null||t.down)return
    button.setPointerCapture(e.pointerId);t.pointer=e.pointerId;move(e);press(t,k)
   }
   button.onpointermove=e=>{if(t.down&&e.pointerId===t.pointer)move(e)}
   button.onlostpointercapture=button.onpointerup=e=>{
    if(t.down&&e.pointerId===t.pointer)release(row,t,e.type==='pointerup')
   }
-  button.onclick=e=>{if(!e.detail&&row.match==null&&row.demo==null){press(t,k);release(row,t,true)}}
+  button.onclick=e=>{if(!e.detail&&row.melt==null&&(row.ice==null||clock-row.ice>=1720)&&row.match==null&&row.demo==null){press(t,k);release(row,t,true)}}
   return t
  })
  const row={ctx,pair,k,glass:false}
  const controls=document.createElement('nav')
- controls.innerHTML='<button>↓ 落下・着地</button><button aria-pressed="false">透明ブロック</button>'
+ controls.innerHTML='<button>↓ 落下・着地</button><button aria-pressed="false">透明</button><button aria-pressed="false">❄ 凍結</button>'
  section.append(controls)
  controls.firstChild.onclick=()=>startDrop(row)
- controls.lastChild.onclick=()=>{
+ const glass=controls.children[1],freeze=controls.lastChild
+ row.mode=(frozen,clear)=>{
+  row.freezeButton=freeze;row.fullyDrawn=false
+  row.ice=frozen?clock:null;row.melt=null;row.glass=clear;row.drawn=false
+  glass.setAttribute('aria-pressed',clear)
+  freeze.setAttribute('aria-pressed',frozen)
+  freeze.textContent=frozen?'凍結警告':'❄ 凍結'
+ }
+ freeze.onclick=()=>{
+  startDrop(row);row.drop=null;row.mode(row.ice==null,false)
+ }
+ glass.onclick=()=>{
+  if(row.ice!=null){startDrop(row);row.drop=null;row.mode(false,true);return}
   row.glass=!row.glass
-  controls.lastChild.setAttribute('aria-pressed',row.glass)
+  glass.setAttribute('aria-pressed',row.glass)
   row.drawn=false
   if(row.demo!=null||row.match!=null)startDrop(row)
  }
@@ -90,19 +102,25 @@ function press(t,k){t.start=depth(t,k);t.down=true;t.at=clock}
 function release(row,t,select){
  t.held=depth(t,row.k);t.down=false;t.release=clock
  if(select)t.selected=!t.selected
- if(row.pair.every(a=>a.selected)){row.match=clock;row.demo=null}
+ if(row.pair.every(a=>a.selected)){
+  if(row.ice!=null){
+   row.melt=clock;row.pair.forEach(a=>a.selected=false)
+  }else row.match=clock
+  row.demo=null
+ }
 }
 document.querySelector('#slow').onclick=e=>{
  speed=speed===1?.4:1;e.currentTarget.setAttribute('aria-pressed',speed!==1)
 }
 function startDrop(row){
+ if(row.melt!=null)row.mode(false,true)
  row.drop=clock;row.demo=null;row.match=null
  row.pair.forEach(t=>Object.assign(t,{selected:false,down:false,x:0,y:0,release:-Infinity,pointer:null}))
 }
 document.querySelector('#play').onclick=()=>{
  for(const row of samples){
   startDrop(row)
-  row.demo=clock+850
+  row.demo=Math.max(clock+850,(row.ice??-Infinity)+1720)
  }
 }
 function draw(c,t,k,i,age,glass){
@@ -174,7 +192,7 @@ function draw(c,t,k,i,age,glass){
  const edge=blue?'#104b9b':'#a31d49'
  const path=new Path2D()
  for(let j=0;j<=180;j++){
-  const a=tau*j/180,p=v=>Math.sign(v)*Math.abs(v)**[.39,.5,.61][k]
+  const a=tau*j/180,p=v=>Math.sign(v)*Math.abs(v)**.39
   const x=61*p(Math.cos(a)),y=35*p(Math.sin(a))
   const local=Math.exp(-((x-t.x)**2)/(soft?(deep?1200:410):650))
   path.lineTo(x,y-f*y*local*(1+t.y*y/(soft?2100:1400)))
@@ -270,11 +288,86 @@ function falling(c,k,ms){
  c.restore()
  c.translate(0,y);c.scale(1+.53*squash,1-squash)
 }
+function frost(c,ms,melt,i){
+ const ice=clamp((ms-1350)/370), cold=clamp(ms/440)
+ const fade=1-melt
+ c.save()
+ c.globalAlpha=cold*fade
+ function poly(pts,color,edge){
+  c.beginPath()
+  for(const p of pts)c.lineTo(...p)
+  c.closePath();c.fillStyle=color;c.fill()
+  if(edge){c.lineWidth=1;c.strokeStyle=edge;c.stroke()}
+ }
+ function flake(x,y,r){
+  c.save();c.translate(x,y);c.scale(r,r)
+  c.beginPath()
+  for(let n=0;n<6;n++){
+   c.rotate(Math.PI/3);c.moveTo(0,0);c.lineTo(0,1)
+   c.moveTo(-.28,.83);c.lineTo(0,.56);c.lineTo(.28,.83)
+  }
+  c.lineCap='round';c.strokeStyle='#1687c4';c.lineWidth=.26;c.stroke()
+  c.strokeStyle='white';c.lineWidth=.135;c.stroke();c.restore()
+ }
+ if(ice>0){
+  c.save();c.globalAlpha=ice*fade
+  const g=c.createLinearGradient(0,-39,0,39)
+  ;['#fff','#8ceaff','#cbfaff','#60c6fc','#c5ffff'].forEach((v,j)=>g.addColorStop(j/4,v))
+  c.beginPath();c.roundRect(-65,-38,130,76,16)
+  c.strokeStyle='#1878bf';c.lineWidth=4;c.stroke()
+  c.fillStyle=g;c.fill();c.strokeStyle='#fff';c.lineWidth=2;c.stroke()
+  c.clip()
+  for(let j=-65;j<65;j+=26){
+   poly([[j,-38],[j+20,-38],[j-17,38],[j-36,38]],'#ffffff48')
+   poly([[j,38],[j+22,38],[j+6,22-j%9]],'#087dd956')
+  }
+  c.restore()
+ }
+ for(const sign of [-1,1]){
+  c.save();c.scale(sign,sign)
+  const size=(.42+.58*ice)*fade
+  c.translate(-47,-26);c.scale(size,size)
+  for(let n=0;n<4;n++){
+   c.save();c.rotate((n-2)*.53)
+   const h=[20,30,22,15][n]
+   poly([[-8,3],[-6,-h*.6],[0,-h],[7,-h*.63],[8,4]],'#57c5ff','#167bca')
+   poly([[0,-h],[7,-h*.63],[1,4]],'#dfffff')
+   poly([[0,-h],[-6,-h*.6],[0,-h*.4]],'#fff')
+   c.restore()
+  }
+  flake(0,0,13);c.restore()
+ }
+ if(ice>0){
+  c.globalAlpha=ice*fade
+  for(const x of [-49,-36,-6,23,45]){
+   const h=(11+Math.abs(x*3)%15)*ice*fade
+   poly([[x-6,32],[x+6,32],[x+1,33+h]],'#87e5ff','#319ad9')
+   poly([[x-4,32],[x,32],[x+1,33+h]],'#fff')
+  }
+  flake(46,-23,9);flake(-46,22,8)
+  c.fillStyle='#103d72';c.font='bold 22px system-ui';c.textAlign='center';c.textBaseline='middle'
+  c.fillText(i?'あわ':'bubble',0,1)
+ }
+ if(melt>0){
+  c.globalAlpha=fade
+  for(let j=-2;j<=2;j++){
+   c.beginPath();c.ellipse(j*23,23+melt*melt*(38+j*6),3,6,0,0,tau)
+   c.fillStyle='#47c4ff';c.fill();c.strokeStyle='white';c.stroke()
+  }
+ }
+ c.restore()
+}
 function frame(now){
  clock+=(now-last)*speed;last=now
  for(const row of samples){
   const {ctx:c,k,pair}=row
-  if(row.drawn&&row.drop==null&&row.demo==null&&row.match==null&&pair.every(t=>!t.down&&clock-t.release>1450))continue
+  const melt=row.melt==null?0:clamp((clock-row.melt)/310)
+  if(melt===1)row.mode(false,true)
+  if(row.ice!=null&&clock-row.ice>=1720&&!row.fullyDrawn){
+   row.freezeButton.textContent='凍結中'
+  }
+  if(row.drawn&&(row.ice==null||(row.fullyDrawn&&row.melt==null))&&row.drop==null&&row.demo==null&&row.match==null&&pair.every(t=>!t.down&&clock-t.release>1450))continue
+  row.fullyDrawn=row.ice!=null&&clock-row.ice>=1720
   row.drawn=true
   if(row.demo!=null)pair.forEach((t,i)=>{
    const a=clock-row.demo-i*770
@@ -287,7 +380,16 @@ function frame(now){
   pair.forEach((t,i)=>{
    c.save();c.translate(i?86:-86,0)
    if(row.drop!=null)falling(c,k,clock-row.drop-i*80)
-   draw(c,t,k,i,age,row.glass)
+   c.save()
+   draw(c,t,k,i,age,row.glass||row.melt!=null)
+   c.restore()
+   if(row.ice!=null){
+    frost(c,clock-row.ice,melt,i)
+    if(t.selected){
+     c.beginPath();c.roundRect(-69,-42,138,84,23)
+     c.strokeStyle="#b67500";c.lineWidth=7;c.stroke();c.strokeStyle="#ffdf21";c.lineWidth=5;c.stroke()
+    }
+   }
    c.restore()
   })
   if(row.drop!=null&&clock-row.drop>800){row.drop=null;row.drawn=false}
