@@ -26,7 +26,7 @@ document.addEventListener('click',e=>{
 import {highlights,movieButton,canSuggestMovie,boardPoint,pendingMovie,forgetMovie} from './highlights.mjs'
 let replay,reopened,resultClips
 function recordFrame(force=false){
- replay?.capture(elapsed,blocks,preview,chosen,points,combo,force,ok,due,currentPace().interval,rail.classList.contains("critical"),!canSkip())
+ replay?.capture(elapsed,frozenReviews.size?blocks.map(b=>frozenReviews.get(b)||b):blocks,preview,chosen,points,combo,force,ok,due,currentPace().interval,rail.classList.contains("critical"),!canSkip())
 }
 import {library,customManager,isCustom,customSense,customDeck} from './custom.mjs'
 import * as KO from './ko.mjs'
@@ -37,7 +37,7 @@ import {autoGroups,autoPaths,autoDefaults,autoPool,autoProfile,englishKorean,kid
 import {loadProgress,progressWriter,exportProgress,parseBackup,restoreProgress} from './progress.mjs'
 import {analytics,analysisView,numberText,answerColors} from './analytics.mjs'
 let statsStore,scored=false
-import {practiceDefaults,practiceRules,beginnerPressure,beginnerSkip,clearBeginnerSkip,beginnerPick,linkCopies,beginnerDraw,beginnerPool,beginnerStart,beginnerAttempt,manualPaces,duelPick,assistedTap,decodeProgress,defaultMix,nearestGlass,warningPeriod,previousPractice,notePractice,soloPicker,config as C,initial,draw,step,match,W,H,line,maxTileHeight,priorityPartner,rescueWord,landing,pairPhase,excludeRecent,retirePair,difficulties,setDifficulty,splitDeck,pairAge,advancePair,gamePace,pairScore,crowdFactor,studyRows,reviewList} from './engine.mjs'
+import {spaceBeginner,spacedOptions,practiceDefaults,practiceRules,beginnerPressure,beginnerSkip,clearBeginnerSkip,beginnerPick,linkCopies,beginnerDraw,beginnerPool,beginnerStart,beginnerAttempt,manualPaces,duelPick,assistedTap,decodeProgress,defaultMix,nearestGlass,warningPeriod,previousPractice,notePractice,soloPicker,config as C,initial,draw,step,match,W,H,line,maxTileHeight,priorityPartner,rescueWord,landing,pairPhase,excludeRecent,retirePair,difficulties,setDifficulty,splitDeck,pairAge,advancePair,gamePace,pairScore,crowdFactor,studyRows,reviewList} from './engine.mjs'
 const silverRate=0.01
 const $=id=>document.getElementById(id)
 const modal=$('modal'),field=$('field')
@@ -1380,6 +1380,7 @@ function scheduleWord(v){
 }
 const adaptivePreset=()=>data.preset==='auto'||data.preset==='gacha'
 function studyOptions(options,opening){
+ if(beginner()||data.difficulty==='easy')options=spacedOptions(options,schedule,data.history,Date.now())
  if(adaptivePreset()){
   const now=Date.now()
   const theme=data.preset==='auto'?variety.theme(ok):null
@@ -1514,7 +1515,7 @@ skip.onclick=()=>{
  sound.cue('skip')
  replay?.touch(elapsed,{control:'skip'})
  if(supports.length){
-  supports.length=0
+  endHolds(Infinity)
   for(const burst of bursts)burst.growth=null
   meters.remove()
   step(blocks,0,0)
@@ -1579,13 +1580,26 @@ function dropPenalties(){
   aim()
  }
 }
+// Keep the words visible while the underlying game state already contains
+// glass. Paused saves never need to serialize DOM elements or a second pair.
+const frozenReviews=new Map()
+function endHolds(now){
+ while(supports.length&&supports[0].until<=now){
+  const {glass}=supports.shift()
+  if(!glass)continue
+  frozenReviews.get(glass).el.remove()
+  frozenReviews.delete(glass)
+ }
+}
 function transformStones(tiles){
  if(tiles.includes(chosen))clear()
  blocks=blocks.filter(t=>!tiles.includes(t))
  for(const t of tiles){
   practice?.expired(t.v,sequence)
-  t.el.remove()
-  glassBlock(t)
+  const glass=glassBlock(t)
+  frozenReviews.set(glass,t)
+  t.el.classList.add('reviewWord')
+  supports.push({x:t.x,y:t.y,w:t.w,h:t.h,until:elapsed+growthTime,glass})
  }
  if(!preview)reserve()
  else aim()
@@ -1650,6 +1664,7 @@ function lessonKey(){
  return data.level<120?'enPictureV2'+data.level:'enVocabulary'
 }
 function checkLesson(){
+ if(frozenReviews.size)return
  if(!active||lesson)return
  const done=data.lessons
  if(!done.pause&&!battle&&durationLimit===Infinity&&elapsed>=12*60000){
@@ -1919,7 +1934,7 @@ function select(b,event){
   endLesson()
   transformStones([a,b])
   if(beginnerState)refreshCopies()
-  save();render();return
+  save();render();recordFrame(true);return
  }
  const early=a===preview||b===preview
  if(early)observe(preview)
@@ -2024,6 +2039,11 @@ function select(b,event){
    // Hinted matches count as normal successes, including for mastery.
    trackAttempt(a.v.sense,result==='quick')
    learn(a.v.lang?b.v:a.v,result)
+   if(beginnerState&&!battle){
+    const ids=beginnerState.ids
+    spaceBeginner(beginnerState,a.v.sense,row.level,answeredAt,schedule.get(a.v.sense),fullDeck,chooseBeginner,beginnerKnown)
+    if(ids!==beginnerState.ids)deck=beginnerPool(fullDeck,beginnerState)
+   }
    record(hinted?groups.slow:groups[result],a,b)
   }
   if(!beginnerState){
@@ -2270,7 +2290,7 @@ function simulate(dt){
    // Pair age uses elapsed time, so credit the held slice to both tiles.
    for(const a of blocks)if(a.mate&&!a.frozen)a.relief=a.mate.relief=(a.relief||0)+dt
    due+=dt
-   while(supports.length&&supports[0].until<=elapsed)supports.shift()
+   endHolds(elapsed)
    if(!supports.length){
     step(blocks,0,0)
     aim()
@@ -2527,7 +2547,7 @@ function begin(saved=null){
  else{newBoard(all);recordFrame(true);resume()}
 }
 function newBoard(pool){
- supports=[];bursts=[]
+ endHolds(Infinity);bursts=[]
  guideAfter=0
  chosen=answer=null;rail.classList.remove('critical')
  field.replaceChildren(rail);preview=null;blocks=[];groups=Object.fromEntries(Object.keys(categories).map(key=>[key,new Map()]))
@@ -2581,6 +2601,7 @@ function playTurn(){
  resume()
 }
 function turnEnd(ended=false){
+ endHolds(Infinity)
  active=false
  battle.ended ||= ended
  battle.earned[battle.side]=points-battle.startPoints
@@ -2836,6 +2857,7 @@ function effectReward(){
  return panel
 }
 function finish(title='ゲームオーバー'){
+ endHolds(Infinity)
  discardPause()
  if(battle)return turnEnd(true)
  const firstResult=!scored

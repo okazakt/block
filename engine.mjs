@@ -614,9 +614,11 @@ function steadyBeginner(state){
 function refillBeginner(state,pool,choose,known){
  const {memory,focus,limit}=state
  const active=new Set(focus)
- const reviews=[],learning=[]
+ const reviews=[],learning=[],waiting=[]
+ const now=state.reviewClock||0
  for(const v of pool[0]){
   if(active.has(v.sense))continue
+  if(memory[v.sense]?.restUntil>now){waiting.push(v);continue}
   if(memory[v.sense]?.mastered??known(v))reviews.push(v)
   else learning.push(v)
  }
@@ -636,6 +638,12 @@ function refillBeginner(state,pool,choose,known){
  const overdue=reviews.filter(v=>memory[v.sense]?.due<=state.turn)
  if(overdue.length)fill(overdue,1,false)
  fill(reviews.filter(v=>!selected.includes(v)),Math.max(4,limit+2)-selected.length,false)
+ // Small or mutually exclusive courses must still be playable.
+ if(!selected.length&&waiting.length){
+  const earliest=waiting.reduce((a,b)=>memory[a.sense].last<=memory[b.sense].last?a:b)
+  selected.push(earliest)
+  if(!memory[earliest.sense].mastered)focus.push(earliest.sense)
+ }
  state.ids=selected.map(v=>v.sense)
 }
 export const practiceDefaults={group:'difficulty',copies:4,width:6,pace:'normal',adaptive:true,early:0}
@@ -714,7 +722,7 @@ export function beginnerAttempt(state,success,pool,choose,quick=false,misses=[],
  const threshold=rules.pace==="fast"?2:rules.pace==="slow"?4:accelerated?2:stable?3:4
  const recalls=(old?.recalls||0)+Number(recalled)
  const mastered=!!old?.mastered||review||(score>=threshold&&recalled&&(rules.pace!=='slow'||recalls>=2))
- memory[success]={score:mastered?4:score,mastered,recalls,correct:true,last:turn,streak,due:turn+[3,4,10,20,40][streak]}
+ memory[success]={matches:(old?.matches||0)+1,score:mastered?4:score,mastered,recalls,correct:true,last:turn,streak,due:turn+[3,4,10,20,40][streak]}
  state.previous=success
  if(!training){
   if(!focus.length)refillBeginner(state,pool,choose,known)
@@ -765,6 +773,33 @@ export function beginnerAttempt(state,success,pool,choose,quick=false,misses=[],
   }
  }
  if(mastered||grow||restart||!focus.length||ready&&state.ids.length===1)refillBeginner(state,pool,choose,known)
+}
+
+// Rotate a learned word out of the active group without marking it mastered.
+// The first few encounters may be close together. Subsequent reviews use
+// the same due date as the memory model, including custom early reviews.
+export function spaceBeginner(state,id,level,now,nextAt,pool,choose,known){
+ state.reviewClock=now
+ const m=state.memory[id]
+ if(!m||!nextAt||nextAt<=now||level<2&&!m.mastered&&m.matches<3&&!m.recalls)return
+ m.restUntil=nextAt
+ if(!state.ids.includes(id))return
+ state.focus=state.focus.filter(s=>s!==id)
+ refillBeginner(state,pool,choose,known)
+}
+
+// If a small course has no new or due items, prefer the oldest answer
+// instead of resetting the review clock of the most recent one again.
+export function spacedOptions(options,schedule,history,now){
+ if(options.length<2||options.some(v=>!(schedule.get(v.sense)>now)))return options
+ let oldest=Infinity,group=[]
+ for(const v of options){
+  const row=history['0'+v.sense]
+  const time=Math.max(row?.success||0,row?.lastWrong||0,row?.lastExpired||0)
+  if(time<oldest){oldest=time;group=[]}
+  if(time===oldest)group.push(v)
+ }
+ return group
 }
 
 // Pair each side in arrival order. A cross-match may leave two former partners.

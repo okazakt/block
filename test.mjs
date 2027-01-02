@@ -742,3 +742,29 @@ for(const mode of ['beginner','easy','normal','hard']){
   }
  }
 }
+
+import {spaceBeginner,spacedOptions} from './engine.mjs'
+{
+ const pool=senseDeck(Array.from({length:12},(_,i)=>({english:'q'+i,japanese:'語'+i,level:1,blocked:[]})),1,{},{extra:{},avoid:{},specific:{}},true)
+ const first=arr=>arr[0],unknown=()=>false
+ const run=beginnerStart(pool,first)
+ const [a,b,c]=pool[0],id=a.sense
+ for(let i=1;i<=3;i++){
+  beginnerAttempt(run,id,pool,first,false,[],i*1000)
+  spaceBeginner(run,id,1,i*1000,i*1000+20000,pool,first,unknown)
+  assert.equal(run.ids.includes(id),i<3)
+ }
+ assert.equal(run.memory[id].mastered,false)
+ assert.equal(run.memory[id].restUntil,23000)
+ assert(run.ids.length)
+ const next=run.ids[0]
+ beginnerAttempt(run,next,pool,first,true,[],4000)
+ spaceBeginner(run,next,2,4000,64000,pool,first,unknown)
+ assert(!run.ids.includes(next)&&!run.ids.includes(id))
+ // Easy or a very small pool: never prioritize an early repeat over due items.
+ const choices=[a,b,c],schedule=new Map(choices.map(v=>[v.sense,30000]))
+ const history={['0'+a.sense]:{success:1000},['0'+b.sense]:{success:3000},['0'+c.sense]:{success:2000}}
+ assert.deepEqual(spacedOptions(choices,schedule,history,4000),[a])
+ schedule.set(b.sense,3500)
+ assert.equal(spacedOptions(choices,schedule,history,4000),choices)
+}
