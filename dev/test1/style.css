@@ -583,39 +583,48 @@ header [data-gain]::after{content:attr(data-gain);position:absolute;top:0;left:5
 #gameOptions .popupBody{overflow:auto;padding:0 6px 12px}
 #gameOptions button{padding:10px 4px;font-size:15px}
 #gameOptions button[aria-pressed=true]{background:#234480;color:white;box-shadow:inset 0 3px #4166ab,0 4px var(--ink)}
-#studio{position:sticky;top:0;background:#fffdf3;z-index:3;display:grid;grid-template-columns:46% 1fr;gap:6px;padding-bottom:8px;border-bottom:2px solid #cadbed;margin-bottom:6px}
+dialog[open]:has(#studio){height:calc(88 * var(--vh))}
+.popupBody:has(>#studio){display:flex;flex-direction:column;flex:1;overflow:hidden;padding:2px 0 0}
+#studio{flex:none;display:grid;grid-template-columns:46% minmax(0,1fr);gap:5px;margin:0 5px;padding-bottom:7px;border-bottom:2px solid #cadbed}
+#samples{position:relative;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:6px 5px 10px}
+#studio .partTabs{min-width:0;grid-column:1/-1;display:flex;align-items:center;gap:4px}
+#studio nav{flex:1;min-width:0;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;margin:0;gap:5px;padding:3px 1px 7px}
+#studio nav::-webkit-scrollbar{display:none}
+#studio .partTabs button{flex:none;width:auto;margin:0;line-height:1.2;border:2px solid var(--ink);border-radius:10px;white-space:nowrap;font-size:13px;padding:7px 11px 9px;min-width:58px}
+#studio .partTabs>button{min-width:27px;padding:0 0 4px;font-size:21px;margin-bottom:4px}
+#studio .partTabs>button:disabled{opacity:.35}
+@media(max-height:520px){
+ .popupBody:has(>#studio){overflow-y:auto}
+ #samples{flex:none;overflow:visible}
+}
 #studio canvas{width:100%;background:#93dafa;border:3px solid var(--ink);border-radius:13px}
 #studio>div{align-self:center}
-#studio small{display:block;font:bold 13px monospace}
-#studio nav{grid-column:1/-1;display:flex;gap:4px}
+#studio small{display:block;font-size:13px}
 #studio button{font-size:12px;margin:4px 0;padding:6px 0 10px}
 #studio>div button{width:49%}
 #studio button[aria-pressed=true]{color:white;background:var(--ink);box-shadow:0 3px #102342}
 #samples button[aria-pressed=true]{outline:3px solid #ffac13;outline-offset:-4px}
-@media(max-height:520px){#studio{position:static}}
 #studio select{grid-column:1/-1;width:100%;font:inherit;font-size:14px;padding:4px 10px;border:2px solid var(--ink);border-radius:9px;color:var(--ink);background:#fffdf3}
-#studio nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
-#studio nav button{margin:0;font-size:12px;line-height:1.15;padding:5px 1px 8px;border-width:2px;border-radius:10px}
-#studio small{font:inherit;font-size:13px}
-#studio{gap:5px}
 #samples button,.fxGrid button{overflow-wrap:anywhere}
 .fxGrid button span{font-size:11px}
-@media(max-height:630px){#studio{position:static}}
-#studio{box-shadow:0 -5px #fffdf3}
-#studio nav{grid-template-columns:repeat(4,minmax(0,1fr))}
-#studio nav button{font-size:clamp(10px,3vw,12px);overflow-wrap:anywhere}
 #samples #fxPicker>button{display:block;background:#fffdf3;font-size:14px;margin:10px 0;padding:9px 4px}
 #samples #fxPicker>button[aria-pressed=true]{background:#234480;color:white;outline:none}
 #fxPicker small{margin:9px 0}
 #fxPicker [hidden]{display:none!important}
 #studio>div .toSlots{width:100%;background:#ffe668}
+@media(max-height:660px){
+ #studio{grid-template-columns:35% minmax(0,1fr);gap:3px;padding-bottom:4px}
+ #studio canvas{align-self:center}
+ #studio>div:not(.partTabs) button{margin:2px 0;padding:4px 0 7px;font-size:11px}
+ #studio small{line-height:1.25}
+ #studio select{font-size:12px;padding-block:2px}
+}
 #samples button:disabled{opacity:.55}
 #samples #fxPicker>div{display:grid;grid-template-columns:34% 1fr 1fr;gap:8px 4px;padding:9px 0;border-top:1px solid #a9c6de}
 #samples #fxPicker>div button{background:#fffdf3;padding:6px 1px 9px;border-width:2px;font-size:12px}
 #samples #fxPicker>div button:first-child{grid-row:span 2;background:#93dafa;opacity:1}
 #samples #fxPicker>div button:nth-child(2){grid-column:span 2;background:#ffe668}
 #samples #fxPicker small{display:block;margin:6px 0}
-#studio:has(.toSlots[hidden]){position:static}
 #home{padding-bottom:max(35px,calc(3 * var(--vh)))}
 #home .menu{position:relative}
 #samples button:disabled:has(.unknownPart){opacity:1;background:#e7edf6;color:var(--ink);-webkit-text-fill-color:currentColor}

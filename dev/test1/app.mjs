@@ -3153,7 +3153,21 @@ function samples(){
  const shortcut=add(tools,'button',t('お気に入りに登録','Save to favorites','즐겨찾기에 등록'))
  shortcut.className='toSlots'
  shortcut.onclick=()=>show(11)
- const nav=add(studio,'nav')
+ const strip=add(studio,'div')
+ strip.className='partTabs'
+ const prev=add(strip,'button','‹'),nav=add(strip,'nav'),nextTab=add(strip,'button','›')
+ nav.setAttribute('aria-label',t('パーツの種類','Part categories','파츠 종류'))
+ prev.setAttribute('aria-label',t('左にスクロール','Scroll left','왼쪽으로 스크롤'))
+ nextTab.setAttribute('aria-label',t('右にスクロール','Scroll right','오른쪽으로 스크롤'))
+ function edges(){
+  prev.disabled=nav.scrollLeft<=1
+  nextTab.disabled=nav.scrollLeft+nav.clientWidth>=nav.scrollWidth-1
+ }
+ nav.onscroll=edges
+ prev.onclick=()=>nav.scrollBy({left:-nav.clientWidth*.8,behavior:reducedMotion.matches?'instant':'smooth'})
+ nextTab.onclick=()=>nav.scrollBy({left:nav.clientWidth*.8,behavior:reducedMotion.matches?'instant':'smooth'})
+ const resizeTabs=new ResizeObserver(edges)
+ resizeTabs.observe(nav)
  const category=add(studio,'select')
  category.setAttribute('aria-label',t('表情の種類','Face category','표정 종류'))
  for(const label of [t('すべての表情','All faces','모든 표정'),...groups])category.add(new Option(label))
@@ -3230,7 +3244,12 @@ function samples(){
    add(root,'b',label)
    grid(sections[r].map(faceName),sections[r])
   })
-  update();root.parentElement.scrollTop=0
+  update()
+  root.scrollTop=root.parentElement.scrollTop=0
+  const activeTab=nav.querySelector('[aria-pressed=true]')
+  const bounds=nav.getBoundingClientRect(),box=activeTab.getBoundingClientRect()
+  nav.scrollLeft+=box.left-bounds.left+(box.width-bounds.width)/2
+  edges()
  }
  for(const i of [0,4,5,9,6,7,8,1,2,3,10,11])add(nav,'button',tabs[i]).onclick=()=>show(i)
  shuffle.onclick=()=>{active.splice(0,active.length,...randomCostume(Math.random,w.parts));category.selectedIndex=0;show(tab)}
@@ -3238,12 +3257,12 @@ function samples(){
  show(0)
  let last=0
  function animate(now){
-  if(!root.isConnected)return
+  if(!root.isConnected){resizeTabs.disconnect();return}
   if(now-last>40){
    last=now
    const phase=Math.max(0,now-start)%1800/1800
    hero.clearRect(-39,-24,78,48);costume(hero,active,phase)
-   const top=root.parentElement.scrollTop,limit=top+root.parentElement.clientHeight
+   const top=root.scrollTop,limit=top+root.clientHeight
    for(const {g,i,card} of tiles){
     if(card.offsetTop+card.offsetHeight<top||card.offsetTop>limit+150)continue
     const look=active.slice();look[tab]=i
