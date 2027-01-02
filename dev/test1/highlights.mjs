@@ -1,7 +1,7 @@
 import {storagePrefix} from './environment.mjs'
 import {drawGrowth,growthTime} from './growth.mjs'
 import {fireTime,fireworks} from './fireworks.mjs'
-import {paintTheme,inks,palettes,scenery} from './appearance.mjs'
+import {iceTexture,paintTheme,inks,palettes,scenery} from './appearance.mjs'
 import {numberText} from './analytics.mjs'
 import {W,H,line,maxTileHeight} from './engine.mjs'
 
@@ -51,9 +51,9 @@ export function highlights(){
     const lines=item?.lines??(el?.lastElementChild?.tagName==='SMALL'?
      [el.firstChild.textContent,el.lastElementChild.textContent]:(el?.textContent||b.v?.label||'').split('\n'))
     const skin=item&&item.frozen===frozen?item.skin:
-     {classes:Array.from(el?.classList||[]).filter(c=>['jp','frozen','rare','glass','reviewWord','romaji','stacked','withReading'].includes(c)).join(' ')}
+     {classes:Array.from(el?.classList||[]).filter(c=>['jp','frozen','rare','glass','thawed','reviewWord','romaji','stacked','withReading'].includes(c)).join(' ')}
     item={skin,frozen,answer,note:el?.lastElementChild?.tagName==='SMALL',x:b.x,y:b.y,w:b.w,h:b.h,lines,annotation,wrap:!!verb?.previousElementSibling,size:parseFloat(el?.style.fontSize)||16,
-     side:b.v?.lang,state,rare:b.rare}
+     side:b.v?.lang??b.thawSide,state,rare:b.rare}
     cache.set(b,item)
    }
    return item
@@ -364,29 +364,32 @@ function painter(canvas,kids,hud,sky=new Image()){
   if(sprite?.(ctx,b.skin,x+1,y+1)){
    if(state==='chosen'||state==='warning'||b.answer){
     ctx.beginPath();ctx.roundRect(x+2,y+2,w-4,h-4,10)
-    ctx.strokeStyle=b.answer?'#00ad72':state==='chosen'?'#ffdf30':'#ff7300'
+    ctx.strokeStyle=b.answer?'#00ad72':state==='chosen'?'#ffdf30':'#fff'
     ctx.lineWidth=4;ctx.stroke()
    }
    return
   }
-  const fill=b.frozen?'#6a7585':state==='glass'?'#b9e2ef99':b.rare?'#8895ae':
-   hud.colors?hud.colors[+!!side]:kids?(side?'#ffb9d4':'#9de3ff'):side?'#e83f56':'#237be3'
-  const edge=state==='chosen'?gold:state==='warning'?'#ff8700':b.frozen?'#45526a':side?'#902038':'#153874'
-  const pad=state==='chosen'?5:3
-  if(state==='glass'){
-   const g=ctx.createLinearGradient(x,y,x+w,y+h)
-   for(const [p,c] of [[0,'#fff9'],[.38,'#84bee744'],[.7,'#598fc566'],[1,'#e9fbffaa']])g.addColorStop(p,c)
-   box(x+2,y+2,w-4,h-4,g,9)
-   ctx.strokeStyle='#618ab4';ctx.lineWidth=2;ctx.stroke()
-   ctx.save();ctx.translate(x+11,y+11);ctx.rotate(-.35);box(0,0,12,6,'#fff9',3);ctx.restore()
+  const color=(hud.colors||palettes[+!!kids])[+!!side]
+  if(b.frozen){
+   ctx.drawImage(iceTexture(),x+1,y+1,w-2,h-2)
+  }else if(state==='glass'){
+   const tinted=side!=null
+   box(x+2,y+2,w-4,h-4,tinted?color+'45':'#ffffff29',9)
+   ctx.strokeStyle=tinted?color+'aa':'#0005';ctx.lineWidth=2;ctx.stroke()
    if(!lines.some(Boolean))return
   }else{
-   box(x+1,y+1,w-2,h-2,edge,10)
-   box(x+pad,y+pad,w-2*pad,h-2*pad,fill,7)
-   box(x+5,y+pad,w-10,3,'#ffffff52',2)
-   box(x+5,y+h-pad-4,w-10,4,'#0002',2)
+   box(x+1,y+1,w-2,h-2,side?'#902038':'#153874',10)
+   box(x+3,y+3,w-6,h-6,b.rare?'#cbd9ed':color,8)
+   const shade=ctx.createLinearGradient(x,y,x,y+h)
+   shade.addColorStop(0,'#ffffff50');shade.addColorStop(.47,'#fff0')
+   shade.addColorStop(.84,'#00000012');shade.addColorStop(.87,'#0004')
+   box(x+3,y+3,w-6,h-6,shade,8)
   }
-  const ink=state==='glass'?navy:b.frozen?'white':b.rare?'#101e37':inkColors?inkColors[+!!side]:kids?navy:'white'
+  if(state==='chosen'||state==='warning'){
+   ctx.beginPath();ctx.roundRect(x+2,y+2,w-4,h-4,10)
+   ctx.strokeStyle=state==='chosen'?gold:'#fff';ctx.lineWidth=4;ctx.stroke()
+  }
+  const ink=state==='glass'||b.frozen?navy:b.rare?'#101e37':inkColors?inkColors[+!!side]:kids?navy:'white'
   if(b.annotation){
    const main=lines[0].slice(0,-b.annotation.length)
    if(b.wrap){

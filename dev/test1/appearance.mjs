@@ -50,6 +50,8 @@ export function paintTheme(node,colors,customText){
  if(!colors)return
  const text=customText||inks(colors)
  node.classList.add('theme')
+ iceURL??='url('+iceTexture().toDataURL()+')'
+ node.style.setProperty('--ice',iceURL)
  node.classList.toggle('customInk',!!customText)
  node.classList.toggle('kids',colors.join()===palettes[1].join())
  node.classList.toggle('tinted',!palettes.slice(0,2).some(p=>p.join()===colors.join()))
@@ -146,4 +148,96 @@ export function appearancePanel(root,kids,tr){
   finally{URL.revokeObjectURL(url);file.value='';choose.disabled=false}
  }
  render()
+}
+
+// A7 front-view ice. Rasterize once, including for the digest sprite sheet.
+let ice,iceURL
+export function iceTexture(){
+ if(ice)return ice
+ ice=document.createElement('canvas')
+ ice.width=272;ice.height=164
+ const c=ice.getContext('2d')
+ c.scale(2,2);c.translate(68,41)
+ const tau=2*Math.PI
+ function flake(x,y,r){
+  c.save();c.translate(x,y);c.scale(r,r)
+  c.beginPath()
+  for(let n=0;n<6;n++){
+   c.rotate(Math.PI/3);c.moveTo(0,0);c.lineTo(0,1)
+   c.moveTo(-.28,.83);c.lineTo(0,.56);c.lineTo(.28,.83)
+  }
+  c.lineCap='round';c.strokeStyle='#1687c4';c.lineWidth=.26;c.stroke()
+  c.strokeStyle='white';c.lineWidth=.135;c.stroke();c.restore()
+ }
+
+ const w=124,h=70
+ c.save();c.translate(-w/2,-h/2)
+ c.lineJoin='round'
+ const outline=new Path2D()
+ const bump=3.8
+ for(let side=0;side<4;side++){
+  const len=side%2?h:w,n=Math.round(len/18)
+  const xy=(a,b)=>[[a,b],[w-b,a],[w-a,h-b],[b,h-a]][side]
+  if(!side)outline.moveTo(6,0)
+  for(let j=0;j<n;j++){
+   const a=6+j*(len-12)/n,d=(len-12)/n
+   const rise=-bump*(.65+.35*Math.sin(j*11+side*7))
+   outline.bezierCurveTo(...xy(a+d*.28,rise),...xy(a+d*.67,rise),...xy(a+d,0))
+  }
+  outline.quadraticCurveTo(...xy(len,0),...xy(len,6))
+ }
+ outline.closePath()
+ const g=c.createLinearGradient(0,0,0,h)
+
+ ;['#eaffff','#85d5fc','#c9f6ff','#89d6ff','#489bdc'].forEach((color,j)=>g.addColorStop(j/4,color))
+ c.strokeStyle='#2068a8';c.lineWidth=4;c.stroke(outline)
+ c.fillStyle=g;c.fill(outline)
+ c.save();c.clip(outline)
+ const bevel=11
+ for(let j=bevel;j>0;j--){
+  c.lineWidth=j*2;c.strokeStyle='#085aa51c';c.stroke(outline)
+ }
+ c.drawImage(iceRelief(),-4,-4,w+8,h+8)
+ c.fillStyle='#ffffff29'
+ c.transform(1,0,-.52,1,0,0)
+ for(const x of [38,52,105])c.fillRect(x,0,x===52?3:10,h)
+ c.restore()
+ c.lineWidth=2;c.strokeStyle='#dcffffca';c.stroke(outline)
+ c.translate(w/2,h/2);c.scale(1-bevel/w,1-bevel/h);c.translate(-w/2,-h/2)
+ c.lineWidth=1.5;c.strokeStyle='#ffffff80';c.stroke(outline)
+ c.restore()
+ flake(-50,-25,14);flake(50,24,12)
+ return ice
+}
+function iceRelief(){
+ const clamp=x=>Math.max(0,Math.min(1,x))
+ const canvas=document.createElement('canvas')
+ const w=canvas.width=240,h=canvas.height=136
+ const ctx=canvas.getContext('2d'),pixels=ctx.createImageData(w,h)
+ const field=new Float32Array(w*h)
+
+ const scale=30,power=7.2
+ const random=n=>Math.abs((Math.sin(n*78.123+24)*43758.5453)%1)
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+  const u=x/(2*scale),v=y/(2*scale)
+  let d=5
+  for(let j=Math.floor(v)-1;j<=Math.floor(v)+1;j++)
+   for(let l=Math.floor(u)-1;l<=Math.floor(u)+1;l++){
+    const id=l+17*j
+    const a=u-l-.12-.76*random(id),b=v-j-.12-.76*random(id+124)
+    d=Math.min(d,a*a+b*b+.09*random(id+53))
+   }
+  field[y*w+x]=power*Math.exp(-d*3.5)
+ }
+ for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){
+  const p=x+y*w,q=p*4
+  const dx=field[p+1]-field[p-1],dy=field[p+w]-field[p-w]
+  const light=(.46*dx+.74*dy+.46)/Math.hypot(1,dx,dy)
+  const gloss=Math.pow(clamp(light*1.06),9)
+  const bright=light>.42
+  pixels.data.set(bright?[239,255,255,255*clamp((light-.42)*.75+gloss*.65)]:[2,72,166,210*clamp(.42-light)],q)
+ }
+
+ ctx.putImageData(pixels,0,0)
+ return canvas
 }
