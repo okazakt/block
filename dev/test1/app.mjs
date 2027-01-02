@@ -1917,6 +1917,51 @@ document.addEventListener('pointerdown',e=>{
   recordFrame(true)
  }
 })
+// Keep the translated hit box, word and selection outline stationary.
+// Only the painted face indents, including while the tile is falling.
+const pressEffects=new WeakMap()
+function indentTile(el,event){
+ if(matchMedia('(prefers-reduced-motion: reduce)').matches)return
+ pressEffects.get(el)?.()
+ const point=boardPoint(event,el.getBoundingClientRect(),angle)
+ const x=Math.max(.22,Math.min(.78,point.x/W))
+ const y=Math.max(.2,Math.min(.8,point.y/H))
+ const top=[],bottom=[]
+ for(let j=0;j<=24;j++){
+  const u=j/24
+  const depth=26*Math.exp(-((u-x)**2)/.052)*Math.sin(Math.PI*u)**.5
+  top.push(u*100+'% '+depth*(1-y)+'%')
+  bottom.unshift(u*100+'% '+(100-depth*y)+'%')
+ }
+ const flat=top.map(p=>p.split(' ')[0]+' 0%')
+ el.style.setProperty('--flat','polygon('+flat.concat(bottom.map(p=>p.split(' ')[0]+' 100%')).join(',')+')')
+ el.style.setProperty('--press-edge',getComputedStyle(el).borderColor)
+ el.style.setProperty('--dent','polygon('+top.concat(bottom).join(',')+')')
+ el.style.setProperty('--press-point',x*100+'% '+y*100+'%')
+ el.classList.add('pressFace')
+ const controller=new AbortController()
+ const options={capture:true,signal:controller.signal}
+ let timer
+ function cleanup(){
+  controller.abort()
+  clearTimeout(timer)
+  el.classList.remove('pressFace','indented')
+  for(const key of ['--flat','--press-edge','--dent'])el.style.removeProperty(key)
+  el.style.removeProperty('--press-point')
+  pressEffects.delete(el)
+ }
+ function release(e){
+  if(e.pointerId!=null&&e.pointerId!==event.pointerId)return
+  controller.abort()
+  el.classList.remove('indented')
+  timer=setTimeout(cleanup,330)
+ }
+ pressEffects.set(el,cleanup)
+ for(const name of ['pointerup','pointercancel','blur'])window.addEventListener(name,release,options)
+ // Resolve the flat shape before starting the transition.
+ getComputedStyle(el,'::after').clipPath
+ el.classList.add('indented')
+}
 function select(b,event){
  if(lesson&&!lesson.tiles.includes(b))return
  if(reviewing)return reveal(b)
@@ -1927,6 +1972,7 @@ function select(b,event){
  }
  recordFrame(true)
  const a=chosen
+ if(event&&!b.rare&&!b.frozen)indentTile(b.el,event)
  clear()
  if(a===b){sound.cue('cancel');recordFrame(true);return}
  if(!a||a.v.lang===b.v.lang||!!a.frozen!==!!b.frozen){
