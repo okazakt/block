@@ -33,6 +33,7 @@ def runtime(name):
 
 files = {s:git('show','HEAD:'+s) for s in git('ls-tree','-r','--name-only','HEAD').decode().splitlines() if runtime(s)}
 files["effects.html"] = git("show","HEAD:tools/effects.html")
+files["slime.html"] = git("show","HEAD:tools/slime.html")
 files["growth.html"] = git("show","HEAD:tools/growth.html")
 def replace(name, old, new):
     if files[name].count(old.encode()) != 1:
