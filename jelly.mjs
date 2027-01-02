@@ -68,6 +68,15 @@ export function drawJelly(c,x,y,w,h,color,motion,time=0,glass=false){
   c.beginPath();c.ellipse(u*61,v*35,rx,ry*(1-.18*squash),angle,0,Math.PI*2)
   c.fillStyle=fill;c.fill()
  }
+ if(motion?.gloss==='rim'){
+  oval(-29,-32,18,2.1,'#ffffffcf',-.055)
+  oval(-54,-19,2.2,5,'#fff9',.25)
+  oval(35,32,12,1.8,'#ffffffb0',-.11)
+  oval(47,-27,2,2,'#ffffff99')
+  oval(41,-30,1.4,1.4,'#ffffff99')
+  c.restore()
+  return
+ }
  oval(-26,-23,19,3.4,'#ffffffcf',-.12)
  oval(-49,-15,3,5,'#fff9',.45)
  oval(38,23,13,2.3,'#ffffffb0',-.27)

@@ -647,6 +647,8 @@ dialog[open]:has(#studio){height:calc(88 * var(--vh))}
 .theme .tile.jelly:not(.rare,.frozen){
  background:transparent!important;border-color:transparent!important;box-shadow:none;isolation:isolate
 }
+.theme .tile.jelly:not(.rare,.glass,.frozen){text-shadow:var(--labelShadow0)}
+.theme .tile.jelly.jp:not(.rare,.glass,.frozen){text-shadow:var(--labelShadow1)}
 .tile.jelly>.gel{position:absolute;pointer-events:none;z-index:-1;top:-3px;left:-3px;width:calc(100% + 6px);height:calc(100% + 6px)}
 .tile:is(.rare,.frozen)>.gel{display:none}
 .tile.warning:not(.frozen)::before{

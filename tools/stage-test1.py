@@ -35,6 +35,7 @@ files = {s:git('show','HEAD:'+s) for s in git('ls-tree','-r','--name-only','HEAD
 files["effects.html"] = git("show","HEAD:tools/effects.html")
 files["slime.html"] = git("show","HEAD:tools/slime.html")
 files["touch.html"] = git("show","HEAD:tools/touch.html")
+files["gloss.html"] = git("show","HEAD:tools/gloss.html")
 files["growth.html"] = git("show","HEAD:tools/growth.html")
 def replace(name, old, new):
     if files[name].count(old.encode()) != 1:
