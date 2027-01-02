@@ -1,3 +1,4 @@
+import {similar} from './variation.mjs'
 // Seconds required to advance from each level.
 const intervals=[0,20,60,180,360,900,1800,3600,10800,32400,86400,259200,604800,1209600,2592000]
 // Count distinct plausible answers across from the cue. A blinking tile
@@ -16,7 +17,10 @@ export function recallWeight(a,b,tiles,history,now,quick){
   const age=recent?(now-recent)/1000:Infinity
   const level=history['0'+t.v.sense]?.level||0
   const weight=(age<20?.15:age<60?.4:age<180?.7:1)*(level>=12?.4:level>=8?.7:1)
-  alternatives.set(label,Math.min(weight,alternatives.get(label)??1))
+  // Only the answer side can demonstrate discrimination. Keep the
+  // recency discount and the existing maximum credit per answer.
+  const difficulty=similar(answer.v.label,label)?1.8:1
+  alternatives.set(label,Math.min(weight*difficulty,alternatives.get(label)??Infinity))
  }
  if(!alternatives.size)return 0
  const challenge=[...alternatives.values()].reduce((sum,n)=>sum+n,0)
@@ -1065,7 +1069,7 @@ export function pairLooks(w,random=Math.random){
 
 // Only use eligible words within the course band chosen by the course picker.
 // An attempt is 0 for a miss/timeout, 1 for a match, 2 for a quick match.
-export function adaptivePool(options,schedule,history,practice,recent,occupied,targets,gacha,now=Date.now(),random=Math.random){
+export function adaptivePool(options,schedule,history,practice,recent,occupied,targets,gacha,now=Date.now(),random=Math.random,theme=null){
  const fresh=[],due=[],weak=[],long=[],overdue=[],bonus=[]
  const n=recent.length
  const errors=recent.filter(x=>!x).length
@@ -1094,11 +1098,12 @@ export function adaptivePool(options,schedule,history,practice,recent,occupied,t
  if(!pressure&&Number.isFinite(nearest)&&bonus.length&&(gacha||nearest<=2)&&random()<(gacha ? .75 : .12))return bonus
  const speed=recent.filter(x=>x===2).length/(n+6)
  const backlog=Math.min(.2,due.length/200)
- const share=pressure ? .12 : Math.min(.82,.45+.55*speed-errors/(n+6)-backlog)
+ const bias=theme==='new'?.15:['review','weak','recall'].includes(theme)?-.15:0
+ const share=pressure ? .12 : Math.max(.12,Math.min(.82,.45+.55*speed-errors/(n+6)-backlog+bias))
  const returning=n<6&&overdue.length
  if(fresh.length&&(!due.length||random()<(returning?Math.min(.2,share):share)))return fresh
- if(weak.length&&random()<(pressure ? .85 : .45))return weak
- if(returning&&random()<.7)return overdue
+ if(weak.length&&random()<(pressure||theme==='weak' ? .85 : .45))return weak
+ if((returning||theme==='recall'&&overdue.length)&&random()<.7)return overdue
  if(long.length&&random()<.4)return long
  return due
 }
