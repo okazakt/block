@@ -55,7 +55,7 @@ main.compare{max-width:680px;width:96%;padding:7px 0}
 <p>「凍結」で霜が広がり、氷になります。<br>左右をタップして、氷を溶かしてみよう。</p>
 <nav><button id="iceAll">❄ 6案を一緒に凍らせる</button><button id="resetAll">通常に戻す</button></nav><div id="rows"></div>
 <footer><button id="play">▶　6案を同時に再生</button><button id="slow" aria-pressed="false">ゆっくり</button></footer>
-<aside>v1.53.57.t</aside>
+<aside>v1.53.58.t</aside>
 </main>
 <script>
 const clamp=x=>Math.max(0,Math.min(1,x)), tau=2*Math.PI
@@ -136,8 +136,8 @@ const samples=names.flatMap((name,index)=>(compare?[false,true]:[kids]).map(chil
   section.querySelector('header').append(label)
  }
  if(glassLab){
-  section.querySelector('.modeName').textContent=kids?'無色透明':'従来の色付き'
-  section.querySelector('span').textContent=['くっきりしたツヤ','柔らかな光','薄い膜と気泡','斜めの反射','厚いガラスの縁','マット'][k]
+  section.querySelector('.modeName').textContent=kids?'無色透明':'通常ブロック'
+  section.querySelector('span').textContent=['くっきりしたツヤ','柔らかな光','薄い膜と気泡','くっきりしたツヤ','柔らかな光','マット'][k]
   freeze.hidden=true;glass.hidden=true
  }
  const caption=section.querySelector('span').textContent
@@ -172,13 +172,27 @@ if(glassLab){
  const main=document.querySelector('main')
  main.classList.add('glassLab')
  document.querySelector('h1').textContent='透明ブロック比較'
- document.querySelector('.labels').innerHTML='<div>従来の色付き</div><div>無色透明</div>'
+ document.querySelector('.labels').innerHTML='<div>通常ブロック</div><div>無色透明</div>'
  const drop=document.querySelector('#iceAll'),bg=document.querySelector('#resetAll')
  drop.textContent='一斉に落下'
  drop.onclick=()=>samples.forEach(startDrop)
  bg.textContent='暗い背景に'
  bg.onclick=()=>{bg.textContent=main.classList.toggle('dark')?'明るい背景に':'暗い背景に'}
- for(const row of samples)row.mode(false,true)
+ const toggle=document.createElement('button')
+ toggle.textContent='左を色付き透明に'
+ toggle.onclick=()=>{
+  const tinted=!samples[0].glass
+  const label=tinted?'色付き透明':'通常ブロック'
+  toggle.textContent=tinted?'左を通常に':'左を色付き透明に'
+  document.querySelector('.labels').firstChild.textContent=label
+  for(const row of samples)if(!row.kids){
+   startDrop(row);row.drop=null;row.mode(false,tinted)
+   rows.children[row.index*2].querySelector('.modeName').textContent=label
+  }
+ }
+ document.querySelector('footer').before(toggle)
+ toggle.style.cssText='background:#fffdf2;border:2px solid;border-radius:10px;padding:6px 20px;margin-bottom:8px'
+ for(const row of samples)row.mode(false,row.kids)
 }else if(compare){
  const bar=document.createElement('nav')
  bar.innerHTML='<button>従来の氷色</button><button>元の色・淡め</button><button>元の色・濃いめ</button>'
@@ -247,7 +261,6 @@ function draw(c,t,k,i,age,glass,kids){
   c.beginPath();for(const p of points)c.lineTo(...p)
   c.strokeStyle=color;c.lineWidth=w;c.lineCap='round';c.stroke()
  }
- const clearStyle=k
  const matte=k===5,variant=matte?4:k,soft=k>=3,deep=variant===4
  if(soft)k=deep&&!matte?1:0
  const pop=age-1240
@@ -314,45 +327,8 @@ function draw(c,t,k,i,age,glass,kids){
   path.lineTo(x,y-f*y*local*(1+t.y*y/(soft?2100:1400)))
  }
  path.closePath()
- if(transparent&&glassLab&&kids){
-  c.save()
-  c.shadowColor='#0003';c.shadowBlur=6;c.shadowOffsetY=5
-  const fill=c.createLinearGradient(0,-35,0,35)
-  const levels=[[.55,.04,.03,.24],[.48,.24,.12,.18],[.15,.01,0,.1],[.08,.03,.01,.13],[.42,.07,.06,.42],[.36,.31,.27,.22]][clearStyle]
-  levels.forEach((a,j)=>fill.addColorStop([0,.25,.72,1][j],'rgba(255,255,255,'+a+')'))
-  c.fillStyle=fill;c.fill(path);c.shadowColor='transparent'
-  c.strokeStyle='#22222280';c.lineWidth=2;c.stroke(path)
-  c.clip(path)
-  const rim=(x,y,w,color)=>{
-   c.save();c.scale(x,y);c.strokeStyle=color;c.lineWidth=w;c.stroke(path);c.restore()
-  }
-  if(clearStyle===0){
-   rim(.96,.91,2,'#ffffffbe')
-   oval(-25,-24,21,4,'#fffffff0',-.11);oval(-51,-13,3,6,'#fff',.4)
-   oval(33,25,17,2,'#fff',-.18)
-  }else if(clearStyle===1){
-   rim(.95,.87,7,'#ffffff5c')
-   oval(-28,-19,14,5,'#ffffffa0',-.2)
-  }else if(clearStyle===2){
-   rim(.97,.94,3,'#fff')
-   for(const [x,y,r] of [[35,-13,9],[17,-19,4],[-38,14,6],[-26,21,3]]){
-    oval(x,y,r,r,'#ffffff16');c.strokeStyle='#ffffffd9';c.lineWidth=1.6;c.stroke()
-    oval(x-r*.32,y-r*.42,r*.3,r*.18,'white',-.5)
-   }
-  }else if(clearStyle===3){
-   rim(.95,.89,1.7,'#fff')
-   c.transform(1,0,-.55,1,0,0)
-   c.fillStyle='#ffffff90';c.fillRect(-30,-36,16,72);c.fillRect(-9,-36,4,72)
-  }else if(clearStyle===4){
-   rim(.93,.82,9,'#0002');rim(.9,.78,3,'#fff')
-   oval(0,30,34,2,'#ffffffcf')
-  }else{
-   rim(.94,.86,6,'#ffffff30')
-   rim(.98,.97,3,'#0002')
-  }
-  c.restore();return
- }
- c.shadowColor='#12366645';c.shadowBlur=9;c.shadowOffsetY=8
+ const neutral=transparent&&glassLab&&kids
+ c.shadowColor=neutral?'#00000030':'#12366645';c.shadowBlur=9;c.shadowOffsetY=8
  const g=c.createLinearGradient(0,-35,0,35)
  const palette=kids?[
   blue?['#f5ffff','#bdecff',base,'#48aee7','#baffff']:['#fffafd','#ffd3e3',base,'#e571a2','#ffe4df'],
@@ -363,23 +339,29 @@ function draw(c,t,k,i,age,glass,kids){
  blue?['#89dfff','#419fff','#2179ee','#1761d5','#164cb0']:['#ffafbb','#ff7687','#f74661','#de254a','#bf1744'],
  blue?['#e8ffff','#3386ffd9','#0755dcef','#1632bce8','#56ecff']:['#fff6e1','#ff473dde','#e00b1bf2','#b60023ec','#ffb55d']
  ][k]
- palette.forEach((v,j)=>g.addColorStop([0,.18,.53,.86,1][j],v))
- if(transparent)c.globalAlpha=matte?.21:.14
+ // Keep the original surface geometry and highlight passes; only the pigment changes.
+ const clearStops=matte?['#ffffff66','#ffffff30','#ffffff1a','#00000028','#00000056']:[
+  ['#ffffffac','#ffffff55','#ffffff0c','#00000035','#ffffff9c'],
+  ['#ffffff86','#ffffff51','#ffffff31','#ffffff12','#0000002d'],
+  ['#ffffff9e','#ffffff24','#ffffff04','#ffffff16','#ffffff94']
+ ][k]
+ ;(neutral?clearStops:palette).forEach((v,j)=>g.addColorStop([0,.18,.53,.86,1][j],v))
+ if(transparent&&!neutral)c.globalAlpha=matte?.21:.14
  c.fillStyle=g;c.fill(path);c.shadowColor='transparent'
- c.globalAlpha=transparent?.55:1
+ c.globalAlpha=transparent&&!neutral?.55:1
  if(matte){
   c.save();c.clip(path)
   c.translate(0,-4);c.scale(.958,.91)
   const surface=c.createLinearGradient(0,-35,0,35)
-  surface.addColorStop(0,kids?(blue?"#c4f1ff":"#ffd7e7"):blue?'#69baff':'#ff8995')
-  surface.addColorStop(.45,kids?base:blue?'#3289eb':'#f64b62')
-  surface.addColorStop(1,kids?(blue?"#74c7ee":"#ef94b9"):blue?'#246bd0':'#da3154')
+  surface.addColorStop(0,neutral?'#ffffff65':kids?(blue?"#c4f1ff":"#ffd7e7"):blue?'#69baff':'#ff8995')
+  surface.addColorStop(.45,neutral?'#ffffff35':kids?base:blue?'#3289eb':'#f64b62')
+  surface.addColorStop(1,neutral?'#ffffff0e':kids?(blue?"#74c7ee":"#ef94b9"):blue?'#246bd0':'#da3154')
   c.fillStyle=surface
-  if(transparent){c.strokeStyle='#fff';c.lineWidth=3;c.stroke(path)}
+  if(transparent&&!neutral){c.strokeStyle='#fff';c.lineWidth=3;c.stroke(path)}
   else c.fill(path)
   c.restore()
  }
- c.strokeStyle=!kids&&k===2?blue?'#124cb8':'#b51425':edge;c.lineWidth=2;c.stroke(path)
+ c.strokeStyle=neutral?'#00000068':!kids&&k===2?blue?'#124cb8':'#b51425':edge;c.lineWidth=2;c.stroke(path)
  if(!matte){
   c.save();c.clip(path)
   c.scale(.94,.88);c.strokeStyle=k===2?white:'#ffffff63';c.lineWidth=1.6;c.stroke(path)
