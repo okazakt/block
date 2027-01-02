@@ -1,7 +1,8 @@
+import {drawJelly,pressure} from './jelly.mjs'
 import {storagePrefix} from './environment.mjs'
-import {drawGrowth,growthTime} from './growth.mjs'
+import {drawGrowth,growthTime,growthVisualTime} from './growth.mjs'
 import {fireTime,fireworks} from './fireworks.mjs'
-import {paintTheme,inks,palettes,scenery} from './appearance.mjs'
+import {iceTexture,paintTheme,inks,palettes,scenery} from './appearance.mjs'
 import {numberText} from './analytics.mjs'
 import {W,H,line,maxTileHeight} from './engine.mjs'
 
@@ -44,16 +45,17 @@ export function highlights(){
    const state=b===chosen?'chosen':b.frozen?'stone':b.glass?'glass':b.phase==='warning'?'warning':''
    const frozen=!!b.frozen,answer=b.el?.classList.contains('answer')
    let item=cache.get(b)
-   if(!item||item.x!==b.x||item.y!==b.y||item.state!==state||item.frozen!==frozen||item.answer!==answer){
+   if(!item||item.motion!==b.el?.gelMotion||item.x!==b.x||item.y!==b.y||item.state!==state||item.frozen!==frozen||item.answer!==answer){
     const el=b.el
     const verb=el?.firstElementChild?.querySelector('span')
     const annotation=verb?.textContent
-    const lines=item?.lines??(el?.lastElementChild?.tagName==='SMALL'?
-     [el.firstChild.textContent,el.lastElementChild.textContent]:(el?.textContent||b.v?.label||'').split('\n'))
+    const small=el?.querySelector?.('small')
+    const lines=item?.lines??(small?
+     [el.firstChild.textContent,small.textContent]:(el?.textContent||b.v?.label||'').split('\n'))
     const skin=item&&item.frozen===frozen?item.skin:
-     {classes:Array.from(el?.classList||[]).filter(c=>['jp','frozen','rare','glass','reviewWord','romaji','stacked','withReading'].includes(c)).join(' ')}
-    item={skin,frozen,answer,note:el?.lastElementChild?.tagName==='SMALL',x:b.x,y:b.y,w:b.w,h:b.h,lines,annotation,wrap:!!verb?.previousElementSibling,size:parseFloat(el?.style.fontSize)||16,
-     side:b.v?.lang,state,rare:b.rare}
+     {classes:Array.from(el?.classList||[]).filter(c=>['jp','frozen','rare','glass','thawed','reviewWord','romaji','stacked','withReading'].includes(c)).join(' ')}
+    item={skin,frozen,answer,note:!!small,motion:el?.gelMotion,x:b.x,y:b.y,w:b.w,h:b.h,lines,annotation,wrap:!!verb?.previousElementSibling,size:parseFloat(el?.style.fontSize)||16,
+     side:b.v?.lang??b.thawSide,state,rare:b.rare}
     cache.set(b,item)
    }
    return item
@@ -95,8 +97,8 @@ export function highlights(){
   touch(t,pos){
    if(pos.control==='skip')effects=effects.map(e=>e.growth?{...e,skipFace:true}:e)
    effects=[...effects.slice(1-effectLimit),{t,...pos,duration:420}]},
-  outcome(t,a,b,good,gained,combo=0,growth=null){
-   effects=[...effects.slice(1-effectLimit),{t,pair:[cache.get(a),cache.get(b)],good,gained,combo,growth,duration:Math.max(growth?growthTime:660,fireTime(combo))}]
+  outcome(t,a,b,good,gained,combo=0,growth=null,press=null){
+   effects=[...effects.slice(1-effectLimit),{t,press,pair:[cache.get(a),cache.get(b)],good,gained,combo,growth,duration:Math.max(growth?growthVisualTime:660,fireTime(combo))}]
   },
   finish(best){return {best,resultSound,...clips,ending:{t:last,frames:tail}}}}
 }
@@ -201,6 +203,7 @@ async function gameSprites(plan,kids,hud){
   if(!key)continue
   const el=document.createElement('div')
   el.className='tile '+key.classes
+  if(!b.frozen&&!b.rare)el.classList.add('jelly')
   el.style.height=b.h-2+'px'
   el.style.fontSize=b.size+'px'
   if(b.annotation){
@@ -359,34 +362,31 @@ function painter(canvas,kids,hud,sky=new Image()){
   panel(x,y,w,h,gold,'#ffae20')
   text(label,x+w/2,y+h/2-1,12,navy,w-12)
  }
- function tile(b,y){
+ function tile(b,y,time=0,press=null){
   const {x,w,h,state,side,lines}=b
+  const color=(hud.colors||palettes[+!!kids])[+!!side]
+  if(!b.frozen&&!b.rare){
+   drawJelly(ctx,x+1,y+1,w-2,h-2,side==null?'clear':color,press||b.motion,time,state==='glass')
+   if(state==='glass'&&!lines.some(Boolean))return
+  }
   if(sprite?.(ctx,b.skin,x+1,y+1)){
    if(state==='chosen'||state==='warning'||b.answer){
     ctx.beginPath();ctx.roundRect(x+2,y+2,w-4,h-4,10)
-    ctx.strokeStyle=b.answer?'#00ad72':state==='chosen'?'#ffdf30':'#ff7300'
+    ctx.strokeStyle=b.answer?'#00ad72':state==='chosen'?'#ffdf30':'#fff'
     ctx.lineWidth=4;ctx.stroke()
    }
    return
   }
-  const fill=b.frozen?'#6a7585':state==='glass'?'#b9e2ef99':b.rare?'#8895ae':
-   hud.colors?hud.colors[+!!side]:kids?(side?'#ffb9d4':'#9de3ff'):side?'#e83f56':'#237be3'
-  const edge=state==='chosen'?gold:state==='warning'?'#ff8700':b.frozen?'#45526a':side?'#902038':'#153874'
-  const pad=state==='chosen'?5:3
-  if(state==='glass'){
-   const g=ctx.createLinearGradient(x,y,x+w,y+h)
-   for(const [p,c] of [[0,'#fff9'],[.38,'#84bee744'],[.7,'#598fc566'],[1,'#e9fbffaa']])g.addColorStop(p,c)
-   box(x+2,y+2,w-4,h-4,g,9)
-   ctx.strokeStyle='#618ab4';ctx.lineWidth=2;ctx.stroke()
-   ctx.save();ctx.translate(x+11,y+11);ctx.rotate(-.35);box(0,0,12,6,'#fff9',3);ctx.restore()
-   if(!lines.some(Boolean))return
-  }else{
-   box(x+1,y+1,w-2,h-2,edge,10)
-   box(x+pad,y+pad,w-2*pad,h-2*pad,fill,7)
-   box(x+5,y+pad,w-10,3,'#ffffff52',2)
-   box(x+5,y+h-pad-4,w-10,4,'#0002',2)
+  if(b.frozen)ctx.drawImage(iceTexture(),x+1,y+1,w-2,h-2)
+  else if(b.rare){
+   box(x+1,y+1,w-2,h-2,side?'#902038':'#153874',10)
+   box(x+3,y+3,w-6,h-6,'#cbd9ed',8)
   }
-  const ink=state==='glass'?navy:b.frozen?'white':b.rare?'#101e37':inkColors?inkColors[+!!side]:kids?navy:'white'
+  if(state==='chosen'||state==='warning'){
+   ctx.beginPath();ctx.roundRect(x+2,y+2,w-4,h-4,10)
+   ctx.strokeStyle=state==='chosen'?gold:'#fff';ctx.lineWidth=4;ctx.stroke()
+  }
+  const ink=state==='glass'||b.frozen?navy:b.rare?'#101e37':inkColors?inkColors[+!!side]:kids?navy:'white'
   if(b.annotation){
    const main=lines[0].slice(0,-b.annotation.length)
    if(b.wrap){
@@ -522,9 +522,15 @@ function painter(canvas,kids,hud,sky=new Image()){
   box(0,-4,W*f.gauge,4,gold,0)
   if(f.critical)text('DANGER!',f.tiles.at(-1)?.x>130?62:293,-40,15)
   for(let x=0;x<W;x+=12)box(x,line,6,2,'#dc3854',0)
-  for(const e of f.effects)if(e.growth&&!e.skipFace)drawGrowth(ctx,e.pair,e.growth,t-e.t,hud.colors||palettes[+!!kids])
+  for(const e of f.effects)if(e.growth&&!e.skipFace){
+   const age=t-e.t,delay=e.press?.ms||0
+   if(age<delay){
+    tile(e.pair[0],e.pair[0].y,t)
+    tile(e.pair[1],e.pair[1].y,t,pressure(age,Math.max(0,age-105),e.press.solo))
+   }else drawGrowth(ctx,e.pair,e.growth,age>=growthTime?age:(age-delay)*growthTime/(growthTime-delay),hud.colors||palettes[+!!kids])
+  }
   for(const [i,b] of f.tiles.entries()){
-   tile(b,movieY(b,i,f,next,t))
+   tile(b,movieY(b,i,f,next,t),t)
   }
   for(const e of f.effects)if(e.pair)effect(e,t)
   ctx.restore()

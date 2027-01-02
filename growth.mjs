@@ -1,3 +1,4 @@
+import {drawJelly} from './jelly.mjs'
 import {similar} from './variation.mjs'
 // Seconds required to advance from each level.
 const intervals=[0,20,60,180,360,900,1800,3600,10800,32400,86400,259200,604800,1209600,2592000]
@@ -48,9 +49,29 @@ export function growthStep(row,now,retry=false,weight=1){
  return {lv,from,to,level,percent:up?0:to,carry:up||lv===15?0:Math.max(0,raw-gain)}
 }
 export const growthTime=1240
+export const growthVisualTime=growthTime+510
+function popJelly(g,u,side,color){
+ const tone=({'#237be3':'#008aff','#e94058':'#ff3863','#9de3ff':'#64c8f5','#ffb9d4':'#ff93bc'})[color]||color
+ function oval(x,y,a,b,fill){
+  g.beginPath();g.ellipse(x,y,a,b,0,0,Math.PI*2)
+  g.fillStyle=fill;g.fill()
+ }
+ g.globalAlpha=(1-u)**2
+ oval(0,0,61+31*u,37+36*u,'#ffffff77')
+ g.lineWidth=4*(1-u);g.strokeStyle='#fff';g.stroke()
+ g.globalAlpha=1-u*u
+ for(let j=0;j<15;j++){
+  const a=2*Math.PI*j/15+side*.26,d=(1-(1-u)**4)*(.58+.42*Math.sin(j*71)**2)
+  const x=Math.cos(a)*(31+59*d),y=Math.sin(a)*(18+57*d)+25*u*u
+  const r=(1-u*.75)*(2+j%5)
+  oval(x,y,r,r,tone+'ba')
+  g.lineWidth=1;g.strokeStyle=tone;g.stroke()
+  oval(x-r*.3,y-r*.4,r*.32,r*.24,'#fff')
+ }
+}
 const ink='#15295a',gold='#ffdb30',clamp=x=>Math.min(1,Math.max(0,x)),ease=x=>1-(1-clamp(x))**3
 export function drawGrowth(g,pair,step,ms,colors){
- if(!step||ms<0||ms>=growthTime)return
+ if(!step||ms<0||ms>=growthVisualTime)return
  const {lv,from,to}=step,t=ms/1000,stage=lv
  function box(x,y,w,h,r,c){
   g.beginPath();g.roundRect(x,y,w,h,r);g.fillStyle=c;g.fill()
@@ -60,12 +81,22 @@ export function drawGrowth(g,pair,step,ms,colors){
  const progress=Math.round(from+(to-from)*ease(t/.43))
  const up=lv<15&&to===100&&t>=.43
  g.save()
- g.globalAlpha=clamp((1.24-t)/.18)
  g.translate(b.x+b.w/2,b.y+b.h/2)
+ if(ms>=growthTime){
+  g.scale(w/122,h/70)
+  popJelly(g,(ms-growthTime)/510,j,b.rare?'#abc2dc':colors[j])
+  g.restore()
+  continue
+ }
+ const inflate=clamp((ms-growthTime+105)/105)**2
+ g.scale(1+inflate*.15,1+inflate*.26)
+ if(!b.rare)drawJelly(g,-w/2,-h/2,w,h,colors[j])
+ else{
  box(-w/2,-h/2,w,h,10,j?'#902038':'#153874')
  box(-w/2+2,-h/2+2,w-4,h-4,8,b.rare?'#cbd9ed':colors[j])
  box(-w/2+6,-h/2+2,w-12,3,2,'#ffffff59')
  box(-w/2+6,h/2-6,w-12,4,2,'#0002')
+ }
  g.scale(1,Math.min(1,(h-3)/40))
 
  if(t<.74){

@@ -1,5 +1,6 @@
+import {drawJelly,settleMs,pressure,contact} from './jelly.mjs'
 import {rotation,recordContrast} from './variation.mjs'
-import {adaptivePool,drawsLeft,wardrobe,drawPart,ownsPart,baseLook,pairLooks,randomCostume,costume,goals,rarities,partRank,rewardState,bestLevel,courseBadge,memoryState,memoryList,studyPool,nextReview,flagMiss,dueWord,recallWeight,growthStep,growthTime,drawGrowth} from './growth.mjs'
+import {adaptivePool,drawsLeft,wardrobe,drawPart,ownsPart,baseLook,pairLooks,randomCostume,costume,goals,rarities,partRank,rewardState,bestLevel,courseBadge,memoryState,memoryList,studyPool,nextReview,flagMiss,dueWord,recallWeight,growthStep,growthTime,growthVisualTime,drawGrowth} from './growth.mjs'
 import {fireTime,fireworks} from './fireworks.mjs'
 import {preview as testEnvironment,storagePrefix} from './environment.mjs'
 import {appearance,appearancePanel,paintTheme} from './appearance.mjs'
@@ -574,7 +575,16 @@ function settings(){
   popup(look.textContent,'<div id="looks"></div>',{'戻る':settings})
   appearancePanel($('looks'),child||enKids,wording)
  }
- manage.before(audioSettings,look)
+ const touch=document.createElement('button')
+ touch.id='touchSettings'
+ function touchLabel(){
+  touch.textContent=wording(child?'おしたとき':'押したときの動き','Block press','블록 누르기')+'　'+
+   (data.soloPress?wording(child?'ひとつだけ':'本体だけ','Pressed only','해당 블록만'):wording(child?'つよめ':'強め','Strong','강하게'))
+  touch.setAttribute('aria-pressed',String(!data.soloPress))
+ }
+ touchLabel()
+ touch.onclick=()=>{data.soloPress=!data.soloPress;touchLabel();save()}
+ manage.before(audioSettings,look,touch)
  audioSettings.onclick=()=>{
   let stop
   popup(audioSettings.textContent,'<div id="audioPanel"></div>',{'戻る':()=>{
@@ -1516,7 +1526,7 @@ skip.onclick=()=>{
  replay?.touch(elapsed,{control:'skip'})
  if(supports.length){
   endHolds(Infinity)
-  for(const burst of bursts)burst.growth=null
+  for(const burst of bursts){finishPress(burst);burst.growth=null}
   meters.remove()
   step(blocks,0,0)
   aim()
@@ -1556,12 +1566,24 @@ function spawn(skipped=false){
  if(skipped&&beginnerState&&!lesson)beginnerSkip(beginnerState,elapsed)
  next=1-b.v.lang;reserve();save();return true
 }
-function makeGlass({w,h,x,y,rest=false}){
+// Glass absorbs the tap without entering selection or assisted hit testing.
+function bindGlassPress(tile){
+ tile.el.onclick=null
+ tile.el.onpointerdown=e=>{
+  if(!e.isPrimary||e.button!==0)return
+  e.stopPropagation()
+  if(active&&!reviewing&&!modal.open)indentTile(tile,e)
+ }
+}
+function makeGlass({w,h,x,y,rest=false,thawSide}){
  const el=document.createElement('div')
  el.className='tile glass'
+ if(thawSide!=null)el.classList.add('thawed',thawSide?'jp':'front')
  el.style.width=w-2+'px';el.style.height=h-2+'px'
  el.setAttribute('aria-label',(en?(ko?'유리 블록':'Glass tile'):'透明ブロック'))
- return {glass:true,w,h,x,y,rest,el}
+ const tile={glass:true,w,h,x,y,rest,el,thawSide}
+ bindGlassPress(tile)
+ return tile
 }
 function glassBlock(shape){
  const tile=makeGlass(shape)
@@ -1599,12 +1621,14 @@ function transformStones(tiles){
  blocks=blocks.filter(t=>!tiles.includes(t))
  for(const t of tiles){
   practice?.expired(t.v,sequence)
-  const glass=glassBlock(t)
+  const glass=glassBlock({...t,thawSide:t.v.lang})
   // A distinct replay tile keeps earlier frozen frames intact.
   frozenReviews.set(glass,{...t,glass:true,frozen:false,rare:false})
   glass.el.style.visibility='hidden'
   t.el.classList.remove('frozen','rare','warning','bad')
-  t.el.classList.add('glass','reviewWord')
+  t.el.classList.add('glass','thawed','reviewWord')
+  bindGlassPress(frozenReviews.get(glass))
+  paintSurface(frozenReviews.get(glass))
   supports.push({x:t.x,y:t.y,w:t.w,h:t.h,until:elapsed+growthTime,glass})
  }
  if(!preview)reserve()
@@ -1916,6 +1940,42 @@ document.addEventListener('pointerdown',e=>{
   recordFrame(true)
  }
 })
+// Keep the translated hit box, word and selection outline stationary.
+// Only the painted face indents, including while the tile is falling.
+const pressEffects=new Map()
+function indentTile(tile,event){
+ if(reducedMotion.matches)return
+ const el=tile.el
+ pressEffects.get(el)?.cleanup()
+ const controller=new AbortController()
+ const press={tile,start:performance.now(),end:Infinity,cleanup(){
+  controller.abort()
+  pressEffects.delete(el)
+ }}
+ function release(e){
+  if(e.pointerId!=null&&e.pointerId!==event.pointerId)return
+  controller.abort()
+  press.end=Math.max(press.start+105,performance.now())
+ }
+ release.point={solo:!!data.soloPress}
+ pressEffects.set(el,press)
+ for(const name of ['pointerup','pointercancel','blur'])window.addEventListener(name,release,{capture:true,signal:controller.signal})
+ return release
+}
+function pressMotion(b){
+ if(!pressEffects.size||reducedMotion.matches)return null
+ const now=performance.now()
+ let neighbor=null
+ for(const p of pressEffects.values()){
+  const age=now-p.start,release=Math.max(0,now-p.end)
+  const own=pressure(age,release,data.soloPress)
+  if(p.tile===b)return own
+  if(!data.soloPress&&b!==preview&&p.tile!==preview){
+   neighbor=contact(b,p.tile,own.depth,age,release)||neighbor
+  }
+ }
+ return neighbor
+}
 function select(b,event){
  if(lesson&&!lesson.tiles.includes(b))return
  if(reviewing)return reveal(b)
@@ -1926,6 +1986,7 @@ function select(b,event){
  }
  recordFrame(true)
  const a=chosen
+ const releasePress=event&&!b.rare&&!b.frozen&&indentTile(b,event)
  clear()
  if(a===b){sound.cue('cancel');recordFrame(true);return}
  if(!a||a.v.lang===b.v.lang||!!a.frozen!==!!b.frozen){
@@ -1993,13 +2054,24 @@ function select(b,event){
    writer.mark(check.word)
   }
  }
- replay?.outcome(elapsed,a,b,good,gained,celebrate?combo:0,celebrate?growth:null)
+ replay?.outcome(elapsed,a,b,good,gained,celebrate?combo:0,celebrate?growth:null,celebrate&&releasePress?{...releasePress.point,ms:matchPressMs}:null)
+ // Commit the match immediately, retaining only its inert visuals for the press.
+ const showPress=celebrate&&releasePress
  if(celebrate){
   if(!sparks.isConnected){bursts=[];field.append(sparks)}
   const rect=({x,y,w,h,v,rare})=>({x,y,w,h,side:v.lang,rare})
   if(growth&&!meters.isConnected)rail.after(meters)
   const pair=[rect(a),rect(b)]
-  bursts.push({growth,pair,combo,start:elapsed})
+  const burst={growth,pair,combo,start:elapsed,pressMs:showPress?matchPressMs:0}
+  if(showPress){
+   releasePress(event)
+   burst.faces=[a.el,b.el]
+   for(const el of burst.faces){
+    el.style.pointerEvents='none'
+    el.classList.remove('warning','answer')
+   }
+  }
+  bursts.push(burst)
   if(growth)for(const tile of pair)if(tile.y>=0)supports.push({...tile,until:elapsed+growthTime})
   if(bursts.length>6)bursts.shift()
  }
@@ -2064,7 +2136,7 @@ function select(b,event){
   }
   blocks=blocks.filter(t=>t!==a&&t!==b)
   for(const t of [a,b]){
-   t.el.remove()
+   if(!showPress)t.el.remove()
    if(retry)continue
    if(hinted){
     t.s.hinted=(t.s.hinted||0)+1
@@ -2200,8 +2272,8 @@ function boardInfo(){
   const frame=$('frame')
   frame.style.setProperty('--pulse',chosen.period+'ms')
   if(frameWarning!==chosen){
-   const pulse=chosen.el.getAnimations?.().find(a=>a.animationName==='warningPulse')
-   const border=frame.getAnimations?.({subtree:true}).find(a=>a.effect.pseudoElement==='::after'&&a.animationName==='warningPulse')
+   const pulse=chosen.el.getAnimations?.({subtree:true}).find(a=>a.animationName==='warningPulse')
+   const border=frame.getAnimations?.({subtree:true}).find(a=>a.effect.target===frame&&a.effect.pseudoElement==='::after'&&a.animationName==='warningPulse')
    if(border&&pulse?.startTime!=null)border.startTime=pulse.startTime
   }
  }
@@ -2224,14 +2296,73 @@ sparks.setAttribute('aria-hidden','true')
 const meters=sparks.cloneNode()
 meters.style.zIndex='auto'
 let gainTimer,bursts=[],supports=[]
+const matchPressMs=220
+function finishPress(burst){
+ if(!burst.faces)return
+ for(const el of burst.faces){
+  pressEffects.get(el)?.cleanup()
+  el.remove()
+ }
+ burst.faces=null
+}
+// An independent, non-interactive layer keeps hit boxes and text fixed.
+const surfaces=new WeakMap()
+function paintSurface(b,speed=0){
+ const el=b.el
+ if(b.rare||b.frozen)return
+ let surface=surfaces.get(el)
+ if(!surface){
+  const canvas=document.createElement('canvas')
+  const pad=Math.ceil(b.w*.13)
+  canvas.width=(b.w+2*pad)*2;canvas.height=b.h*2
+  canvas.style.left=(-3-pad)+'px'
+  canvas.style.width='calc(100% + '+(6+2*pad)+'px)'
+  canvas.className='gel'
+  canvas.setAttribute('aria-hidden','true')
+  const g=canvas.getContext('2d')
+  g.scale(2,2)
+  el.append(canvas);el.classList.add('jelly')
+  g.translate(pad,0)
+  surface={g,pad}
+  surfaces.set(el,surface)
+ }
+ const strength=Math.max(b.glass?.45:0,Math.min(1,(speed-80)/240))
+ const prev=surface.base
+ let motion=prev
+ if(reducedMotion.matches)motion=null
+ else if(!b.rest&&speed){
+  if(prev?.air!==strength)motion={air:strength}
+ }else if(prev?.air!=null)motion={land:elapsed,force:.65+.35*prev.air}
+ else if(prev?.land!=null&&elapsed-prev.land>=settleMs)motion=null
+ surface.base=motion
+ const old=el.gelMotion
+ motion=pressMotion(b)||motion
+ el.gelMotion=motion
+ const side=b.v?.lang??b.thawSide
+ const color=side==null?'clear':currentLook.colors[+side]
+ if(surface.color===color&&surface.glass===b.glass&&motion===old&&motion?.land==null)return
+ surface.color=color;surface.glass=b.glass
+ const {g}=surface
+ g.clearRect(-surface.pad,0,b.w+2*surface.pad,b.h)
+ drawJelly(g,1,1,b.w-2,b.h-2,color,motion,elapsed,b.glass)
+}
 function render(){
+ for(const p of pressEffects.values()){
+  if(!p.tile.el.isConnected||performance.now()-p.end>=260)p.cleanup()
+  else if(p.tile.el.style.pointerEvents==='none')paintSurface(p.tile)
+ }
  if(bursts.length){
-  bursts=bursts.filter(e=>sparks.isConnected&&elapsed>=e.start&&elapsed-e.start<Math.max(e.growth?growthTime:0,fireTime(e.combo)))
+  for(const e of bursts)if(elapsed-e.start>=matchPressMs||!sparks.isConnected||elapsed<e.start)finishPress(e)
+  bursts=bursts.filter(e=>sparks.isConnected&&elapsed>=e.start&&elapsed-e.start<Math.max(e.growth?growthVisualTime:0,fireTime(e.combo)))
   if(meters.isConnected){
    const g=meters.getContext('2d')
    g.setTransform(2,0,0,2,0,156)
    g.clearRect(0,-78,W,H+78)
-   for(const e of bursts)drawGrowth(g,e.pair,e.growth,elapsed-e.start,currentLook.colors)
+   for(const e of bursts)if(!e.faces){
+    // Fit the complete meter and face sequence into the existing hold.
+    const ms=elapsed-e.start>=growthTime?elapsed-e.start:(elapsed-e.start-e.pressMs)*growthTime/(growthTime-e.pressMs)
+    drawGrowth(g,e.pair,e.growth,ms,currentLook.colors)
+   }
    if(!bursts.length)meters.remove()
   }
   const ctx=sparks.getContext('2d')
@@ -2240,14 +2371,18 @@ function render(){
   for(const e of bursts)fireworks(ctx,e.pair,e.combo,elapsed-e.start)
   if(!bursts.length)sparks.remove()
  }
- if(active)recordFrame()
+ for(const review of frozenReviews.values())paintSurface(review)
+ if(preview)paintSurface(preview)
  boardInfo()
  updateGauge()
+ let fallSpeed
  for(const b of blocks){
+  paintSurface(b,b.rest?0:(fallSpeed??=currentPace().speed))
   if(b.drawY===b.y&&b.drawX===b.x)continue
   b.drawX=b.x;b.drawY=b.y
   b.el.style.transform='translate('+(b.x+1)+'px,'+(b.y+1)+'px)'
  }
+ if(active)recordFrame()
  showText('speed',ui('正解'))
  showText('score',points)
  showText('count',ok)
