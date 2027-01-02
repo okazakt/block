@@ -1,0 +1,79 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><title>TEST | PAIR WORDS ・ 光沢と文字</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(#a9ddff,#edfcff);color:#15295a;font:bold 14px system-ui;text-align:center;min-height:100svh}
+main{max-width:510px;margin:auto;padding:0 6px 22px}
+header{position:sticky;top:0;z-index:2;background:#a9ddff;padding:10px 0 12px}
+h1{font-size:19px;margin:0 0 8px}button{font:inherit;font-size:13px;border:2px solid #15295a;border-radius:12px;padding:7px 11px;color:inherit;background:#fffdf4;box-shadow:0 3px #15295a;cursor:pointer}
+button[aria-pressed=true]{background:#21437e;color:white}
+section{margin:6px 0 10px;border:2px solid #254477;border-radius:15px;background:#fffdf4;overflow:hidden;box-shadow:0 3px #254477}
+h2{font-size:14px;margin:5px}article{padding:5px 0;background:radial-gradient(#22559820 1px,transparent 1px) 0 0/17px 17px,#dff6ff}
+.row{display:flex;align-items:end;justify-content:center}
+.grid{width:360px;transform-origin:top left}
+.tile{display:grid;place-content:center;position:relative;isolation:isolate;white-space:pre;padding-bottom:3px;font:bold 16px/20px Arial,sans-serif;text-shadow:0 1px #10326888}
+canvas{position:absolute;inset:0;z-index:-1;width:100%;height:100%}
+footer{font-size:12px;margin:15px}
+</style>
+<main><header><h1>光沢と文字の読みやすさ</h1>
+<button aria-pressed="true">青・赤</button> <button>水色・ピンク</button> <button>黄・黄緑</button></header>
+<div id="samples"></div><footer>プレイ時と同じ縮尺　／　v1.53.69.t</footer></main>
+<script type="module">
+import {drawJelly} from './jelly.mjs'
+const palettes=[['#237be3','#e94058'],['#9de3ff','#ffb9d4'],['#ffe367','#b2ed63']]
+const titles=['現行','A　文字に細い縁取り','B　文字の周りだけ光沢を弱める','C　反射をブロックの端に寄せる','複合　縁取り ＋ 光沢の調整 ＋ 配置変更']
+const words=[['あふれ返\nる様子','federal','押し寄せる\n大量の物','交流する'],['investment','パンケーキ','secondary','ask']]
+const font='bold 16px Arial,sans-serif'
+const measure=document.createElement('canvas').getContext('2d')
+measure.font=font
+function block(label,mode,palette){
+ const lines=label.split('\n'),side=Number(!/^[a-z]/.test(label))
+ const color=palettes[palette][side],w=Math.max(52,Math.ceil(Math.max(...lines.map(l=>measure.measureText(l).width)))+20),h=lines.length===1?46:66
+ const el=document.createElement('div')
+ el.className='tile';el.textContent=label
+ Object.assign(el.style,{width:w+'px',height:h+'px',color:palette?'#15295a':'white'})
+ if(mode===1||mode===4){
+  const edge=palette?'#ffffffdd':side?'#a20f41':'#084e99'
+  el.style.textShadow=Array.from({length:12},(_,i)=>Math.cos(i*Math.PI/6)*.82+'px '+Math.sin(i*Math.PI/6)*.82+'px 0 '+edge).join(',')+',0 1px #10326888'
+ }
+ const c=document.createElement('canvas')
+ c.width=w*2;c.height=h*2;el.append(c)
+ const g=c.getContext('2d')
+ g.scale(2,2)
+ drawJelly(g,1,1,w-2,h-2,color,mode>=3?{gloss:'rim'}:null)
+ if(mode===2||mode===4){
+  // Tint the reflections through a soft mask following the actual glyphs.
+  const mask=c.cloneNode(),m=mask.getContext('2d')
+  m.scale(2,2);m.font=font;m.textAlign='center';m.textBaseline='middle'
+  m.fillStyle=color;m.shadowColor=color;m.shadowBlur=5
+  lines.forEach((line,i)=>{
+   const y=h/2-1.5+(i-(lines.length-1)/2)*20
+   for(let k=0;k<4;k++)m.fillText(line,w/2,y)
+  })
+  g.globalAlpha=.88;g.drawImage(mask,0,0,w,h)
+ }
+ return el
+}
+function resize(){
+ const scale=Math.max(.1,Math.min((document.documentElement.clientWidth-24)/360,(document.documentElement.clientHeight-159)/728,1.32))
+ for(const grid of document.querySelectorAll('.grid')){
+  grid.style.transform='scale('+scale+')'
+  Object.assign(grid.parentElement.style,{width:360*scale+'px',height:112*scale+'px',margin:'auto'})
+ }
+}
+const buttons=document.querySelectorAll('button')
+function show(p){
+ buttons.forEach((b,i)=>b.setAttribute('aria-pressed',p===i))
+ document.querySelector('#samples').replaceChildren(...titles.map((title,i)=>{
+  const card=document.createElement('section')
+  card.innerHTML='<h2>'+title+'</h2><article><div><div class="grid"></div></div></article>'
+  for(const line of words){
+   const row=document.createElement('div');row.className='row'
+   row.append(...line.map(label=>block(label,i,p)));card.querySelector('.grid').append(row)
+  }
+  return card
+ }))
+ resize()
+}
+buttons.forEach((b,i)=>b.onclick=()=>show(i))
+window.onresize=resize;show(0)
+</script></html>
