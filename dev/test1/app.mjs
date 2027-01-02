@@ -1566,13 +1566,24 @@ function spawn(skipped=false){
  if(skipped&&beginnerState&&!lesson)beginnerSkip(beginnerState,elapsed)
  next=1-b.v.lang;reserve();save();return true
 }
+// Glass absorbs the tap without entering selection or assisted hit testing.
+function bindGlassPress(tile){
+ tile.el.onclick=null
+ tile.el.onpointerdown=e=>{
+  if(!e.isPrimary||e.button!==0)return
+  e.stopPropagation()
+  if(active&&!reviewing&&!modal.open)indentTile(tile,e)
+ }
+}
 function makeGlass({w,h,x,y,rest=false,thawSide}){
  const el=document.createElement('div')
  el.className='tile glass'
  if(thawSide!=null)el.classList.add('thawed',thawSide?'jp':'front')
  el.style.width=w-2+'px';el.style.height=h-2+'px'
  el.setAttribute('aria-label',(en?(ko?'유리 블록':'Glass tile'):'透明ブロック'))
- return {glass:true,w,h,x,y,rest,el,thawSide}
+ const tile={glass:true,w,h,x,y,rest,el,thawSide}
+ bindGlassPress(tile)
+ return tile
 }
 function glassBlock(shape){
  const tile=makeGlass(shape)
@@ -1616,6 +1627,7 @@ function transformStones(tiles){
   glass.el.style.visibility='hidden'
   t.el.classList.remove('frozen','rare','warning','bad')
   t.el.classList.add('glass','thawed','reviewWord')
+  bindGlassPress(frozenReviews.get(glass))
   paintSurface(frozenReviews.get(glass))
   supports.push({x:t.x,y:t.y,w:t.w,h:t.h,until:elapsed+growthTime,glass})
  }
@@ -2359,6 +2371,7 @@ function render(){
   for(const e of bursts)fireworks(ctx,e.pair,e.combo,elapsed-e.start)
   if(!bursts.length)sparks.remove()
  }
+ for(const review of frozenReviews.values())paintSurface(review)
  if(preview)paintSurface(preview)
  boardInfo()
  updateGauge()
