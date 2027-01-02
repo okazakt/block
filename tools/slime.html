@@ -36,21 +36,22 @@ article{margin:10px 0 12px;background:radial-gradient(#5284ab40 1px,transparent 
 <p>「凍結」で霜が広がり、氷になります。<br>左右をタップして、氷を溶かしてみよう。</p>
 <nav><button id="iceAll">❄ 6案を一緒に凍らせる</button><button id="resetAll">通常に戻す</button></nav><div id="rows"></div>
 <footer><button id="play">▶　6案を同時に再生</button><button id="slow" aria-pressed="false">ゆっくり</button></footer>
-<aside>v1.53.51.t</aside>
+<aside>v1.53.52.t</aside>
 </main>
 <script>
 const clamp=x=>Math.max(0,Math.min(1,x)), tau=2*Math.PI
 let clock=0,last=performance.now(),speed=1
-const lab=location.hash==='#ice'
-const names=lab?['クリアアイス','丸い氷の粒','氷の奥の文字','厚い天然氷']:['クリアゼリー','もちもちスライム','シャボンジェル','ぷっちんゼリー','むにゅっとグミ','マットグミ']
-const descriptions=['従来のA案','小さな凹凸','深い透明層','凹凸＋奥行き']
+const volume=location.hash==='#cube'
+const lab=volume||location.hash==='#ice'
+const names=volume?['従来の氷','丸い起伏','細かな氷粒','大きな起伏']:lab?['クリアアイス','丸い氷の粒','氷の奥の文字','厚い天然氷']:['クリアゼリー','もちもちスライム','シャボンジェル','ぷっちんゼリー','むにゅっとグミ','マットグミ']
+const descriptions=volume?['比較用','浅めの凹凸','粒状の凹凸','厚い氷の塊']:['従来のA案','小さな凹凸','深い透明層','凹凸＋奥行き']
 const samples=names.map((name,index)=>{
  const k=lab?0:index
 
  const section=document.createElement('section')
  section.innerHTML='<header><b>'+ 'ABCDEF'[k]+'</b>'+name+'<span>'+['つやつや・軽い反動','深いへこみ・大きな揺れ','透ける膜・泡の飛沫','指先でへこむ・瞬間破裂','深く沈む・大粒の飛沫','厚みのあるマット仕上げ'][k]+'</span></header><article><canvas width="1200" height="580"></canvas><button aria-label="bubble"></button><button aria-label="あわ"></button></article>'
  if(lab){
-  section.querySelector('b').textContent=['A','A2','A3','A4'][index]
+  section.querySelector('b').textContent=(volume?['A','A5','A6','A7']:['A','A2','A3','A4'])[index]
   section.querySelector('span').textContent=descriptions[index]
  }
  document.querySelector('#rows').append(section)
@@ -111,7 +112,7 @@ for(const id of ['iceAll','resetAll']){
  }
 }
 if(lab){
- document.querySelector('h1').textContent='クリアアイス比較'
+ document.querySelector('h1').textContent=volume?'立体氷の比較':'クリアアイス比較'
  document.querySelector('#iceAll').textContent='❄ 4案を再凍結'
  document.querySelector('#play').textContent='▶ 4案を同時に再生'
  document.querySelector('#iceAll').parentNode.append(document.querySelector('#slow'))
@@ -313,6 +314,86 @@ function falling(c,k,ms){
  c.restore()
  c.translate(0,y);c.scale(1+.53*squash,1-squash)
 }
+// Generate height and light maps for the three exposed faces once per style.
+const reliefMaps=new Map()
+function relief(style,face){
+ const key=style*3+face
+ if(reliefMaps.has(key))return reliefMaps.get(key)
+ const canvas=document.createElement('canvas')
+ const w=canvas.width=face===2?96:240,h=canvas.height=face===1?96:136
+ const ctx=canvas.getContext('2d'),pixels=ctx.createImageData(w,h)
+ const field=new Float32Array(w*h)
+ const scale=[0,23,14,30][style],power=[0,4,3.7,7.2][style]
+ const random=n=>Math.abs((Math.sin(n*78.123+face*51+style*8)*43758.5453)%1)
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+  const u=x/(2*scale),v=y/(2*scale)
+  let d=5
+  for(let j=Math.floor(v)-1;j<=Math.floor(v)+1;j++)
+   for(let l=Math.floor(u)-1;l<=Math.floor(u)+1;l++){
+    const id=l+17*j
+    const a=u-l-.12-.76*random(id),b=v-j-.12-.76*random(id+124)
+    d=Math.min(d,a*a+b*b+.09*random(id+53))
+   }
+  field[y*w+x]=power*Math.exp(-d*3.5)
+ }
+ for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){
+  const p=x+y*w,q=p*4
+  const dx=field[p+1]-field[p-1],dy=field[p+w]-field[p-w]
+  const light=(.46*dx+.74*dy+.46)/Math.hypot(1,dx,dy)
+  const gloss=Math.pow(clamp(light*1.06),9)
+  const bright=light>.42
+  pixels.data.set(bright?[239,255,255,255*clamp((light-.42)*.75+gloss*.65)]:[2,72,166,210*clamp(.42-light)],q)
+ }
+ ctx.putImageData(pixels,0,0);reliefMaps.set(key,canvas)
+ return canvas
+}
+function frozenCube(c,style,v,i){
+ const depth=[0,21,25,29][style],rise=depth*.76
+ c.save();c.translate(-depth/2,rise/2)
+ c.lineJoin='round'
+ function face(id,w,h,colors){
+  const outline=new Path2D()
+  const bump=[0,1.7,2.5,3.8][style]*v
+  for(let side=0;side<4;side++){
+   const len=side%2?h:w,n=Math.round(len/(style===2?10:18))
+   const xy=(a,b)=>[[a,b],[w-b,a],[w-a,h-b],[b,h-a]][side]
+   if(!side)outline.moveTo(6,0)
+   for(let j=0;j<n;j++){
+    const a=6+j*(len-12)/n,d=(len-12)/n
+    const rise=-bump*(.65+.35*Math.sin(j*11+side*7+id))
+    outline.bezierCurveTo(...xy(a+d*.28,rise),...xy(a+d*.67,rise),...xy(a+d,0))
+   }
+   outline.quadraticCurveTo(...xy(len,0),...xy(len,6))
+  }
+  outline.closePath()
+  const g=c.createLinearGradient(0,0,id===2?w:0,h)
+  colors.forEach((color,j)=>g.addColorStop(j/(colors.length-1),color))
+  c.strokeStyle='#246eab';c.lineWidth=3;c.stroke(outline)
+  c.fillStyle=g;c.fill(outline)
+  c.save();c.clip(outline)
+  if(!id){
+   c.textAlign='center';c.textBaseline='middle';c.font='bold 22px system-ui'
+   c.fillStyle='#fff9';c.fillText(i?'あわ':'bubble',w/2,h/2+2)
+   c.fillStyle='#073566';c.fillText(i?'あわ':'bubble',w/2,h/2)
+  }
+  c.globalAlpha*=v
+  c.drawImage(relief(style,id),0,0,w,h)
+  if(!id){
+   c.fillStyle='#ffffff2b'
+   c.transform(1,0,-.52,1,0,0)
+   for(const x of [38,52,101])c.fillRect(x,0,x===52?3:10,h)
+  }
+  c.restore()
+  c.lineWidth=2;c.strokeStyle='#dcffffca';c.stroke(outline)
+ }
+ c.save();c.translate(-56,-29);c.transform(1,0,-depth/48,rise/48,depth,-rise)
+ face(1,112,50,['#73c5ec','#e5ffff','#97e5ff']);c.restore()
+ c.save();c.translate(53,-29);c.transform(depth/48,-rise/48,0,1,0,0)
+ face(2,51,60,['#60c5ed','#2379c2','#095593']);c.restore()
+ c.translate(-56,-30)
+ face(0,112,61,['#75c9f7','#bdefff','#8edfff','#44a2df'])
+ c.restore()
+}
 function iceShell(c,index,v,i){
  const strength=[0,2.9,1.6,4.7][index]
  const depth=[0,.26,1,.74][index]
@@ -390,7 +471,7 @@ function frost(c,ms,melt,i,k,index){
   c.strokeStyle=color;c.lineWidth=width;c.stroke()
  }
  const v=ice*fade
- if(custom&&v>0){c.save();c.globalAlpha=v;iceShell(c,index,v,i);c.restore()}else if(v>0){
+ if(custom&&v>0){c.save();c.globalAlpha=v;if(volume)frozenCube(c,index,v,i);else iceShell(c,index,v,i);c.restore()}else if(v>0){
   c.save();c.globalAlpha=v
   const colors=[
    ['#fbffff','#84d7ff','#d6f6ff','#49afef'],
@@ -449,7 +530,7 @@ function frost(c,ms,melt,i,k,index){
  ][k]
  for(const [x,y,r] of motifs){
   if(k===5)dot(x,y,r*size*1.25,'#468fda','#fff')
-  flake(x,y,r*size)
+  flake(x,y+(volume&&custom?6*v:0),r*size)
  }
  if(ice>0&&!custom){
   c.globalAlpha=v
@@ -489,7 +570,7 @@ function frame(now){
    c.save();c.translate(i?86:-86,0)
    if(row.drop!=null)falling(c,k,clock-row.drop-i*80)
    c.save()
-   draw(c,t,k,i,age,row.glass||row.melt!=null)
+   if(!(volume&&row.index&&row.ice!=null&&clock-row.ice>=1720&&row.melt==null))draw(c,t,k,i,age,row.glass||row.melt!=null)
    c.restore()
    if(row.ice!=null){
     frost(c,clock-row.ice,melt,i,k,row.index)
