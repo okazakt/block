@@ -1,3 +1,4 @@
+import {drawJelly} from './jelly.mjs'
 import {similar} from './variation.mjs'
 // Seconds required to advance from each level.
 const intervals=[0,20,60,180,360,900,1800,3600,10800,32400,86400,259200,604800,1209600,2592000]
@@ -62,10 +63,13 @@ export function drawGrowth(g,pair,step,ms,colors){
  g.save()
  g.globalAlpha=clamp((1.24-t)/.18)
  g.translate(b.x+b.w/2,b.y+b.h/2)
+ if(!b.rare)drawJelly(g,-w/2,-h/2,w,h,colors[j])
+ else{
  box(-w/2,-h/2,w,h,10,j?'#902038':'#153874')
  box(-w/2+2,-h/2+2,w-4,h-4,8,b.rare?'#cbd9ed':colors[j])
  box(-w/2+6,-h/2+2,w-12,3,2,'#ffffff59')
  box(-w/2+6,h/2-6,w-12,4,2,'#0002')
+ }
  g.scale(1,Math.min(1,(h-3)/40))
 
  if(t<.74){
