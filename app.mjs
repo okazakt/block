@@ -1516,7 +1516,7 @@ skip.onclick=()=>{
  replay?.touch(elapsed,{control:'skip'})
  if(supports.length){
   endHolds(Infinity)
-  for(const burst of bursts)burst.growth=null
+  for(const burst of bursts){finishPress(burst);burst.growth=null}
   meters.remove()
   step(blocks,0,0)
   aim()
@@ -1966,6 +1966,7 @@ function indentTile(el,event){
  getComputedStyle(el,'::after').clipPath
  const started=performance.now()
  el.classList.add('indented')
+ return release
 }
 function select(b,event){
  if(lesson&&!lesson.tiles.includes(b))return
@@ -1977,7 +1978,7 @@ function select(b,event){
  }
  recordFrame(true)
  const a=chosen
- if(event&&!b.rare&&!b.frozen)indentTile(b.el,event)
+ const releasePress=event&&!b.rare&&!b.frozen&&indentTile(b.el,event)
  clear()
  if(a===b){sound.cue('cancel');recordFrame(true);return}
  if(!a||a.v.lang===b.v.lang||!!a.frozen!==!!b.frozen){
@@ -2046,12 +2047,23 @@ function select(b,event){
   }
  }
  replay?.outcome(elapsed,a,b,good,gained,celebrate?combo:0,celebrate?growth:null)
+ // Commit the match immediately, retaining only its inert visuals for the press.
+ const showPress=celebrate&&releasePress
  if(celebrate){
   if(!sparks.isConnected){bursts=[];field.append(sparks)}
   const rect=({x,y,w,h,v,rare})=>({x,y,w,h,side:v.lang,rare})
   if(growth&&!meters.isConnected)rail.after(meters)
   const pair=[rect(a),rect(b)]
-  bursts.push({growth,pair,combo,start:elapsed})
+  const burst={growth,pair,combo,start:elapsed,pressMs:showPress?matchPressMs:0}
+  if(showPress){
+   releasePress(event)
+   burst.faces=[a.el,b.el]
+   for(const el of burst.faces){
+    el.style.pointerEvents='none'
+    el.classList.remove('warning','answer')
+   }
+  }
+  bursts.push(burst)
   if(growth)for(const tile of pair)if(tile.y>=0)supports.push({...tile,until:elapsed+growthTime})
   if(bursts.length>6)bursts.shift()
  }
@@ -2116,7 +2128,7 @@ function select(b,event){
   }
   blocks=blocks.filter(t=>t!==a&&t!==b)
   for(const t of [a,b]){
-   t.el.remove()
+   if(!showPress)t.el.remove()
    if(retry)continue
    if(hinted){
     t.s.hinted=(t.s.hinted||0)+1
@@ -2276,14 +2288,28 @@ sparks.setAttribute('aria-hidden','true')
 const meters=sparks.cloneNode()
 meters.style.zIndex='auto'
 let gainTimer,bursts=[],supports=[]
+const matchPressMs=220
+function finishPress(burst){
+ if(!burst.faces)return
+ for(const el of burst.faces){
+  pressEffects.get(el)?.()
+  el.remove()
+ }
+ burst.faces=null
+}
 function render(){
  if(bursts.length){
+  for(const e of bursts)if(elapsed-e.start>=matchPressMs||!sparks.isConnected||elapsed<e.start)finishPress(e)
   bursts=bursts.filter(e=>sparks.isConnected&&elapsed>=e.start&&elapsed-e.start<Math.max(e.growth?growthTime:0,fireTime(e.combo)))
   if(meters.isConnected){
    const g=meters.getContext('2d')
    g.setTransform(2,0,0,2,0,156)
    g.clearRect(0,-78,W,H+78)
-   for(const e of bursts)drawGrowth(g,e.pair,e.growth,elapsed-e.start,currentLook.colors)
+   for(const e of bursts)if(!e.faces){
+    // Fit the complete meter and face sequence into the existing hold.
+    const ms=(elapsed-e.start-e.pressMs)*growthTime/(growthTime-e.pressMs)
+    drawGrowth(g,e.pair,e.growth,ms,currentLook.colors)
+   }
    if(!bursts.length)meters.remove()
   }
   const ctx=sparks.getContext('2d')
