@@ -1,4 +1,4 @@
-import {drawJelly,settleMs} from './jelly.mjs'
+import {drawJelly,settleMs,pressure,contact} from './jelly.mjs'
 import {rotation,recordContrast} from './variation.mjs'
 import {adaptivePool,drawsLeft,wardrobe,drawPart,ownsPart,baseLook,pairLooks,randomCostume,costume,goals,rarities,partRank,rewardState,bestLevel,courseBadge,memoryState,memoryList,studyPool,nextReview,flagMiss,dueWord,recallWeight,growthStep,growthTime,growthVisualTime,drawGrowth} from './growth.mjs'
 import {fireTime,fireworks} from './fireworks.mjs'
@@ -575,7 +575,16 @@ function settings(){
   popup(look.textContent,'<div id="looks"></div>',{'戻る':settings})
   appearancePanel($('looks'),child||enKids,wording)
  }
- manage.before(audioSettings,look)
+ const touch=document.createElement('button')
+ touch.id='touchSettings'
+ function touchLabel(){
+  touch.textContent=wording(child?'おしたとき':'押したときの動き','Block press','블록 누르기')+'　'+
+   (data.soloPress?wording(child?'ひとつだけ':'本体だけ','Pressed only','해당 블록만'):wording(child?'つよめ':'強め','Strong','강하게'))
+  touch.setAttribute('aria-pressed',String(!data.soloPress))
+ }
+ touchLabel()
+ touch.onclick=()=>{data.soloPress=!data.soloPress;touchLabel();save()}
+ manage.before(audioSettings,look,touch)
  audioSettings.onclick=()=>{
   let stop
   popup(audioSettings.textContent,'<div id="audioPanel"></div>',{'戻る':()=>{
@@ -1921,52 +1930,39 @@ document.addEventListener('pointerdown',e=>{
 })
 // Keep the translated hit box, word and selection outline stationary.
 // Only the painted face indents, including while the tile is falling.
-const pressEffects=new WeakMap()
-function indentTile(el,event){
- if(matchMedia('(prefers-reduced-motion: reduce)').matches)return
- pressEffects.get(el)?.()
- const point=boardPoint(event,el.getBoundingClientRect(),angle)
- const x=Math.max(.22,Math.min(.78,point.x/W))
- const y=Math.max(.38,Math.min(.62,point.y/H))
- const top=[],bottom=[]
- for(let j=0;j<=24;j++){
-  const u=j/24
-  const depth=46*Math.exp(-((u-x)**2)/.09)*Math.sin(Math.PI*u)**.32
-  top.push(u*100+'% '+depth*(1-y)+'%')
-  bottom.unshift(u*100+'% '+(100-depth*y)+'%')
- }
- const flat=top.map(p=>p.split(' ')[0]+' 0%')
- el.style.setProperty('--flat','polygon('+flat.concat(bottom.map(p=>p.split(' ')[0]+' 100%')).join(',')+')')
- el.style.setProperty('--dent','polygon('+top.concat(bottom).join(',')+')')
- release.point={x,y}
- el.classList.add('pressFace')
+const pressEffects=new Map()
+function indentTile(tile,event){
+ if(reducedMotion.matches)return
+ const el=tile.el
+ pressEffects.get(el)?.cleanup()
  const controller=new AbortController()
- const options={capture:true,signal:controller.signal}
- let timer
- function cleanup(){
+ const press={tile,start:performance.now(),end:Infinity,cleanup(){
   controller.abort()
-  clearTimeout(timer)
-  el.classList.remove('pressFace','indented')
-  for(const key of ['--flat','--dent'])el.style.removeProperty(key)
   pressEffects.delete(el)
- }
+ }}
  function release(e){
   if(e.pointerId!=null&&e.pointerId!==event.pointerId)return
   controller.abort()
-  // Let even a quick tap reach the full dent without delaying selection.
-  const remaining=Math.max(0,115-(performance.now()-started))
-  timer=setTimeout(()=>{
-   el.classList.remove('indented')
-   timer=setTimeout(cleanup,300)
-  },remaining)
+  press.end=Math.max(press.start+105,performance.now())
  }
- pressEffects.set(el,cleanup)
- for(const name of ['pointerup','pointercancel','blur'])window.addEventListener(name,release,options)
- // Resolve the flat shape before starting the transition.
- getComputedStyle(el.querySelector('.gel')||el).clipPath
- const started=performance.now()
- el.classList.add('indented')
+ release.point={solo:!!data.soloPress}
+ pressEffects.set(el,press)
+ for(const name of ['pointerup','pointercancel','blur'])window.addEventListener(name,release,{capture:true,signal:controller.signal})
  return release
+}
+function pressMotion(b){
+ if(!pressEffects.size||reducedMotion.matches)return null
+ const now=performance.now()
+ let neighbor=null
+ for(const p of pressEffects.values()){
+  const age=now-p.start,release=Math.max(0,now-p.end)
+  const own=pressure(age,release,data.soloPress)
+  if(p.tile===b)return own
+  if(!data.soloPress&&b!==preview&&p.tile!==preview){
+   neighbor=contact(b,p.tile,own.depth,age,release)||neighbor
+  }
+ }
+ return neighbor
 }
 function select(b,event){
  if(lesson&&!lesson.tiles.includes(b))return
@@ -1978,7 +1974,7 @@ function select(b,event){
  }
  recordFrame(true)
  const a=chosen
- const releasePress=event&&!b.rare&&!b.frozen&&indentTile(b.el,event)
+ const releasePress=event&&!b.rare&&!b.frozen&&indentTile(b,event)
  clear()
  if(a===b){sound.cue('cancel');recordFrame(true);return}
  if(!a||a.v.lang===b.v.lang||!!a.frozen!==!!b.frozen){
@@ -2292,7 +2288,7 @@ const matchPressMs=220
 function finishPress(burst){
  if(!burst.faces)return
  for(const el of burst.faces){
-  pressEffects.get(el)?.()
+  pressEffects.get(el)?.cleanup()
   el.remove()
  }
  burst.faces=null
@@ -2305,33 +2301,44 @@ function paintSurface(b,speed=0){
  let surface=surfaces.get(el)
  if(!surface){
   const canvas=document.createElement('canvas')
-  canvas.width=b.w*2;canvas.height=b.h*2
+  const pad=Math.ceil(b.w*.13)
+  canvas.width=(b.w+2*pad)*2;canvas.height=b.h*2
+  canvas.style.left=(-3-pad)+'px'
+  canvas.style.width='calc(100% + '+(6+2*pad)+'px)'
   canvas.className='gel'
   canvas.setAttribute('aria-hidden','true')
   const g=canvas.getContext('2d')
   g.scale(2,2)
   el.append(canvas);el.classList.add('jelly')
-  surface={g}
+  g.translate(pad,0)
+  surface={g,pad}
   surfaces.set(el,surface)
  }
  const strength=Math.max(b.glass?.45:0,Math.min(1,(speed-80)/240))
- const prev=el.gelMotion
+ const prev=surface.base
  let motion=prev
  if(reducedMotion.matches)motion=null
  else if(!b.rest&&speed){
   if(prev?.air!==strength)motion={air:strength}
  }else if(prev?.air!=null)motion={land:elapsed,force:.65+.35*prev.air}
  else if(prev?.land!=null&&elapsed-prev.land>=settleMs)motion=null
+ surface.base=motion
+ const old=el.gelMotion
+ motion=pressMotion(b)||motion
  el.gelMotion=motion
  const side=b.v?.lang??b.thawSide
  const color=side==null?'clear':currentLook.colors[+side]
- if(surface.color===color&&surface.glass===b.glass&&motion===prev&&motion?.land==null)return
+ if(surface.color===color&&surface.glass===b.glass&&motion===old&&motion?.land==null)return
  surface.color=color;surface.glass=b.glass
  const {g}=surface
- g.clearRect(0,0,b.w,b.h)
+ g.clearRect(-surface.pad,0,b.w+2*surface.pad,b.h)
  drawJelly(g,1,1,b.w-2,b.h-2,color,motion,elapsed,b.glass)
 }
 function render(){
+ for(const p of pressEffects.values()){
+  if(!p.tile.el.isConnected||performance.now()-p.end>=260)p.cleanup()
+  else if(p.tile.el.style.pointerEvents==='none')paintSurface(p.tile)
+ }
  if(bursts.length){
   for(const e of bursts)if(elapsed-e.start>=matchPressMs||!sparks.isConnected||elapsed<e.start)finishPress(e)
   bursts=bursts.filter(e=>sparks.isConnected&&elapsed>=e.start&&elapsed-e.start<Math.max(e.growth?growthVisualTime:0,fireTime(e.combo)))
