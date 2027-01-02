@@ -1,0 +1,92 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PAIR WORDS ・ 押し心地</title>
+<style>
+*{box-sizing:border-box}body{margin:0;text-align:center;background:linear-gradient(#8bd4ff,#e3f8ff);min-height:100svh;color:#15295a;font:bold 14px/1.65 system-ui}
+main{max-width:440px;margin:auto;padding:5vh 4px}h1{font-size:23px;margin:0}small{letter-spacing:2px}section{background:#fffcf3;border:3px solid;border-radius:18px;padding:16px 5px;margin:18px auto;box-shadow:0 6px #15295a}
+button{font:inherit;color:inherit;background:white;border:2px solid #15295a;border-radius:12px;padding:8px 12px;box-shadow:0 4px #15295a;cursor:pointer}
+[aria-pressed=true]{background:#21437e;color:white}#play{background:#ffe250}canvas{display:block;margin:18px auto;touch-action:none;background:radial-gradient(#22559825 1px,transparent 1px) 0 0/16px 16px,#dff6ff;border-radius:12px;cursor:pointer}
+p{margin:12px 0}footer{font-size:12px}
+</style>
+<main><small>PAIR WORDS　/　A</small><h1>ブロックの押し心地</h1>
+<section><div id="options"><button>本体だけ</button> <button aria-pressed="true">隣もたわむ</button> <button>強め</button></div>
+<canvas width="1080" height="720"></canvas>
+<p>好きなブロックを長押しして、離してみよう。<br>英語と日本語のペアを選ぶと弾けます。</p>
+<button id="demo">押す動きを見る</button> <button id="play">正解演出を見る</button></section>
+<footer>プレイ時と同じ縮尺 ・ 学習履歴には残りません</footer></main>
+<script type="module">
+import {drawJelly} from './jelly.mjs'
+import {drawGrowth,growthVisualTime} from './growth.mjs'
+const canvas=document.querySelector('canvas'),g=canvas.getContext('2d'),colors=['#237be3','#e94058']
+function resize(){canvas.style.width=360*Math.max(.1,Math.min((innerWidth-24)/360,(innerHeight-159)/728,1.32))+'px'}
+resize();window.onresize=resize
+g.scale(3,3);g.font='bold 16px Arial,sans-serif'
+const tiles=[]
+for(const [row,words] of ['moon 空 star 猫','雨 apple 月 sky','cat 星 rain りんご'].entries()){
+ const line=words.split(' ').map(label=>({label,side:+!/^[a-z]/.test(label),w:Math.ceil(Math.max(36,g.measureText(label).width))+20,h:46,y:51+46*row}))
+ let x=(360-line.reduce((n,b)=>n+b.w,0))/2
+ for(const b of line){tiles.push({...b,x});x+=b.w}
+}
+const match=[6,7,9,8,10,11,0,1,3,2,4,5]
+let mode=1,selected,press,pop,frame
+const center=tiles[5]
+function paint(){
+ cancelAnimationFrame(frame)
+ const now=performance.now()
+ if(pop&&now-pop.start>=growthVisualTime+260)pop=null
+ if(press&&now-press.end>=360)press=null
+ const b=press?.tile,age=now-press?.start,release=Math.max(0,now-press?.end)
+ const depth=b?Math.sin(Math.min(1,age/105)*Math.PI/2)*(1-Math.min(1,release/260)**2)**3:0
+ const power=mode===2?1.35:1
+ g.clearRect(0,0,360,240)
+ for(const t of [...tiles.filter(t=>t!==b),...(b?[b]:[])]){
+  if(pop?.pair.includes(t))continue
+  const {x,y,w,h,side}=t
+  const dir=b&&t.y===b.y&&mode?(x+w===b.x?1:b.x+b.w===x?-1:0):0
+  const overlap=dir?Math.max(0,depth*power*.18*b.w/2-3):0
+  const shake=dir?power*(Math.sin(age/32)*Math.exp(-age/135)-Math.sin(release/32)*Math.exp(-release/125)):0
+  function warp(u,v){
+   if(t===b)return [u*(1+power*depth*.18*(1-v*v)),v*(1-depth*power*(.09+.32*(1-u*u)**2))]
+   const edge=((1+dir*u)/2)**3
+   return [u-dir*(overlap+shake*2.6)*2/w*edge*(1-v*v),v*(1+.08*shake*(1-u*u))]
+  }
+  if(selected===t||b===t){
+   g.beginPath();g.roundRect(x,y,w,h,10);g.strokeStyle='#ffda15';g.lineWidth=4;g.stroke()
+  }
+  drawJelly(g,x+1,y+1,w-2,h-2,colors[side],{warp})
+  g.save();g.translate(x+w/2-dir*overlap*.38,y+h/2)
+  if(t===b)g.scale(1+.04*depth,1-.26*depth)
+  g.fillStyle='white';g.textAlign='center';g.textBaseline='middle';g.fillText(t.label,0,0);g.restore()
+ }
+ if(pop)drawGrowth(g,pop.pair,{lv:3,from:36,to:100,level:4},now-pop.start,colors)
+ if(press||pop)frame=requestAnimationFrame(paint)
+}
+function start(tile,duration=Infinity){
+ const now=performance.now()
+ press={tile,start:now,end:now+duration};paint()
+}
+function correct(a,b){
+ press=selected=null;pop={pair:[a,b],start:performance.now()};paint()
+}
+canvas.onpointerdown=e=>{
+ if(!e.isPrimary||pop)return
+ const r=canvas.getBoundingClientRect(),x=(e.clientX-r.left)*360/r.width,y=(e.clientY-r.top)*240/r.height
+ const t=tiles.find(t=>x>=t.x&&x<t.x+t.w&&y>=t.y&&y<t.y+t.h)
+ if(t){canvas.setPointerCapture(e.pointerId);start(t)}
+}
+canvas.onlostpointercapture=()=>{if(press?.end===Infinity)press.end=performance.now()}
+canvas.onpointerup=e=>{
+ if(!e.isPrimary||press?.end!==Infinity)return
+ const t=press.tile
+ press.end=Math.max(press.start+105,performance.now())
+ if(selected&&tiles[match[tiles.indexOf(selected)]]===t)correct(selected,t)
+ else selected=selected===t?null:t
+}
+const buttons=document.querySelectorAll('#options button')
+buttons.forEach((el,i)=>el.onclick=()=>{
+ mode=i;buttons.forEach(b=>b.setAttribute('aria-pressed',b===el));demo()
+})
+function demo(){pop=selected=null;start(center,850)}
+document.querySelector('#demo').onclick=demo
+document.querySelector('#play').onclick=()=>correct(center,tiles[11])
+paint()
+</script></html>
