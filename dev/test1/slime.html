@@ -26,6 +26,9 @@ footer button:active{transform:translateY(3px);box-shadow:0 2px #172e59}
 [aria-pressed=true]{background:#244780;color:white}
 aside{margin:17px;font:12px monospace}
 html{overflow-x:hidden}
+nav{display:flex;gap:8px;padding:0 9px 11px}
+nav button{flex:1;border:2px solid #264775;background:#fffdf2;padding:7px;border-radius:11px;font-size:13px}
+article{background:radial-gradient(#5284ab40 1px,transparent 1.4px) center/14px 14px}
 </style>
 <main>
 <small>PAIR WORDS　/　LAB</small>
@@ -33,14 +36,14 @@ html{overflow-x:hidden}
 <p>D・E・F は揺れずに戻り、最後にプッチン！<br>同じ段の左右を順にタップすると弾けます。</p>
 <div id="rows"></div>
 <footer><button id="play">▶　6案を同時に再生</button><button id="slow" aria-pressed="false">ゆっくり</button></footer>
-<aside>v1.53.47.t</aside>
+<aside>v1.53.48.t</aside>
 </main>
 <script>
 const clamp=x=>Math.max(0,Math.min(1,x)), tau=2*Math.PI
 let clock=0,last=performance.now(),speed=1
 const samples=['クリアゼリー','もちもちスライム','シャボンジェル','ぷっちんゼリー','むにゅっとグミ','マットグミ'].map((name,k)=>{
  const section=document.createElement('section')
- section.innerHTML='<header><b>'+ 'ABCDEF'[k]+'</b>'+name+'<span>'+['つやつや・軽い反動','深いへこみ・大きな揺れ','透ける膜・泡の飛沫','指先でへこむ・瞬間破裂','深く沈む・大粒の飛沫','光沢なし・Eの押し心地'][k]+'</span></header><article><canvas width="1200" height="580"></canvas><button aria-label="bubble"></button><button aria-label="あわ"></button></article>'
+ section.innerHTML='<header><b>'+ 'ABCDEF'[k]+'</b>'+name+'<span>'+['つやつや・軽い反動','深いへこみ・大きな揺れ','透ける膜・泡の飛沫','指先でへこむ・瞬間破裂','深く沈む・大粒の飛沫','厚みのあるマット仕上げ'][k]+'</span></header><article><canvas width="1200" height="580"></canvas><button aria-label="bubble"></button><button aria-label="あわ"></button></article>'
  document.querySelector('#rows').append(section)
  if(k===5)section.id='matte'
  if(k===3)section.id='new'
@@ -64,7 +67,17 @@ const samples=['クリアゼリー','もちもちスライム','シャボンジ�
   button.onclick=e=>{if(!e.detail&&row.match==null&&row.demo==null){press(t,k);release(row,t,true)}}
   return t
  })
- const row={ctx,pair,k}
+ const row={ctx,pair,k,glass:false}
+ const controls=document.createElement('nav')
+ controls.innerHTML='<button>↓ 落下・着地</button><button aria-pressed="false">透明ブロック</button>'
+ section.append(controls)
+ controls.firstChild.onclick=()=>startDrop(row)
+ controls.lastChild.onclick=()=>{
+  row.glass=!row.glass
+  controls.lastChild.setAttribute('aria-pressed',row.glass)
+  row.drawn=false
+  if(row.demo!=null||row.match!=null)startDrop(row)
+ }
  return row
 })
 function depth(t,k){
@@ -82,13 +95,18 @@ function release(row,t,select){
 document.querySelector('#slow').onclick=e=>{
  speed=speed===1?.4:1;e.currentTarget.setAttribute('aria-pressed',speed!==1)
 }
+function startDrop(row){
+ row.drop=clock;row.demo=null;row.match=null
+ row.pair.forEach(t=>Object.assign(t,{selected:false,down:false,x:0,y:0,release:-Infinity,pointer:null}))
+}
 document.querySelector('#play').onclick=()=>{
  for(const row of samples){
-  row.demo=clock;row.match=null
-  row.pair.forEach(t=>Object.assign(t,{selected:false,down:false,x:0,y:0,release:-Infinity,pointer:null}))
+  startDrop(row)
+  row.demo=clock+850
  }
 }
-function draw(c,t,k,i,age){
+function draw(c,t,k,i,age,glass){
+ const transparent=glass&&age<0
  const blue=!i,ink='#152952',white='#fff',tone=blue?'#008aff':'#ff3863'
  function oval(x,y,w,h,color,a=0){
   c.beginPath();c.ellipse(x,y,w,h,a,0,tau);c.fillStyle=color;c.fill()
@@ -164,13 +182,27 @@ function draw(c,t,k,i,age){
  path.closePath()
  c.shadowColor='#12366645';c.shadowBlur=9;c.shadowOffsetY=8
  const g=c.createLinearGradient(0,-35,0,35)
- const palette=matte?(blue?["#3788e0","#3382db","#2d7dd5","#2676ce","#2169bc"]:["#ef5268","#ea4c63","#e3455c","#dc4058","#c7364f"]):[
+ const palette=matte?(blue?['#85caff','#459bf0','#2679db','#1653af','#0d3982']:['#ff9fa8','#ff657b','#e93255','#b41f46','#831834']):[
  blue?['#c9ffff','#42c7ff','#0075e9','#0049b7','#60edff']:['#fff4fb','#ff9bb5','#f73167','#c70849','#ffbdbf'],
  blue?['#89dfff','#419fff','#2179ee','#1761d5','#164cb0']:['#ffafbb','#ff7687','#f74661','#de254a','#bf1744'],
  blue?['#f8ffff','#a8eeffaf','#79c8ff9c','#a8a1ffbb','#57ffff']:['#fffdda','#ffcfe8ac','#ff94c69f','#ffa7b7bb','#fff793']
  ][k]
  palette.forEach((v,j)=>g.addColorStop([0,.18,.53,.86,1][j],v))
+ if(transparent)c.globalAlpha=matte?.21:.14
  c.fillStyle=g;c.fill(path);c.shadowColor='transparent'
+ c.globalAlpha=transparent?.55:1
+ if(matte){
+  c.save();c.clip(path)
+  c.translate(0,-4);c.scale(.958,.91)
+  const surface=c.createLinearGradient(0,-35,0,35)
+  surface.addColorStop(0,blue?'#69baff':'#ff8995')
+  surface.addColorStop(.45,blue?'#3289eb':'#f64b62')
+  surface.addColorStop(1,blue?'#246bd0':'#da3154')
+  c.fillStyle=surface
+  if(transparent){c.strokeStyle='#fff';c.lineWidth=3;c.stroke(path)}
+  else c.fill(path)
+  c.restore()
+ }
  c.strokeStyle=k===2?blue?'#318dca':'#db568e':edge;c.lineWidth=2;c.stroke(path)
  if(!matte){
   c.save();c.clip(path)
@@ -186,6 +218,7 @@ function draw(c,t,k,i,age){
   }
   c.restore()
  }
+ if(transparent)return
  if(soft?push>0:t.down){
   c.save();c.clip(path);if(soft)c.globalAlpha=push
   const shade=c.createRadialGradient(t.x,t.y,1,t.x,t.y,24)
@@ -214,11 +247,34 @@ function draw(c,t,k,i,age){
   line([[-7,7],[0,10+blink*4],[7,7]],ink,4)
  }
 }
+function falling(c,k,ms){
+ const u=clamp(ms/405),impact=ms-405
+ const weight=[.18,.26,.14,.16,.26,.26][k]
+ const squash=impact<0?-.12*u*u:weight*Math.sin(Math.PI*clamp(impact/245)**.6)
+ const y=-136*(1-u*u)+35*squash
+ c.beginPath();c.rect(-85,-54,170,111);c.clip()
+ c.save()
+ c.fillStyle='#22466b33';c.beginPath();c.ellipse(0,37,24+34*u,4,0,0,tau);c.fill()
+ if(impact<0){
+  c.strokeStyle='#69b3e2aa';c.lineWidth=3;c.lineCap='round'
+  for(const x of [-43,-22,28,44]){
+   c.beginPath();c.moveTo(x,y-33);c.lineTo(x,y-33-u*(18+Math.abs(x)%15));c.stroke()
+  }
+ }else{
+  const v=clamp(impact/310)
+  c.globalAlpha=1-v;c.fillStyle='#6bb3db'
+  for(const side of [-1,1])for(let j=0;j<3;j++){
+   c.beginPath();c.arc(side*(55+(16+6*j)*v),32-(8+j*7)*Math.sin(v*3),3-j*.6,0,tau);c.fill()
+  }
+ }
+ c.restore()
+ c.translate(0,y);c.scale(1+.53*squash,1-squash)
+}
 function frame(now){
  clock+=(now-last)*speed;last=now
  for(const row of samples){
   const {ctx:c,k,pair}=row
-  if(row.drawn&&row.demo==null&&row.match==null&&pair.every(t=>!t.down&&clock-t.release>1450))continue
+  if(row.drawn&&row.drop==null&&row.demo==null&&row.match==null&&pair.every(t=>!t.down&&clock-t.release>1450))continue
   row.drawn=true
   if(row.demo!=null)pair.forEach((t,i)=>{
    const a=clock-row.demo-i*770
@@ -228,7 +284,13 @@ function frame(now){
   let age=row.match==null?-1:clock-row.match
   if(age>2070){row.match=null;age=-1;pair.forEach(t=>t.selected=false)}
   c.clearRect(-201,-98,402,196)
-  pair.forEach((t,i)=>{c.save();c.translate(i?86:-86,0);draw(c,t,k,i,age);c.restore()})
+  pair.forEach((t,i)=>{
+   c.save();c.translate(i?86:-86,0)
+   if(row.drop!=null)falling(c,k,clock-row.drop-i*80)
+   draw(c,t,k,i,age,row.glass)
+   c.restore()
+  })
+  if(row.drop!=null&&clock-row.drop>800){row.drop=null;row.drawn=false}
  }
  requestAnimationFrame(frame)
 }
