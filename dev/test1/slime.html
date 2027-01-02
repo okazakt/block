@@ -52,7 +52,7 @@ main.compare{max-width:680px;width:96%;padding:7px 0}
 <p>「凍結」で霜が広がり、氷になります。<br>左右をタップして、氷を溶かしてみよう。</p>
 <nav><button id="iceAll">❄ 6案を一緒に凍らせる</button><button id="resetAll">通常に戻す</button></nav><div id="rows"></div>
 <footer><button id="play">▶　6案を同時に再生</button><button id="slow" aria-pressed="false">ゆっくり</button></footer>
-<aside>v1.53.55.t</aside>
+<aside>v1.53.56.t</aside>
 </main>
 <script>
 const clamp=x=>Math.max(0,Math.min(1,x)), tau=2*Math.PI
@@ -67,6 +67,7 @@ const lab=volume||location.hash==='#ice'
 const names=volume?['従来の氷','丸い起伏','細かな氷粒','大きな起伏']:lab?['クリアアイス','丸い氷の粒','氷の奥の文字','厚い天然氷']:['クリアゼリー','もちもちスライム','シャボンジェル','ぷっちんゼリー','むにゅっとグミ','マットグミ']
 const descriptions=volume?['比較用','浅めの凹凸','粒状の凹凸','厚い氷の塊']:['従来のA案','小さな凹凸','深い透明層','凹凸＋奥行き']
 const compare=!lab&&!kids
+let tint=location.hash==='#tint'?1:0
 const frozenNames=['A7・基準','A8・透き通る氷','A9・霜のふち','A10・深い青','A11・気泡入り','A12・粗い起伏']
 const rows=document.querySelector('#rows')
 if(compare){
@@ -157,6 +158,26 @@ for(const id of ['iceAll','resetAll']){
    startDrop(row);row.drop=null;row.mode(id==='iceAll',false)
   }
  }
+}
+if(compare){
+ const bar=document.createElement('nav')
+ bar.innerHTML='<button>従来の氷色</button><button>元の色・淡め</button><button>元の色・濃いめ</button>'
+ document.querySelector('.labels').before(bar)
+ const choices=[...bar.children]
+ choices.forEach((button,n)=>{
+  button.setAttribute('aria-pressed',n===tint)
+  button.onclick=()=>{
+   tint=n
+   choices.forEach((b,j)=>b.setAttribute('aria-pressed',j===n))
+   for(const row of samples){
+    if(row.ice==null||row.melt!=null){
+     startDrop(row);row.drop=null;row.mode(true,false)
+    }
+    row.drawn=false
+   }
+  }
+ })
+ if(tint)document.querySelector('#iceAll').click()
 }
 if(lab){
  document.querySelector('h1').textContent=volume?'立体氷の比較・正面':'クリアアイス比較'
@@ -399,7 +420,7 @@ function relief(style){
  ctx.putImageData(pixels,0,0);reliefMaps.set(key,canvas)
  return canvas
 }
-function frozenCube(c,style,v,i){
+function frozenCube(c,style,v,i,child){
  const w=124,h=70
  c.save();c.translate(-w/2,-h/2)
  c.lineJoin='round'
@@ -423,7 +444,16 @@ const g=c.createLinearGradient(0,0,0,h)
  style===6?['#9eeaff','#3f96df','#97e4ff','#55aae8','#143a9b']:
  style===7?['#cfffff','#74d8f0','#b4f7ff','#77d1e9','#248fc4']:
  ['#eaffff','#85d5fc','#c9f6ff','#89d6ff','#489bdc']
- colors.forEach((color,j)=>g.addColorStop(j/4,color))
+ const source=child?(i?'#ffb9d4':'#9de3ff'):(i?'#e94058':'#237be3')
+ colors.forEach((color,j)=>{
+  // Preserve the icy rim and mix the source hue into the core.
+  const mix=[0,.32,.55][tint]*[.04,.82,1,.86,.12][j]
+  const rgb=[1,3,5].map(pos=>{
+   const channel=hex=>parseInt(hex.slice(pos,pos+2),16)
+   return Math.round(channel(color)*(1-mix)+channel(source)*mix)
+  })
+  g.addColorStop(j/4,'rgb('+rgb.join(',')+')')
+ })
  c.strokeStyle='#2068a8';c.lineWidth=4;c.stroke(outline)
  c.fillStyle=g;c.fill(outline)
  c.save();c.clip(outline)
@@ -505,7 +535,7 @@ function iceShell(c,index,v,i){
  c.strokeStyle='#ffffffbe';c.lineWidth=3;c.stroke(path)
  c.restore()
 }
-function frost(c,ms,melt,i,k,index){
+function frost(c,ms,melt,i,k,index,child){
  const custom=compare||kids||(lab&&index>0)
  const ice=custom?clamp((ms-630)/1090):clamp((ms-1350)/370), cold=clamp(ms/440)
  const fade=1-melt
@@ -531,7 +561,7 @@ function frost(c,ms,melt,i,k,index){
   c.strokeStyle=color;c.lineWidth=width;c.stroke()
  }
  const v=ice*fade
- if(custom&&v>0){c.save();c.globalAlpha=v;if(compare||volume||kids)frozenCube(c,index,v,i);else iceShell(c,index,v,i);c.restore()}else if(v>0){
+ if(custom&&v>0){c.save();c.globalAlpha=v;if(compare||volume||kids)frozenCube(c,index,v,i,child);else iceShell(c,index,v,i);c.restore()}else if(v>0){
   c.save();c.globalAlpha=v
   const colors=[
    ['#fbffff','#84d7ff','#d6f6ff','#49afef'],
@@ -633,7 +663,7 @@ function frame(now){
    if(!((compare||kids||volume&&row.index)&&row.ice!=null&&clock-row.ice>=1720&&row.melt==null))draw(c,t,k,i,age,row.glass||row.melt!=null,row.kids)
    c.restore()
    if(row.ice!=null){
-    frost(c,clock-row.ice,melt,i,compare||kids?0:k,compare?3+k:kids?3:row.index)
+    frost(c,clock-row.ice,melt,i,compare||kids?0:k,compare?3+k:kids?3:row.index,row.kids)
     if(t.selected){
      c.beginPath();c.roundRect(-69,-42,138,84,23)
      c.strokeStyle="#b67500";c.lineWidth=7;c.stroke();c.strokeStyle="#ffdf21";c.lineWidth=5;c.stroke()
