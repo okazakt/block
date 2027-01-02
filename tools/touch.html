@@ -4,7 +4,7 @@
 *{box-sizing:border-box}body{margin:0;text-align:center;background:linear-gradient(#8bd4ff,#e3f8ff);min-height:100svh;color:#15295a;font:bold 14px/1.65 system-ui}
 main{max-width:440px;margin:auto;padding:5vh 4px}h1{font-size:23px;margin:0}small{letter-spacing:2px}section{background:#fffcf3;border:3px solid;border-radius:18px;padding:16px 5px;margin:18px auto;box-shadow:0 6px #15295a}
 button{font:inherit;color:inherit;background:white;border:2px solid #15295a;border-radius:12px;padding:8px 12px;box-shadow:0 4px #15295a;cursor:pointer}
-[aria-pressed=true]{background:#21437e;color:white}#play{background:#ffe250}canvas{display:block;margin:18px auto;touch-action:none;background:radial-gradient(#22559825 1px,transparent 1px) 0 0/16px 16px,#dff6ff;border-radius:12px;cursor:pointer}
+[aria-pressed=true]{background:#21437e;color:white}#play{background:#ffe250}canvas{max-width:100%;display:block;margin:18px auto;touch-action:none;background:radial-gradient(#22559825 1px,transparent 1px) 0 0/16px 16px,#dff6ff;border-radius:12px;cursor:pointer}
 p{margin:12px 0}footer{font-size:12px}
 </style>
 <main><small>PAIR WORDS　/　A</small><h1>ブロックの押し心地</h1>
@@ -17,7 +17,7 @@ p{margin:12px 0}footer{font-size:12px}
 import {drawJelly} from './jelly.mjs'
 import {drawGrowth,growthVisualTime} from './growth.mjs'
 const canvas=document.querySelector('canvas'),g=canvas.getContext('2d'),colors=['#237be3','#e94058']
-function resize(){canvas.style.width=360*Math.max(.1,Math.min((innerWidth-24)/360,(innerHeight-159)/728,1.32))+'px'}
+function resize(){canvas.style.width=360*Math.max(.1,Math.min((document.documentElement.clientWidth-24)/360,(document.documentElement.clientHeight-159)/728,1.32))+'px'}
 resize();window.onresize=resize
 g.scale(3,3);g.font='bold 16px Arial,sans-serif'
 const tiles=[]
